@@ -23,14 +23,15 @@ Set these as environment variables on the server (double underscore = nesting).
 | `App__FrontendUrl` | defaults to `https://mods-tgt.com` | |
 | `Jwt__SigningKey` | yes, 32+ bytes | `openssl rand -base64 48` |
 | `Smtp__Host` | yes in prod | `smtp.resend.com` |
-| `Smtp__Port` | default 587 | |
+| `Smtp__Port` | default 587 (STARTTLS required; 465 uses implicit TLS) | |
 | `Smtp__Username` / `Smtp__Password` | provider credentials | |
 | `Smtp__FromAddress` | yes in prod | `noreply@mods-tgt.com` |
 | `App__AuthRequestsPerMinute` | default 20 per IP | |
+| `App__AuthEmailCooldownSeconds` | default 60 per address and email type | |
 
 `App__DataDirectory` **must not** be inside the deploy path. `deploy.yml` uses `rsync --delete`, which would wipe it.
 
-Without `Smtp__Host` the app logs emails instead of sending them, so nobody can confirm accounts or reset passwords. For the sender domain, add the provider's SPF and DKIM records plus a DMARC record, or mail lands in spam.
+In Production the app refuses to start without `Smtp__Host` and `Smtp__FromAddress`. In Development it writes emails to the log instead of sending them. For the sender domain, add the provider's SPF and DKIM records plus a DMARC record, or mail lands in spam.
 
 Changing `Jwt__SigningKey` logs everyone out. Deleting `keys/` invalidates every unused confirmation and reset link.
 
@@ -74,6 +75,12 @@ The login/register/reset rate limit is per client IP. The app trusts `X-Forwarde
 
 - nginx on the box: send `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` and `X-Forwarded-Proto`.
 - Cloudflare proxying the API: every request otherwise appears to come from a Cloudflare edge IP, and all users share one bucket. In nginx, use `real_ip_header CF-Connecting-IP;` with `set_real_ip_from` for Cloudflare's published ranges (https://www.cloudflare.com/ips/), then forward `$remote_addr` as `X-Forwarded-For`.
+
+## Auth behaviour worth knowing
+
+- There is no per-account lockout, the same as Supabase: anyone who knows an email could otherwise keep its owner locked out. Brute force is limited by the per-IP rate limit.
+- If an email is registered again before it is confirmed, neither password is kept. Earlier links stop working and the inbox gets a "choose a password" link, so whoever owns the inbox ends up owning the account.
+- A refresh token that was just rotated is still accepted for 10 seconds (`Jwt__RefreshTokenReuseSeconds`), so tabs refreshing at the same time don't log each other out. Replaying it after that revokes the whole session.
 
 ## Off-site backups
 

@@ -39,7 +39,7 @@ public class SupabaseImporter(
                 PasswordHash = Empty(r["encrypted_password"]) ? null : r["encrypted_password"],
                 SecurityStamp = Guid.NewGuid().ToString("N"),
                 ConcurrencyStamp = Guid.NewGuid().ToString(),
-                LockoutEnabled = true,
+                LockoutEnabled = false,
                 CreatedAt = ParseUtc(r["created_at"]),
             })
             .ToList();
@@ -57,6 +57,10 @@ public class SupabaseImporter(
                 DefaultTheme = NullIfEmpty(r["DefaultTheme"]),
             })
             .ToList();
+        var profileIds = profiles.Select(p => p.Id).ToHashSet();
+        profiles.AddRange(
+            users.Where(u => !profileIds.Contains(u.Id)).Select(u => new Profile { Id = u.Id })
+        );
 
         var rooms = ReadCsv(directory, "Rooms.csv")
             .Select(r => new Room

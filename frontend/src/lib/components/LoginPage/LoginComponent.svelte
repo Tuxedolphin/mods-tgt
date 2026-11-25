@@ -13,6 +13,7 @@
   let emailInput = $state("");
   let passwordInput = $state("");
   let errorMessage = $state("");
+  let successMessage = $state("");
   onMount(() => {
     for (const [key, value] of new URLSearchParams(window.location.hash)) {
       if (key.includes("access_token")) {
@@ -22,6 +23,10 @@
 
       if (key.includes("error_description")) {
         errorMessage = value;
+      }
+
+      if (key.includes("success_message")) {
+        successMessage = value;
       }
     }
 
@@ -42,6 +47,7 @@
   });
 </script>
 
+<div class="text-success">{successMessage}</div>
 <div class="text-error">{errorMessage}</div>
 <fieldset
   class="fieldset bg-base-200 border-base-300 rounded-box w-xs border p-4"

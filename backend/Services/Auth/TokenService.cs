@@ -37,31 +37,44 @@ public class TokenService(AppDbContext context, IOptions<JwtSettings> jwt, TimeP
     public async Task<AuthResponse> RefreshAsync(string refreshToken)
     {
         var hash = Hash(refreshToken);
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+
         var stored =
             await _context.RefreshTokens.AsNoTracking().SingleOrDefaultAsync(t => t.TokenHash == hash)
             ?? throw AuthErrors.SessionExpired("refresh_token_not_found");
 
         var now = Now;
-        var rotated = await _context
-            .RefreshTokens.Where(t => t.Id == stored.Id && t.RevokedAt == null && t.ExpiresAt > now)
-            .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, now));
-
-        if (rotated == 0)
-        {
-            if (stored.RevokedAt is not null)
-            {
-                await RevokeSessionAsync(stored.UserId, stored.SessionId);
-                throw AuthErrors.SessionExpired("refresh_token_already_used");
-            }
-
+        if (stored.ExpiresAt <= now)
             throw AuthErrors.SessionExpired();
+
+        // Tabs refreshing at the same time all send the same token, so a just-rotated
+        // token is still honoured briefly instead of being treated as stolen
+        var withinReuseWindow =
+            stored.RevokedAt is { } revokedAt
+            && now - revokedAt <= TimeSpan.FromSeconds(_jwt.RefreshTokenReuseSeconds)
+            && await IsSessionActiveAsync(stored.SessionId);
+
+        if (stored.RevokedAt is not null && !withinReuseWindow)
+        {
+            await RevokeSessionAsync(stored.UserId, stored.SessionId);
+            await transaction.CommitAsync();
+            throw AuthErrors.SessionExpired("refresh_token_already_used");
+        }
+
+        if (stored.RevokedAt is null)
+        {
+            await _context
+                .RefreshTokens.Where(t => t.Id == stored.Id)
+                .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, now));
         }
 
         var user =
             await _context.Users.FindAsync(stored.UserId)
             ?? throw AuthErrors.SessionExpired("session_not_found");
 
-        return await IssueAsync(user, stored.SessionId);
+        var response = await IssueAsync(user, stored.SessionId);
+        await transaction.CommitAsync();
+        return response;
     }
 
     public Task<bool> IsSessionActiveAsync(Guid sessionId) =>

@@ -48,8 +48,9 @@ public class AuthFlowTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var response = await _client.GetAsync(link.PathAndQuery);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Redirect);
-        response.Headers.Location!.ToString().ShouldStartWith($"{ApiFactory.FrontendUrl}/login#");
-        response.Headers.Location.ToString().ShouldContain("confirmed");
+        response.Headers.Location!.ToString().ShouldStartWith(
+            $"{ApiFactory.FrontendUrl}/login#success_message="
+        );
     }
 
     [Fact]
@@ -99,18 +100,15 @@ public class AuthFlowTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task Login_AfterFiveFailures_IsLockedEvenWithCorrectPassword()
+    public async Task Login_ManyFailures_DoNotLockOutTheOwner()
     {
         var email = NewEmail();
         await factory.RegisterConfirmAndLoginAsync(_client, email);
 
-        for (var i = 0; i < 5; i++)
+        for (var i = 0; i < 10; i++)
             await LoginAsync(email, "wrong-password");
 
-        var response = await LoginAsync(email, "password1");
-
-        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
-        (await ProblemAsync(response)).Title.ShouldBe("Invalid email or password.");
+        (await LoginAsync(email, "password1")).StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
     [Fact]
@@ -158,25 +156,60 @@ public class AuthFlowTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task Register_UnconfirmedEmailAgain_LatestPasswordWinsAndOldLinkDies()
+    public async Task Register_UnconfirmedEmailAgain_NeitherPasswordIsTrusted()
     {
         var email = NewEmail();
-        await _client.PostAsJsonAsync("/auth/register", new { email, password = "squatter-pw" });
-        var squatterLink = await factory.Emails.WaitForLinkAsync(email, "Confirm");
+        await _client.PostAsJsonAsync("/auth/register", new { email, password = "first-pw" });
+        var firstLink = await factory.Emails.WaitForLinkAsync(email, "Confirm");
 
-        await _client.PostAsJsonAsync("/auth/register", new { email, password = "owner-pw" });
-        var ownerLink = await factory.Emails.WaitForLinkAsync(email, "Confirm", index: 1);
+        await _client.PostAsJsonAsync("/auth/register", new { email, password = "second-pw" });
+        var setupLink = await factory.Emails.WaitForLinkAsync(email, "Finish");
 
-        (await _client.GetAsync(squatterLink.PathAndQuery)).Headers.Location!.ToString()
+        (await _client.GetAsync(firstLink.PathAndQuery)).Headers.Location!.ToString()
             .ShouldContain("expired");
-        (await _client.GetAsync(ownerLink.PathAndQuery)).Headers.Location!.ToString()
-            .ShouldContain("confirmed");
-        (await LoginAsync(email, "squatter-pw")).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        (await LoginAsync(email, "first-pw")).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await LoginAsync(email, "second-pw")).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+
+        setupLink.GetLeftPart(UriPartial.Path).ShouldBe($"{ApiFactory.FrontendUrl}/reset-password");
+        var reset = await _client.PostAsJsonAsync(
+            "/auth/reset-password",
+            new
+            {
+                tokenHash = HttpUtility.ParseQueryString(setupLink.Query)["token_hash"],
+                password = "owner-pw",
+            }
+        );
+        reset.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         (await LoginAsync(email, "owner-pw")).StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
     [Fact]
-    public async Task Refresh_RotatesToken_AndReplayRevokesSession()
+    public async Task Refresh_ConcurrentRequestsWithSameToken_AllSucceed()
+    {
+        var tokens = await factory.RegisterConfirmAndLoginAsync(_client, NewEmail());
+
+        var responses = await Task.WhenAll(
+            Enumerable
+                .Range(0, 3)
+                .Select(_ =>
+                    _client.PostAsJsonAsync("/auth/refresh", new { refreshToken = tokens.RefreshToken })
+                )
+        );
+
+        responses.ShouldAllBe(r => r.StatusCode == HttpStatusCode.OK);
+        foreach (var response in responses)
+        {
+            var refreshed = (await response.Content.ReadFromJsonAsync<AuthResponse>())!;
+            (
+                await _client.SendAsync(
+                    ApiFactory.Authorised(HttpMethod.Get, "/profile/me", refreshed.AccessToken)
+                )
+            ).StatusCode.ShouldBe(HttpStatusCode.OK);
+        }
+    }
+
+    [Fact]
+    public async Task Refresh_AfterLogout_ReplayIsRejected()
     {
         var tokens = await factory.RegisterConfirmAndLoginAsync(_client, NewEmail());
 
@@ -188,6 +221,9 @@ public class AuthFlowTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var rotated = (await first.Content.ReadFromJsonAsync<AuthResponse>())!;
         rotated.RefreshToken.ShouldNotBe(tokens.RefreshToken);
 
+        await _client.SendAsync(
+            ApiFactory.Authorised(HttpMethod.Post, "/auth/logout", rotated.AccessToken)
+        );
         var replay = await _client.PostAsJsonAsync(
             "/auth/refresh",
             new { refreshToken = tokens.RefreshToken }

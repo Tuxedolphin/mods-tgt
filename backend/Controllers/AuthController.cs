@@ -37,14 +37,11 @@ public class AuthController(IAuthService authService, IOptions<AppSettings> appS
         [FromQuery] string token
     )
     {
-        var confirmed = await _authService.ConfirmEmailAsync(userId, token);
-        var message = confirmed
-            ? "Email confirmed! You can now log in."
-            : "This confirmation link is invalid or has expired. Register again to get a new one.";
+        var fragment = await _authService.ConfirmEmailAsync(userId, token)
+            ? $"success_message={Uri.EscapeDataString("Email confirmed! You can now log in.")}"
+            : $"error_description={Uri.EscapeDataString("This confirmation link is invalid or has expired. Register again to get a new one.")}";
 
-        return Redirect(
-            $"{_appSettings.FrontendUrl.TrimEnd('/')}/login#error_description={Uri.EscapeDataString(message)}"
-        );
+        return Redirect($"{_appSettings.FrontendUrl}/login#{fragment}");
     }
 
     [HttpPost("login")]

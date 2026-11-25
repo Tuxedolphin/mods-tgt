@@ -15,6 +15,7 @@ public class AuthService(
     AppDbContext context,
     ITokenService tokenService,
     IEmailQueue emailQueue,
+    EmailThrottle emailThrottle,
     IOptions<AppSettings> appSettings
 ) : IAuthService
 {
@@ -25,6 +26,7 @@ public class AuthService(
     private readonly AppDbContext _context = context;
     private readonly ITokenService _tokenService = tokenService;
     private readonly IEmailQueue _emailQueue = emailQueue;
+    private readonly EmailThrottle _emailThrottle = emailThrottle;
     private readonly AppSettings _appSettings = appSettings.Value;
 
     public async Task<RegisterResponse> RegisterAsync(RegisterRequest request)
@@ -34,15 +36,17 @@ public class AuthService(
 
         if (existing is not null)
         {
-            // Whoever confirms the email owns the account, so the latest password wins
-            // and older confirmation links stop working
-            if (!existing.EmailConfirmed)
+            // Either sign-up could be someone else's, so neither password is trusted:
+            // earlier links die and the inbox owner picks the password
+            if (
+                !existing.EmailConfirmed
+                && _emailThrottle.TryAcquire(existing.Id, AuthEmailKind.Confirmation)
+            )
             {
-                var resetToken = await _userManager.GeneratePasswordResetTokenAsync(existing);
-                await ThrowIfFailed(
-                    _userManager.ResetPasswordAsync(existing, resetToken, request.Password)
+                await ThrowIfFailed(_userManager.UpdateSecurityStampAsync(existing));
+                _emailQueue.Enqueue(
+                    AuthEmails.FinishSignUp(existing.Email!, await PasswordLinkAsync(existing))
                 );
-                await SendConfirmationAsync(existing);
             }
 
             return PendingConfirmation();
@@ -70,6 +74,7 @@ public class AuthService(
             await transaction.CommitAsync();
         }
 
+        _emailThrottle.TryAcquire(user.Id, AuthEmailKind.Confirmation);
         await SendConfirmationAsync(user);
 
         return PendingConfirmation();
@@ -92,16 +97,8 @@ public class AuthService(
     {
         var user = await _userManager.FindByEmailAsync(request.Email.Trim());
 
-        if (user is null || await _userManager.IsLockedOutAsync(user))
+        if (user is null || !await _userManager.CheckPasswordAsync(user, request.Password))
             throw AuthErrors.InvalidCredentials();
-
-        if (!await _userManager.CheckPasswordAsync(user, request.Password))
-        {
-            await _userManager.AccessFailedAsync(user);
-            throw AuthErrors.InvalidCredentials();
-        }
-
-        await _userManager.ResetAccessFailedCountAsync(user);
 
         if (!user.EmailConfirmed)
             throw AuthErrors.EmailNotConfirmed();
@@ -115,16 +112,10 @@ public class AuthService(
     public async Task ForgotPasswordAsync(ForgotPasswordRequest request)
     {
         var user = await _userManager.FindByEmailAsync(request.Email.Trim());
-        if (user?.Email is null)
+        if (user?.Email is null || !_emailThrottle.TryAcquire(user.Id, AuthEmailKind.PasswordReset))
             return;
 
-        var token = await _userManager.GeneratePasswordResetTokenAsync(user);
-        var tokenHash = Base64UrlEncoder.Encode(Encoding.UTF8.GetBytes($"{user.Id}:{token}"));
-        var link =
-            $"{_appSettings.FrontendUrl.TrimEnd('/')}/reset-password"
-            + $"?token_hash={tokenHash}&type=recovery";
-
-        _emailQueue.Enqueue(AuthEmails.ResetPassword(user.Email, link));
+        _emailQueue.Enqueue(AuthEmails.ResetPassword(user.Email, await PasswordLinkAsync(user)));
     }
 
     public async Task ResetPasswordAsync(ResetPasswordRequest request)
@@ -141,8 +132,6 @@ public class AuthService(
             await ThrowIfFailed(_userManager.UpdateAsync(user));
         }
 
-        await _userManager.ResetAccessFailedCountAsync(user);
-        await _userManager.SetLockoutEndDateAsync(user, null);
         await _tokenService.RevokeAllSessionsAsync(user.Id);
     }
 
@@ -165,11 +154,18 @@ public class AuthService(
 
     public Task LogoutAllAccountsAsync(Guid userId) => _tokenService.RevokeAllSessionsAsync(userId);
 
+    private async Task<string> PasswordLinkAsync(AppUser user)
+    {
+        var token = await _userManager.GeneratePasswordResetTokenAsync(user);
+        var tokenHash = Base64UrlEncoder.Encode(Encoding.UTF8.GetBytes($"{user.Id}:{token}"));
+        return $"{_appSettings.FrontendUrl}/reset-password?token_hash={tokenHash}&type=recovery";
+    }
+
     private async Task SendConfirmationAsync(AppUser user)
     {
         var token = await _userManager.GenerateEmailConfirmationTokenAsync(user);
         var link =
-            $"{_appSettings.PublicApiUrl.TrimEnd('/')}/auth/confirm-email"
+            $"{_appSettings.PublicApiUrl}/auth/confirm-email"
             + $"?userId={user.Id}&token={Uri.EscapeDataString(token)}";
 
         _emailQueue.Enqueue(AuthEmails.ConfirmEmail(user.Email!, link));

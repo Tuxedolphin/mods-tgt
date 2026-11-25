@@ -7,4 +7,5 @@ public class JwtSettings
     public string Audience { get; set; } = "authenticated";
     public int AccessTokenMinutes { get; set; } = 60;
     public int RefreshTokenDays { get; set; } = 30;
+    public int RefreshTokenReuseSeconds { get; set; } = 10;
 }

@@ -81,13 +81,27 @@ if (string.IsNullOrWhiteSpace(appSettings.FrontendUrl))
     throw new InvalidOperationException("App:FrontendUrl must be set.");
 if (Encoding.UTF8.GetByteCount(jwtSettings.SigningKey) < 32)
     throw new InvalidOperationException("Jwt:SigningKey must be at least 32 bytes.");
+if (
+    builder.Environment.IsProduction()
+    && importDirectory is null
+    && (string.IsNullOrWhiteSpace(smtpSettings.Host) || string.IsNullOrWhiteSpace(smtpSettings.FromAddress))
+)
+    throw new InvalidOperationException("Smtp:Host and Smtp:FromAddress must be set.");
+
+appSettings.PublicApiUrl = appSettings.PublicApiUrl.TrimEnd('/');
+appSettings.FrontendUrl = appSettings.FrontendUrl.TrimEnd('/');
 
 appSettings.DataDirectory = Path.GetFullPath(appSettings.DataDirectory);
 Directory.CreateDirectory(appSettings.AvatarDirectory);
 Directory.CreateDirectory(appSettings.KeyDirectory);
 
 builder.Services.Configure<AppSettings>(builder.Configuration.GetSection("App"));
-builder.Services.PostConfigure<AppSettings>(o => o.DataDirectory = appSettings.DataDirectory);
+builder.Services.PostConfigure<AppSettings>(o =>
+{
+    o.DataDirectory = appSettings.DataDirectory;
+    o.PublicApiUrl = appSettings.PublicApiUrl;
+    o.FrontendUrl = appSettings.FrontendUrl;
+});
 builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection("Jwt"));
 builder.Services.PostConfigure<JwtSettings>(o => o.SigningKey = jwtSettings.SigningKey);
 builder.Services.Configure<SmtpSettings>(builder.Configuration.GetSection("Smtp"));
@@ -165,9 +179,7 @@ builder
         options.User.RequireUniqueEmail = true;
         options.User.AllowedUserNameCharacters = string.Empty;
 
-        options.Lockout.AllowedForNewUsers = true;
-        options.Lockout.MaxFailedAccessAttempts = 5;
-        options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
+        options.Lockout.AllowedForNewUsers = false;
 
         options.Tokens.EmailConfirmationTokenProvider = "EmailConfirmation";
     })
@@ -232,6 +244,7 @@ builder.Services.AddAuthorization();
 
 builder.Services.AddSingleton<EmailQueue>();
 builder.Services.AddSingleton<IEmailQueue>(sp => sp.GetRequiredService<EmailQueue>());
+builder.Services.AddSingleton<EmailThrottle>();
 builder.Services.AddHostedService<EmailDispatcher>();
 if (string.IsNullOrWhiteSpace(smtpSettings.Host))
     builder.Services.AddSingleton<IEmailService, LoggingEmailService>();

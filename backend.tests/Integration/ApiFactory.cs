@@ -26,6 +26,8 @@ public class ApiFactory : WebApplicationFactory<Program>
 
     public CapturingEmailService Emails { get; } = new();
 
+    protected virtual int EmailCooldownSeconds => 0;
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
@@ -33,6 +35,7 @@ public class ApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("App:PublicApiUrl", ApiUrl);
         builder.UseSetting("App:FrontendUrl", FrontendUrl);
         builder.UseSetting("App:AuthRequestsPerMinute", "10000");
+        builder.UseSetting("App:AuthEmailCooldownSeconds", EmailCooldownSeconds.ToString());
         builder.UseSetting("Jwt:SigningKey", "integration-test-signing-key-0123456789abcdef");
 
         builder.ConfigureTestServices(services =>

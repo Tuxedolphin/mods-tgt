@@ -23,7 +23,7 @@ public class SmtpEmailService(IOptions<SmtpSettings> settings) : IEmailService
         await client.ConnectAsync(
             _settings.Host,
             _settings.Port,
-            SecureSocketOptions.Auto,
+            _settings.Port == 465 ? SecureSocketOptions.SslOnConnect : SecureSocketOptions.StartTls,
             cancellationToken
         );
 

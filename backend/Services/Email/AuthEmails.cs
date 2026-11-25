@@ -24,6 +24,16 @@ public static class AuthEmails
             "This link expires in 2 hours. If you didn't ask for this, you can ignore this email."
         );
 
+    public static EmailMessage FinishSignUp(string to, string link) =>
+        Build(
+            to,
+            "Finish setting up your Mod Together account",
+            "Someone tried to sign up with this email again before it was confirmed. To finish setting up your account, choose a password.",
+            "Choose password",
+            link,
+            "This link expires in 2 hours. If you didn't sign up, you can ignore this email."
+        );
+
     private static EmailMessage Build(
         string to,
         string subject,
