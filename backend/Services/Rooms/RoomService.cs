@@ -4,6 +4,7 @@ using Backend.DTOs.Mappings;
 using Backend.Exceptions;
 using Backend.Infrastructure;
 using Backend.Models;
+using Backend.Services.Profiles;
 using Backend.Services.Timetables;
 using Microsoft.EntityFrameworkCore;
 
@@ -375,7 +376,8 @@ public class RoomService(
     {
         const int maxResults = 10;
 
-        if (string.IsNullOrWhiteSpace(handle) || handle.Length < 2)
+        var prefix = ProfileHandleValidator.Normalize(handle);
+        if (prefix.Length < 2)
             return [];
 
         RequireViewPermission(roomId, callerId);
@@ -395,7 +397,7 @@ public class RoomService(
         var profiles = await _context
             .Profiles.AsNoTracking()
             .Where(u => u.Username != null && u.Handle != null)
-            .Where(u => EF.Functions.Like(u.Handle!, $"{handle}%"))
+            .Where(u => u.Handle!.StartsWith(prefix))
             .Where(u => !currentMembersInRoom.Contains(u.Id))
             .Where(u => !existingMemberIds.Contains(u.Id))
             .Where(u => u.Id != callerId)

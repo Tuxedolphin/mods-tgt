@@ -224,15 +224,20 @@ namespace Backend.Migrations
                 unique: true);
 
             migrationBuilder.CreateIndex(
+                name: "IX_RefreshTokens_SessionId",
+                table: "RefreshTokens",
+                column: "SessionId");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_RefreshTokens_TokenHash",
                 table: "RefreshTokens",
                 column: "TokenHash",
                 unique: true);
 
             migrationBuilder.CreateIndex(
-                name: "IX_RefreshTokens_UserId_SessionId",
+                name: "IX_RefreshTokens_UserId",
                 table: "RefreshTokens",
-                columns: new[] { "UserId", "SessionId" });
+                column: "UserId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_RoomMembers_UserId",

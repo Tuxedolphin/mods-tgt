@@ -1,18 +1,24 @@
 using Backend.DTOs;
-using Backend.Exceptions;
+using Backend.Infrastructure;
 using Backend.Services.Auth;
+using Backend.Settings;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Options;
 
 namespace Backend.Controllers;
 
 [ApiController]
 [Route("[controller]")]
-public class AuthController(IAuthService authService) : BaseController
+public class AuthController(IAuthService authService, IOptions<AppSettings> appSettings)
+    : BaseController
 {
     private readonly IAuthService _authService = authService;
+    private readonly AppSettings _appSettings = appSettings.Value;
 
     [HttpPost("register")]
+    [EnableRateLimiting("auth")]
     public async Task<ActionResult<RegisterResponse>> RegisterAsync(
         [FromBody] RegisterRequest request
     )
@@ -25,7 +31,24 @@ public class AuthController(IAuthService authService) : BaseController
         return StatusCode(201, response);
     }
 
+    [HttpGet("confirm-email")]
+    public async Task<IActionResult> ConfirmEmailAsync(
+        [FromQuery] Guid userId,
+        [FromQuery] string token
+    )
+    {
+        var confirmed = await _authService.ConfirmEmailAsync(userId, token);
+        var message = confirmed
+            ? "Email confirmed! You can now log in."
+            : "This confirmation link is invalid or has expired. Register again to get a new one.";
+
+        return Redirect(
+            $"{_appSettings.FrontendUrl.TrimEnd('/')}/login#error_description={Uri.EscapeDataString(message)}"
+        );
+    }
+
     [HttpPost("login")]
+    [EnableRateLimiting("auth")]
     public async Task<ActionResult<AuthResponse>> LoginAsync([FromBody] LoginRequest request)
     {
         var response = await _authService.LoginAsync(request);
@@ -45,7 +68,7 @@ public class AuthController(IAuthService authService) : BaseController
     [Authorize]
     public async Task<IActionResult> LogoutAsync()
     {
-        await _authService.LogoutAsync(GetBearerToken());
+        await _authService.LogoutAsync(GetUserId(), ClaimsHelper.GetSessionId(User));
         return NoContent();
     }
 
@@ -53,20 +76,20 @@ public class AuthController(IAuthService authService) : BaseController
     [Authorize]
     public async Task<IActionResult> LogoutAllAsync()
     {
-        await _authService.LogoutAllAccountsAsync(GetBearerToken());
+        await _authService.LogoutAllAccountsAsync(GetUserId());
         return NoContent();
     }
 
     [HttpPost("forgot-password")]
+    [EnableRateLimiting("auth")]
     public async Task<IActionResult> ForgotPasswordAsync([FromBody] ForgotPasswordRequest request)
     {
-        // Exceptions were swallowed here. Returns the exception to client-side to show
-        // user.
         await _authService.ForgotPasswordAsync(request);
         return Ok();
     }
 
     [HttpPost("reset-password")]
+    [EnableRateLimiting("auth")]
     public async Task<IActionResult> ResetPasswordAsync([FromBody] ResetPasswordRequest request)
     {
         await _authService.ResetPasswordAsync(request);
@@ -77,16 +100,7 @@ public class AuthController(IAuthService authService) : BaseController
     [Authorize]
     public async Task<IActionResult> UpdatePasswordAsync([FromBody] UpdatePasswordRequest request)
     {
-        await _authService.UpdatePasswordAsync(request, GetBearerToken(), GetUserId());
+        await _authService.UpdatePasswordAsync(request, GetUserId());
         return NoContent();
-    }
-
-    private string GetBearerToken()
-    {
-        var header = HttpContext.Request.Headers.Authorization.ToString();
-
-        return header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)
-            ? header["Bearer ".Length..].Trim()
-            : throw new UnauthorizedAccessException("Bearer token not found in request.");
     }
 }

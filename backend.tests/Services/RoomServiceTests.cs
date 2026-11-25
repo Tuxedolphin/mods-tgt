@@ -515,6 +515,37 @@ public class RoomServiceTests : IAsyncLifetime
         ]);
     }
 
+    [Theory]
+    [InlineData("%%")]
+    [InlineData("__")]
+    [InlineData("a%")]
+    public async Task FindUsersByHandleAsync_WildcardCharacters_AreMatchedLiterally(string query)
+    {
+        var roomId = Guid.NewGuid();
+        var callerId = await _context.SeedProfileAsync(handle: "caller");
+        await _context.SeedProfileAsync(name: "Alice", handle: "alice");
+
+        _roomTracker.SetRoom(roomId, new RoomInit([callerId], [], []));
+
+        var result = await _service.FindUsersByHandleAsync(query, roomId, callerId);
+
+        result.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task FindUsersByHandleAsync_UppercaseQuery_MatchesLowercaseHandle()
+    {
+        var roomId = Guid.NewGuid();
+        var callerId = await _context.SeedProfileAsync(handle: "caller");
+        await _context.SeedProfileAsync(name: "Alice", handle: "alice");
+
+        _roomTracker.SetRoom(roomId, new RoomInit([callerId], [], []));
+
+        var result = await _service.FindUsersByHandleAsync(" ALI", roomId, callerId);
+
+        result.Select(r => r.Handle).ShouldBe(["alice"]);
+    }
+
     [Fact]
     public async Task GetTimetablesDetailedInRoomAsync_OwnerWithoutProfile_TimetableReturnedWithDeletedUser()
     {

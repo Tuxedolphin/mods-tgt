@@ -2,24 +2,24 @@ using Backend.Data;
 using Backend.DTOs;
 using Backend.DTOs.Mappings;
 using Backend.Exceptions;
+using Backend.Models;
 using Backend.Services.Storage;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using SkiaSharp;
-using Supabase.Gotrue;
-using Supabase.Gotrue.Interfaces;
 
 namespace Backend.Services.Profiles;
 
 public class ProfileService(
     AppDbContext context,
-    SupabaseStorageClient supabase,
-    IGotrueAdminClient<User> adminClient,
+    IAvatarStorage avatarStorage,
+    UserManager<AppUser> userManager,
     IProfileResponseMapper profileResponseMapper
 ) : IProfileService
 {
     private readonly AppDbContext _context = context;
-    private readonly SupabaseStorageClient _supabase = supabase;
-    private readonly IGotrueAdminClient<User> _adminClient = adminClient;
+    private readonly IAvatarStorage _avatarStorage = avatarStorage;
+    private readonly UserManager<AppUser> _userManager = userManager;
     private readonly IProfileResponseMapper _profileResponseMapper = profileResponseMapper;
 
     public async Task<ProfileResponse> GetUserProfileAsync(Guid userId)
@@ -76,21 +76,26 @@ public class ProfileService(
             await _context.Profiles.FindAsync(userId)
             ?? throw new NotFoundException("User not found");
 
-        if (profile.AvatarUpdatedAt is not null)
+        var user =
+            await _userManager.FindByIdAsync(userId.ToString())
+            ?? throw new NotFoundException("User not found");
+
+        await using (var transaction = await _context.Database.BeginTransactionAsync())
         {
-            await _supabase
-                .Client.Storage.From("avatars")
-                .Remove([AvatarUrlProvider.GetAvatarPath(userId)]);
+            var ownedRoomIds = _context
+                .Timetables.Where(t => t.UserId == userId && t.Id == t.RoomId)
+                .Select(t => t.Id);
+            await _context.Rooms.Where(r => ownedRoomIds.Contains(r.Id)).ExecuteDeleteAsync();
+
+            var result = await _userManager.DeleteAsync(user);
+            if (!result.Succeeded)
+                throw new ExternalServiceException($"Failed to delete user {userId}.");
+
+            await transaction.CommitAsync();
         }
 
-        var ownedRoomIds = _context
-            .Timetables.Where(t => t.UserId == userId && t.Id == t.RoomId)
-            .Select(t => t.Id);
-        await _context.Rooms.Where(r => ownedRoomIds.Contains(r.Id)).ExecuteDeleteAsync();
-
-        bool deleted = await _adminClient.DeleteUser(userId.ToString());
-        if (!deleted)
-            throw new ExternalServiceException($"Failed to delete auth user {userId}.");
+        if (profile.AvatarUpdatedAt is not null)
+            await _avatarStorage.DeleteAsync(userId);
     }
 
     public async Task<ProfileResponse> UpsertUserAvatarAsync(Guid userId, Stream stream)
@@ -112,15 +117,8 @@ public class ProfileService(
         );
         using var image = SKImage.FromBitmap(resized);
         var data = image.Encode(SKEncodedImageFormat.Webp, 75).ToArray();
-        var path = AvatarUrlProvider.GetAvatarPath(userId);
 
-        await _supabase
-            .Client.Storage.From("avatars")
-            .Upload(
-                data,
-                path,
-                new Supabase.Storage.FileOptions { Upsert = true, ContentType = "image/webp" }
-            );
+        await _avatarStorage.SaveAsync(userId, data);
 
         profile.AvatarUpdatedAt = DateTime.UtcNow;
 
@@ -141,9 +139,7 @@ public class ProfileService(
             return;
         }
 
-        var path = AvatarUrlProvider.GetAvatarPath(userId);
-
-        await _supabase.Client.Storage.From("avatars").Remove([path]);
+        await _avatarStorage.DeleteAsync(userId);
 
         profile.AvatarUpdatedAt = null;
         await _context.SaveChangesAsync();

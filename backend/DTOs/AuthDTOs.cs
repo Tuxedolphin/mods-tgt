@@ -1,5 +1,4 @@
 using System.ComponentModel.DataAnnotations;
-using System.Text.Json.Serialization;
 
 namespace Backend.DTOs;
 
@@ -36,21 +35,6 @@ public record AuthResponse
     public required string RefreshToken { get; init; }
     public required long ExpiresIn { get; init; }
     public required string TokenType { get; init; }
-}
-
-public record SupabaseTokenResponse
-{
-    [JsonPropertyName("access_token")]
-    public string AccessToken { get; init; } = string.Empty;
-
-    [JsonPropertyName("refresh_token")]
-    public string RefreshToken { get; init; } = string.Empty;
-
-    [JsonPropertyName("expires_in")]
-    public long ExpiresIn { get; init; }
-
-    [JsonPropertyName("token_type")]
-    public string TokenType { get; init; } = string.Empty;
 }
 
 public record RegisterResponse

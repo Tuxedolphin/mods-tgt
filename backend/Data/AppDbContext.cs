@@ -41,7 +41,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
         modelBuilder.Entity<RefreshToken>().ToTable("RefreshTokens");
         modelBuilder.Entity<RefreshToken>().HasIndex(t => t.TokenHash).IsUnique();
-        modelBuilder.Entity<RefreshToken>().HasIndex(t => new { t.UserId, t.SessionId });
+        modelBuilder.Entity<RefreshToken>().HasIndex(t => t.SessionId);
         modelBuilder
             .Entity<RefreshToken>()
             .HasOne<AppUser>()

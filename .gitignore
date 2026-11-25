@@ -54,3 +54,9 @@ frontend/.env.*
 
 # Local editor spell-check config
 cspell.json
+
+# Local SQLite data, avatars and keys
+backend/data/
+*.db
+*.db-shm
+*.db-wal

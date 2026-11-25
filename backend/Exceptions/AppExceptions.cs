@@ -44,26 +44,11 @@ public class ConflictException : Exception
         : base(message, inner) { }
 }
 
-public class SupabaseAuthException : Exception
+public class AuthException(int statusCode, string message, string? errorCode = null)
+    : Exception(message)
 {
-    public SupabaseAuthException() { }
-
-    public SupabaseAuthException(string? message)
-        : base(message) { }
-
-    public SupabaseAuthException(string? message, Exception? innerException)
-        : base(message, innerException) { }
-
-    public SupabaseAuthException(int statusCode, string content)
-        : base(content)
-    {
-        StatusCode = statusCode;
-        Content = content;
-    }
-
-    public int StatusCode { get; }
-
-    public string? Content { get; }
+    public int StatusCode { get; } = statusCode;
+    public string? ErrorCode { get; } = errorCode;
 }
 
 public class ExternalServiceException : Exception
