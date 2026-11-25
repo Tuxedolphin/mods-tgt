@@ -10,12 +10,18 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Room> Rooms { get; set; } = null!;
     public DbSet<RoomMember> RoomMembers { get; set; } = null!;
 
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        configurationBuilder.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();
+        configurationBuilder.Properties<DateTime?>().HaveConversion<UtcDateTimeConverter>();
+    }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
 
         // ==== Profiles ====
-        modelBuilder.Entity<Profile>().ToTable("Profiles", t => t.ExcludeFromMigrations());
+        modelBuilder.Entity<Profile>().ToTable("Profiles");
 
         // ==== Timetables ====
         modelBuilder.Entity<Timetable>().ToTable("TimeTables");
@@ -31,7 +37,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             .Entity<Timetable>()
             .Property(t => t.CreatedAt)
             .ValueGeneratedOnAdd()
-            .HasDefaultValueSql("now()");
+            .HasDefaultValueSql("CURRENT_TIMESTAMP");
 
         modelBuilder
             .Entity<Timetable>()

@@ -395,7 +395,7 @@ public class RoomService(
         var profiles = await _context
             .Profiles.AsNoTracking()
             .Where(u => u.Username != null && u.Handle != null)
-            .Where(u => EF.Functions.ILike(u.Handle!, $"{handle}%"))
+            .Where(u => EF.Functions.Like(u.Handle!, $"{handle}%"))
             .Where(u => !currentMembersInRoom.Contains(u.Id))
             .Where(u => !existingMemberIds.Contains(u.Id))
             .Where(u => u.Id != callerId)

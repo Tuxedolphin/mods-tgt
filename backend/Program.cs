@@ -138,9 +138,8 @@ builder
     });
 builder.Services.AddAuthorization();
 
-// Supabase Postgres Connection -- EF Core
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection"))
+    options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection"))
 );
 
 // === Application Services ===
