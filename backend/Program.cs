@@ -66,7 +66,7 @@ var smtpSettings = builder.Configuration.GetSection("Smtp").Get<SmtpSettings>() 
 if (builder.Environment.IsDevelopment())
 {
     if (string.IsNullOrWhiteSpace(appSettings.DataDirectory))
-        appSettings.DataDirectory = Path.Combine(builder.Environment.ContentRootPath, "data");
+        appSettings.DataDirectory = Path.Combine(builder.Environment.ContentRootPath, "local-data");
 
     if (string.IsNullOrEmpty(jwtSettings.SigningKey))
         jwtSettings.SigningKey = Convert.ToBase64String(RandomNumberGenerator.GetBytes(48));
@@ -146,10 +146,7 @@ builder.Services.AddProblemDetails();
 // === Database ===
 
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlite(
-        builder.Configuration.GetConnectionString("DefaultConnection")
-            ?? $"Data Source={appSettings.DatabasePath}"
-    )
+    options.UseSqlite($"Data Source={appSettings.DatabasePath}")
 );
 
 // === Identity ===
