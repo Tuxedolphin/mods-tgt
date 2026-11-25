@@ -14,6 +14,18 @@ public static class TestSeeder
     {
         var id = Guid.NewGuid();
 
+        context.Users.Add(
+            new AppUser
+            {
+                Id = id,
+                UserName = $"{id:N}@test.com",
+                NormalizedUserName = $"{id:N}@TEST.COM",
+                Email = $"{id:N}@test.com",
+                NormalizedEmail = $"{id:N}@TEST.COM",
+                EmailConfirmed = true,
+                SecurityStamp = Guid.NewGuid().ToString(),
+            }
+        );
         context.Profiles.Add(
             new Profile
             {
