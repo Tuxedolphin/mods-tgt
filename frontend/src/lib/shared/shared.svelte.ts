@@ -20,6 +20,9 @@ export const timetable_list_should_be_refreshed = writable(false);
 
 export const users_to_hide = writable([] as string[]);
 
+/** How the planner grid is colouring lessons, so module lists can show matching swatches. */
+export const grid_colour_mode = writable<"module" | "person">("module");
+
 export const currentUserInformation = persisted("clrsnus", {
   userId: "",
   username: null,

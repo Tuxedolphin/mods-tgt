@@ -2,6 +2,22 @@ import type { TimetableResponse } from "$lib/types/db_raw_types";
 
 export const default_colour_fallback = "bg-emerald-400";
 
+/** Distinct colours for modules, chosen to keep dark text readable on every one. */
+export const module_palette = [
+  "bg-sky-400",
+  "bg-orange-400",
+  "bg-emerald-400",
+  "bg-pink-400",
+  "bg-amber-300",
+  "bg-violet-400",
+  "bg-lime-400",
+  "bg-cyan-300",
+  "bg-rose-300",
+  "bg-indigo-300",
+  "bg-teal-300",
+  "bg-fuchsia-300",
+];
+
 export const colours = new Set([
   "bg-red-400",
   "bg-orange-400",

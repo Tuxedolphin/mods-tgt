@@ -6,13 +6,5 @@
 @plugin "@tailwindcss/typography";
 @plugin "@danielfgray/tw-heropatterns";
 
-@source inline("col-start-{1..6}");
-@source inline("row-start-{1..12}");
-
-@source inline("grid-cols-{1..5}");
-
-@source inline("h-{18..384..18}");
-@source inline("mt-{18..384..18}");
-@source inline("w-1/{1..24}");
-
+/* Colour classes are stored as data (user and module colours), so scan where they are listed */
 @source "../../src/lib/utils/formatting_utils.ts";

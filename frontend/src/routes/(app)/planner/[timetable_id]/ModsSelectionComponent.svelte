@@ -127,6 +127,7 @@
 
 {#if !is_friend}
   <div class="text-xs text-center py-2 italic">
-    Your mods are coloured by your favourite colour!
+    Your modules each get their own colour. In a shared room, you can colour
+    lessons by person instead.
   </div>
 {/if}

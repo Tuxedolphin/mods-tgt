@@ -2,7 +2,9 @@
   import {
     currentlySelectedMods,
     currentUserInformation,
+    grid_colour_mode,
   } from "$lib/shared/shared.svelte";
+  import { moduleColour } from "$lib/timetable/week";
   import { roomHub } from "$lib/stores/roomHub";
   import type {
     RoomProfile,
@@ -25,9 +27,12 @@
     is_friend: boolean;
   }
 
+  const timetable = $derived(
+    $currentlySelectedMods.find((x) => x.id === timetable_id),
+  );
   let mods_list = $derived(
     groupBy(
-      $currentlySelectedMods.find((x) => x.id === timetable_id)?.metaData || [],
+      timetable?.metaData || [],
       (moduleCode) => moduleCode.moduleCode,
     ),
   );
@@ -57,9 +62,12 @@
   {#each Object.entries(mods_list) as mods, i}
     <li class="flex justify-between items-center p-4">
       <div class="flex gap-2 items-center">
-        <div>
-          <!-- <button class="btn {mods[1][0].colour} btn-square w-8 h-8"> </button> -->
-        </div>
+        {#if timetable && $grid_colour_mode === "module"}
+          <span
+            class="size-4 shrink-0 rounded {moduleColour(timetable, mods[0])}"
+            aria-hidden="true"
+          ></span>
+        {/if}
         <div>
           {#await getFullModInfo(mods[0], acadYear) then mod_info}
             <div>{mod_info.moduleCode}</div>

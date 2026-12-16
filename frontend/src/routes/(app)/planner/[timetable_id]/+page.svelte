@@ -3,9 +3,7 @@
   import { onDestroy, untrack } from "svelte";
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
-  import DaysOfWeekHeader from "$lib/components/DaysOfWeekHeader.svelte";
-  import Timeline from "$lib/components/Timeline.svelte";
-  import TimetableComponent from "$lib/components/TimetableComponent.svelte";
+  import TimetableGrid from "$lib/components/Timetable/TimetableGrid.svelte";
   import {
     currentlySelectedMods,
     currentUserInformation,
@@ -164,22 +162,15 @@
   <div class="flex-col flex py-1">
     <!-- This is the main timetable view -->
     <div class="flex-col lg:flex-row flex">
-      <div class="flex flex-1 lg:w-[75%]">
-        <Timeline></Timeline>
-        <div class="flex-1 flex-col">
-          <DaysOfWeekHeader
-            acadYear={timetable_metadata.academicYear}
-            semester={timetable_metadata.semester}
-          ></DaysOfWeekHeader>
-          <TimetableComponent
-            room_profiles={profiles}
-            {visibility}
-            timetable_name={timetable_metadata.name}
-            timetables={currentTimetableDisplay}
-            acadYear={timetable_metadata.academicYear}
-            semester={timetable_metadata.semester}
-          ></TimetableComponent>
-        </div>
+      <div class="min-w-0 flex-1 lg:w-[75%]">
+        <TimetableGrid
+          room_profiles={profiles}
+          {visibility}
+          timetable_name={timetable_metadata.name}
+          timetables={currentTimetableDisplay}
+          acadYear={timetable_metadata.academicYear}
+          semester={timetable_metadata.semester}
+        />
       </div>
 
       <!-- This is the module seleciton view (your own) -->
