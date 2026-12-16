@@ -2,54 +2,72 @@ import type { ModSummary } from "../types/mod_summaries";
 import type { Module } from "../types/modules";
 
 const NUSMODS_API = "https://api.nusmods.com/v2";
-const STORAGE_PREFIX = "Zhun:";
+const CACHE_NAME = "nusmods-v1";
+// NUSMods updates a few times a term; a day keeps lessons fresh without re-downloading per visit
+const MAX_AGE_MS = 24 * 60 * 60 * 1000;
+const FETCHED_AT = "x-fetched-at";
 
-// Parsed once per page load; sessionStorage only saves the download across reloads
 const memory = new Map<string, unknown>();
 const inFlight = new Map<string, Promise<unknown>>();
 
-function readStored<T>(key: string): T | undefined {
+async function openCache(): Promise<Cache | undefined> {
   try {
-    const stored = sessionStorage.getItem(STORAGE_PREFIX + key);
-    return stored ? (JSON.parse(stored) as T) : undefined;
+    return await caches.open(CACHE_NAME);
   } catch {
+    // No Cache Storage (an insecure origin or a locked-down browser): memory still serves the page
     return undefined;
   }
 }
 
-function store(key: string, value: unknown) {
+async function download<T>(url: string): Promise<T> {
+  const cache = await openCache();
+  const cached = await cache?.match(url);
+  const age = Date.now() - Number(cached?.headers.get(FETCHED_AT) ?? 0);
+  if (cached && age < MAX_AGE_MS) return (await cached.json()) as T;
+
+  let response: Response;
   try {
-    sessionStorage.setItem(STORAGE_PREFIX + key, JSON.stringify(value));
-  } catch {
-    // Storage full or blocked: the in-memory copy still serves this page
+    response = await fetch(url);
+  } catch (error) {
+    // Offline or NUSMods down: yesterday's copy beats nothing
+    if (cached) return (await cached.json()) as T;
+    throw error;
   }
+  if (!response.ok) {
+    if (cached) return (await cached.json()) as T;
+    throw new Error(`NUSMods returned ${response.status} for ${url}`);
+  }
+
+  const body = await response.text();
+  void cache
+    ?.put(
+      url,
+      new Response(body, {
+        headers: {
+          "content-type": "application/json",
+          [FETCHED_AT]: String(Date.now()),
+        },
+      }),
+    )
+    .catch(() => {});
+  return JSON.parse(body) as T;
 }
 
 /**
- * Fetches NUSMods data once per page load. Concurrent callers share one request, and only
- * successful responses are cached, so a failed download is retried next time.
+ * Fetches NUSMods data, kept in memory for the page and in Cache Storage for a day. Concurrent
+ * callers share one request, and failures aren't cached, so they're retried next time.
  */
-async function getCached<T>(key: string, url: string): Promise<T> {
-  if (memory.has(key)) return memory.get(key) as T;
-
-  const stored = readStored<T>(key);
-  if (stored !== undefined) {
-    memory.set(key, stored);
-    return stored;
-  }
+function getCached<T>(key: string, url: string): Promise<T> {
+  if (memory.has(key)) return Promise.resolve(memory.get(key) as T);
 
   let request = inFlight.get(key) as Promise<T> | undefined;
   if (!request) {
-    request = (async () => {
-      const response = await fetch(url);
-      if (!response.ok) {
-        throw new Error(`NUSMods returned ${response.status} for ${url}`);
-      }
-      const value = (await response.json()) as T;
-      memory.set(key, value);
-      store(key, value);
-      return value;
-    })().finally(() => inFlight.delete(key));
+    request = download<T>(url)
+      .then((value) => {
+        memory.set(key, value);
+        return value;
+      })
+      .finally(() => inFlight.delete(key));
     inFlight.set(key, request);
   }
   return request;
