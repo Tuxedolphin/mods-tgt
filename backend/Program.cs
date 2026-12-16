@@ -1,3 +1,6 @@
+using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
@@ -5,17 +8,30 @@ using Backend.Data;
 using Backend.DTOs.Mappings;
 using Backend.Exceptions;
 using Backend.Hubs;
+using Backend.Infrastructure;
+using Backend.Models;
 using Backend.Services.Auth;
+using Backend.Services.Email;
+using Backend.Services.Import;
+using Backend.Services.Maintenance;
 using Backend.Services.Profiles;
 using Backend.Services.Rooms;
 using Backend.Services.Storage;
 using Backend.Services.Timetables;
 using Backend.Settings;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.FileProviders;
+using Microsoft.IdentityModel.Tokens;
 using Scalar.AspNetCore;
 
-var builder = WebApplication.CreateBuilder(args);
+var importDirectory = args is ["import-supabase", var directory, ..] ? directory : null;
+
+var builder = WebApplication.CreateBuilder(importDirectory is null ? args : args[2..]);
 
 builder
     .Services.AddControllers()
@@ -34,13 +50,63 @@ builder.Services.AddRouting(options =>
 });
 
 builder
-    .Services.AddSignalR()
+    .Services.AddSignalR(options => options.AddFilter<RoomHubExceptionFilter>())
     .AddJsonProtocol(options =>
     {
         options.PayloadSerializerOptions.Converters.Add(
             new JsonStringEnumConverter(JsonNamingPolicy.CamelCase)
         );
     });
+
+// === Settings ===
+
+var appSettings = builder.Configuration.GetSection("App").Get<AppSettings>() ?? new AppSettings();
+var jwtSettings = builder.Configuration.GetSection("Jwt").Get<JwtSettings>() ?? new JwtSettings();
+var smtpSettings = builder.Configuration.GetSection("Smtp").Get<SmtpSettings>() ?? new SmtpSettings();
+
+if (builder.Environment.IsDevelopment())
+{
+    if (string.IsNullOrWhiteSpace(appSettings.DataDirectory))
+        appSettings.DataDirectory = Path.Combine(builder.Environment.ContentRootPath, "local-data");
+
+    if (string.IsNullOrEmpty(jwtSettings.SigningKey))
+        jwtSettings.SigningKey = Convert.ToBase64String(RandomNumberGenerator.GetBytes(48));
+}
+
+// The deploy rsyncs with --delete, so the data directory has to live elsewhere
+if (string.IsNullOrWhiteSpace(appSettings.DataDirectory))
+    throw new InvalidOperationException("App:DataDirectory must be set.");
+if (string.IsNullOrWhiteSpace(appSettings.PublicApiUrl))
+    throw new InvalidOperationException("App:PublicApiUrl must be set.");
+if (string.IsNullOrWhiteSpace(appSettings.FrontendUrl))
+    throw new InvalidOperationException("App:FrontendUrl must be set.");
+if (Encoding.UTF8.GetByteCount(jwtSettings.SigningKey) < 32)
+    throw new InvalidOperationException("Jwt:SigningKey must be at least 32 bytes.");
+if (
+    !builder.Environment.IsDevelopment()
+    && importDirectory is null
+    && (string.IsNullOrWhiteSpace(smtpSettings.Host) || string.IsNullOrWhiteSpace(smtpSettings.FromAddress))
+)
+    throw new InvalidOperationException("Smtp:Host and Smtp:FromAddress must be set.");
+
+appSettings.PublicApiUrl = appSettings.PublicApiUrl.TrimEnd('/');
+appSettings.FrontendUrl = appSettings.FrontendUrl.TrimEnd('/');
+
+appSettings.DataDirectory = Path.GetFullPath(appSettings.DataDirectory);
+Directory.CreateDirectory(appSettings.AvatarDirectory);
+Directory.CreateDirectory(appSettings.KeyDirectory);
+
+builder.Services.Configure<AppSettings>(builder.Configuration.GetSection("App"));
+builder.Services.PostConfigure<AppSettings>(o =>
+{
+    o.DataDirectory = appSettings.DataDirectory;
+    o.PublicApiUrl = appSettings.PublicApiUrl;
+    o.FrontendUrl = appSettings.FrontendUrl;
+});
+builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection("Jwt"));
+builder.Services.PostConfigure<JwtSettings>(o => o.SigningKey = jwtSettings.SigningKey);
+builder.Services.Configure<SmtpSettings>(builder.Configuration.GetSection("Smtp"));
+builder.Services.AddSingleton(TimeProvider.System);
 
 // === Rate Limiter ===
 
@@ -51,7 +117,7 @@ builder.Services.AddRateLimiter(options =>
         httpContext =>
         {
             var key =
-                httpContext.User.FindFirst("sub")?.Value
+                httpContext.User.FindFirst(ClaimTypes.NameIdentifier)?.Value
                 ?? httpContext.Connection.RemoteIpAddress?.ToString()
                 ?? "anonymous";
 
@@ -67,61 +133,95 @@ builder.Services.AddRateLimiter(options =>
         }
     );
 
+    void AddPerIpPolicy(string name, int perMinute) =>
+        options.AddPolicy(
+            name,
+            httpContext =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    httpContext.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
+                    _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = perMinute,
+                        Window = TimeSpan.FromMinutes(1),
+                        QueueLimit = 0,
+                    }
+                )
+        );
+
+    AddPerIpPolicy("auth", appSettings.AuthRequestsPerMinute);
+    // Links opened from emails; a larger budget than sign-in because mail scanners open them too
+    AddPerIpPolicy("token", appSettings.AuthRequestsPerMinute * 3);
+    // Every page load refreshes, and a campus or dorm network puts many students behind one IP,
+    // so this budget is far larger than sign-in's. The cookie can't be the key: it changes on every refresh.
+    AddPerIpPolicy("refresh", appSettings.AuthRequestsPerMinute * 30);
+
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 });
+
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
+);
 
 // === Exception Handling ===
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
 
-// === Settings ===
-builder.Services.Configure<SupabaseSettings>(builder.Configuration.GetSection("Supabase"));
+// === Database ===
 
-var supabaseSettings = builder.Configuration.GetSection("Supabase").Get<SupabaseSettings>()!;
-
-// === Supabase Connection ===
-
-// Supabase Auth Configuration
-var supabase = new Supabase.Client(
-    supabaseSettings.Url,
-    supabaseSettings.PublishableKey,
-    new Supabase.SupabaseOptions { AutoRefreshToken = true, AutoConnectRealtime = false }
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options.UseSqlite($"Data Source={appSettings.DatabasePath}")
 );
-await supabase.InitializeAsync();
 
-builder.Services.AddSingleton(supabase);
+// === Identity ===
 
-// Needed to prevent name collision, this uses the secretKey while the other uses
-// PublishableKey
-var storageSupabase = new Supabase.Client(
-    supabaseSettings.Url,
-    supabaseSettings.SecretKey,
-    new Supabase.SupabaseOptions { AutoConnectRealtime = false }
-);
-await storageSupabase.InitializeAsync();
-
-// Needed for avatar uploads, uses admin key
-builder.Services.AddSingleton(new SupabaseStorageClient(storageSupabase));
-
-// Needed for deleting users, uses admin key
-builder.Services.AddSingleton(storageSupabase.AdminAuth(supabaseSettings.SecretKey));
-
-builder.Services.AddHttpClient(
-    "Gotrue",
-    client =>
+builder.Services.AddScoped<IPasswordHasher<AppUser>, SupabaseCompatiblePasswordHasher>();
+builder
+    .Services.AddIdentityCore<AppUser>(options =>
     {
-        client.BaseAddress = new Uri($"{supabaseSettings.Url}/auth/v1/");
-        client.DefaultRequestHeaders.Add("apikey", supabaseSettings.PublishableKey);
-    }
-);
+        options.Password.RequiredLength = 6;
+        options.Password.RequiredUniqueChars = 1;
+        options.Password.RequireDigit = false;
+        options.Password.RequireLowercase = false;
+        options.Password.RequireUppercase = false;
+        options.Password.RequireNonAlphanumeric = false;
 
-// Supabase JWT Configuration
+        options.User.RequireUniqueEmail = true;
+        options.User.AllowedUserNameCharacters = string.Empty;
+
+        options.Lockout.AllowedForNewUsers = false;
+
+        options.Tokens.EmailConfirmationTokenProvider = "EmailConfirmation";
+    })
+    .AddEntityFrameworkStores<AppDbContext>()
+    .AddDefaultTokenProviders()
+    .AddTokenProvider<EmailConfirmationTokenProvider<AppUser>>("EmailConfirmation");
+
+builder.Services.Configure<DataProtectionTokenProviderOptions>(o =>
+    o.TokenLifespan = TimeSpan.FromHours(2)
+);
+builder.Services.Configure<EmailConfirmationTokenProviderOptions>(o =>
+{
+    o.Name = "EmailConfirmation";
+    o.TokenLifespan = TimeSpan.FromDays(3);
+});
+
+builder
+    .Services.AddDataProtection()
+    .PersistKeysToFileSystem(new DirectoryInfo(appSettings.KeyDirectory))
+    .SetApplicationName("mod-together");
+
 builder
     .Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
-        options.Authority = $"{supabaseSettings.Url}/auth/v1";
-        options.Audience = "authenticated";
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidIssuer = jwtSettings.Issuer,
+            ValidAudience = jwtSettings.Audience,
+            IssuerSigningKey = TokenService.CreateSigningKey(jwtSettings.SigningKey),
+            ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
+            ClockSkew = TimeSpan.FromSeconds(30),
+        };
         options.Events = new JwtBearerEvents
         {
             OnMessageReceived = context =>
@@ -134,47 +234,93 @@ builder
 
                 return Task.CompletedTask;
             },
+            OnTokenValidated = async context =>
+            {
+                var tokens = context.HttpContext.RequestServices.GetRequiredService<ITokenService>();
+                var sessionId = context.Principal?.FindFirstValue(ClaimsHelper.SessionIdClaim);
+
+                if (
+                    !Guid.TryParse(sessionId, out var id)
+                    || !await tokens.IsSessionActiveAsync(id)
+                )
+                    context.Fail("Session has been revoked.");
+            },
         };
     });
 builder.Services.AddAuthorization();
 
-// Supabase Postgres Connection -- EF Core
-builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection"))
-);
+// === Email ===
+
+builder.Services.AddSingleton<EmailQueue>();
+builder.Services.AddSingleton<IEmailQueue>(sp => sp.GetRequiredService<EmailQueue>());
+builder.Services.AddSingleton<EmailThrottle>();
+builder.Services.AddHostedService<EmailDispatcher>();
+if (string.IsNullOrWhiteSpace(smtpSettings.Host))
+    builder.Services.AddSingleton<IEmailService, LoggingEmailService>();
+else
+    builder.Services.AddSingleton<IEmailService, SmtpEmailService>();
 
 // === Application Services ===
 
 builder.Services.AddScoped<ITimetableService, TimetableService>();
+builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IProfileService, ProfileService>();
 builder.Services.AddScoped<IRoomService, RoomService>();
+builder.Services.AddScoped<SupabaseImporter>();
+builder.Services.AddSingleton<IAvatarStorage, LocalAvatarStorage>();
 builder.Services.AddSingleton<IAvatarUrlProvider, AvatarUrlProvider>();
 builder.Services.AddSingleton<IProfileResponseMapper, ProfileResponseMapper>();
 builder.Services.AddSingleton<IRoomTracker, RoomTracker>();
-builder.Services.AddSingleton<IProfileTracker, ProfileTracker>();
+builder.Services.AddSingleton<DatabaseBackup>();
+builder.Services.AddHostedService<DatabaseMaintenanceService>();
 
 // === Default setup ===
 
 var app = builder.Build();
+
+await using (var scope = app.Services.CreateAsyncScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+    if (
+        (await db.Database.GetAppliedMigrationsAsync()).Any()
+        && (await db.Database.GetPendingMigrationsAsync()).Any()
+    )
+        await app.Services.GetRequiredService<DatabaseBackup>().SnapshotAsync(db, "pre-migrate");
+
+    await db.Database.MigrateAsync();
+    await db.Database.ExecuteSqlRawAsync("PRAGMA journal_mode = WAL;");
+
+    if (importDirectory is not null)
+    {
+        await scope.ServiceProvider.GetRequiredService<SupabaseImporter>().ImportAsync(importDirectory);
+        return;
+    }
+}
+
+app.UseForwardedHeaders();
 app.UseExceptionHandler();
 
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
     app.MapScalarApiReference();
-    app.UseCors(b =>
-        b.WithOrigins("http://localhost:5173").AllowAnyHeader().AllowAnyMethod().AllowCredentials()
-    );
-}
-else
-{
-    app.UseCors(b =>
-        b.WithOrigins("https://mods-tgt.com").AllowAnyHeader().AllowAnyMethod().AllowCredentials()
-    );
 }
 
-app.UseExceptionHandler();
+app.UseCors(b =>
+    b.WithOrigins(appSettings.FrontendUrl).AllowAnyHeader().AllowAnyMethod().AllowCredentials()
+);
+
+app.UseStaticFiles(
+    new StaticFileOptions
+    {
+        FileProvider = new PhysicalFileProvider(appSettings.AvatarDirectory),
+        RequestPath = AvatarUrlProvider.RequestPath,
+        OnPrepareResponse = context =>
+            context.Context.Response.Headers.CacheControl = "public, max-age=31536000, immutable",
+    }
+);
 
 app.UseAuthentication();
 app.UseAuthorization();
@@ -184,3 +330,5 @@ app.MapControllers();
 app.MapHub<RoomHub>("/hubs/room");
 
 app.Run();
+
+public partial class Program;

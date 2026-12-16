@@ -1,10 +1,9 @@
 <script lang="ts">
-  import { Import } from "@lucide/svelte";
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
   import {
     currentUserInformation,
-    token_information,
+    timetable_list_should_be_refreshed,
   } from "$lib/shared/shared.svelte";
   import {
     create_empty_timetable,
@@ -22,13 +21,14 @@
   let dialog: HTMLDialogElement;
   let timetable_name = $state("");
   let error = $state("");
+  let save_error = $state("");
   let sucess_text = $state("");
   let second_click = $state(false);
   let academic_year = $state("2026-2027");
   let share_link = $state("");
   let { children } = $props();
   async function create_new_empty_timetable() {
-    error = "";
+    error = save_error = "";
     const parsed_result = parse_mods_link(
       share_link,
       $currentUserInformation.colour!,
@@ -36,65 +36,61 @@
 
     if (parsed_result.isErr()) {
       error = parsed_result.error;
+      return;
     }
 
-    if (second_click && parsed_result.isOk()) {
-      const { mods_info, semester_no } = parsed_result.value;
-      const timetable_info = await create_empty_timetable(
-        $token_information.a,
-        timetable_name,
-        semester_no,
-        academic_year,
-      );
+    const { mods_info, semester_no, no_mods_detected } = parsed_result.value;
 
-      if (timetable_info.isOk()) {
-        const tt_info = timetable_info.value;
-        const imported = await put_timetable_by_id(
-          $token_information.a,
-          tt_info.id,
-          {
-            academicYear: academic_year,
-            createdAt: tt_info.createdAt,
-            id: tt_info.id,
-            name: tt_info.name,
-            metaData: mods_info,
-            semester: semester_no,
-          },
-        );
-
-        if (imported.isOk()) {
-          reset();
-          dialog.close();
-          goto(
-            resolve("/(app)/planner/[timetable_id]", {
-              timetable_id: timetable_info.value.id,
-            }),
-          );
-        }
-      }
-    }
-
-    if (parsed_result.isOk()) {
+    // The first click only previews what was detected; the second one saves
+    if (!second_click) {
       second_click = true;
-
-      sucess_text = `Managed to detect ${parsed_result.value.no_mods_detected} mods for ${format_semester_name(parsed_result.value.semester_no)} (${format_AY_name(academic_year)})`;
+      sucess_text = `Managed to detect ${no_mods_detected} mods for ${format_semester_name(semester_no)} (${format_AY_name(academic_year)})`;
+      return;
     }
 
-    // if (timetable_info.isOk()) {
-    // 	dialog.close();
-    // 	goto(resolve('/(app)/planner/[timetable_id]', { timetable_id: timetable_info.value.id }));
-    // }
+    const created = await create_empty_timetable(
+      timetable_name,
+      semester_no,
+      academic_year,
+    );
+    if (created.isErr()) {
+      save_error = created.error;
+      return;
+    }
+
+    const timetable = created.value;
+    const imported = await put_timetable_by_id(timetable.id, {
+      academicYear: academic_year,
+      createdAt: timetable.createdAt,
+      id: timetable.id,
+      name: timetable.name,
+      metaData: mods_info,
+      semester: semester_no,
+    });
+    if (imported.isErr()) {
+      // The empty timetable exists already, so show it in the list
+      timetable_list_should_be_refreshed.set(true);
+      save_error = `The timetable was created, but its modules couldn't be added: ${imported.error}`;
+      return;
+    }
+
+    reset();
+    dialog.close();
+    goto(
+      resolve("/(app)/planner/[timetable_id]", { timetable_id: timetable.id }),
+    );
   }
 
   function reset() {
-    error = sucess_text = "";
+    error = save_error = sucess_text = "";
     second_click = false;
   }
 </script>
 
+<!-- Callers pass a real button; this only catches its click -->
 <!-- svelte-ignore a11y_click_events_have_key_events -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="cursor-pointer" onclick={() => dialog.show()}>
+<div class="contents" onclick={() => dialog.showModal()}>
   {@render children()}
 </div>
 
@@ -104,27 +100,27 @@
     reset();
   }}
 >
-  <h3 class="text-lg font-bold">Import from NUSMods! (Beta)</h3>
+  <h3 class="text-lg font-bold">Import from NUSMods</h3>
 
-  <h3 class="text-error">
+  <h3 class="text-error-text">
     Importing from NUSMods Share Link is currently work in progress, please
     check any errors after the import is complete!
   </h3>
-  <p class="py-4">Name your timetable:</p>
+  <p class="py-4">Timetable name</p>
   <input class="input" bind:value={timetable_name} />
 
-  <p class="py-4">Choose AY (Make sure your AY Matches the one in NUSMods!)</p>
+  <p class="py-4">Academic year (must match the one in NUSMods)</p>
   <select class="select" bind:value={academic_year}>
     <option>2026-2027</option>
     <option>2025-2026</option>
     <option>2024-2025</option>
   </select>
 
-  <p class="py-4">Paste NUS Mods Share Link:</p>
+  <p class="py-4">NUSMods share link</p>
   <input class="input" bind:value={share_link} />
   {#if error}
-    <div class="text-error">
-      <p>Error reading share link:</p>
+    <div class="text-error-text">
+      <p>Couldn't read the share link:</p>
       <p>Problem: {error}</p>
       <p>
         Do also note that this feature is currently work in progress. It may
@@ -133,11 +129,15 @@
     </div>
   {/if}
 
+  {#if save_error}
+    <p class="text-error-text">{save_error}</p>
+  {/if}
+
   {#if sucess_text}
-    <div class="text-success">
-      <p>Share link is valid!</p>
+    <div class="text-success-text">
+      <p>The share link looks good.</p>
       <p>{sucess_text}</p>
-      <p>Click on Create timetable again to confirm!</p>
+      <p>Press Create timetable again to confirm.</p>
     </div>
   {/if}
 

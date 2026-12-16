@@ -1,226 +1,223 @@
-using System.Net.Http.Headers;
+using System.Text;
+using Backend.Data;
 using Backend.DTOs;
-using Backend.Exceptions;
-using Supabase;
+using Backend.Models;
+using Backend.Services.Email;
+using Backend.Settings;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Tokens;
 
 namespace Backend.Services.Auth;
 
 public class AuthService(
-    Client supabase,
-    IHttpClientFactory httpClientFactory,
-    IWebHostEnvironment web
+    UserManager<AppUser> userManager,
+    AppDbContext context,
+    ITokenService tokenService,
+    IEmailQueue emailQueue,
+    EmailThrottle emailThrottle,
+    IOptions<AppSettings> appSettings
 ) : IAuthService
 {
-    private readonly Client _supabase = supabase;
+    private const string RegistrationMessage =
+        "Registration successful. Please check your email to confirm your account.";
 
-    private readonly IHttpClientFactory _httpClientFactory = httpClientFactory;
-    private readonly IWebHostEnvironment _webHostEnvironment = web;
-
-    public async Task<AuthResponse> LoginAsync(LoginRequest request)
-    {
-        var response = await _supabase.Auth.SignInWithPassword(request.Email, request.Password);
-        return ExtractTokens(response);
-    }
-
-    public async Task LogoutAsync(string accessToken)
-    {
-        var response = await PostGotrueAsync("logout?scope=local", null, accessToken);
-        await EnsureGotrueSuccessAsync(response);
-    }
-
-    public async Task LogoutAllAccountsAsync(string accessToken)
-    {
-        var response = await PostGotrueAsync("logout?scope=global", null, accessToken);
-        await EnsureGotrueSuccessAsync(response);
-    }
-
-    public async Task<AuthResponse> RefreshTokenAsync(RefreshTokenRequest request)
-    {
-        // We make a bit of cheat here, supabase client prefers if we just refresh directly from the frontend client,
-        // so we mimic how we'll do it from the frontend
-
-        var response = await PostGotrueAsync(
-            "token?grant_type=refresh_token",
-            new { refresh_token = request.RefreshToken }
-        );
-
-        await EnsureGotrueSuccessAsync(response);
-
-        var supabaseResponse = await response.Content.ReadFromJsonAsync<SupabaseTokenResponse>();
-        return ValidateTokens(
-            supabaseResponse == null
-                ? null
-                : new AuthResponse
-                {
-                    AccessToken = supabaseResponse.AccessToken,
-                    RefreshToken = supabaseResponse.RefreshToken,
-                    ExpiresIn = supabaseResponse.ExpiresIn,
-                    TokenType = supabaseResponse.TokenType,
-                }
-        );
-    }
+    private readonly UserManager<AppUser> _userManager = userManager;
+    private readonly AppDbContext _context = context;
+    private readonly ITokenService _tokenService = tokenService;
+    private readonly IEmailQueue _emailQueue = emailQueue;
+    private readonly EmailThrottle _emailThrottle = emailThrottle;
+    private readonly AppSettings _appSettings = appSettings.Value;
+    private static string? s_dummyPasswordHash;
 
     public async Task<RegisterResponse> RegisterAsync(RegisterRequest request)
     {
-        var session = await _supabase.Auth.SignUp(request.Email, request.Password);
+        var email = request.Email.Trim();
+        var existing = await _userManager.FindByEmailAsync(email);
 
-        if (session?.AccessToken == null)
+        if (existing is not null)
         {
-            return new RegisterResponse
+            // Hash anyway so the response takes as long as a real sign-up and does not reveal
+            // that the address is registered
+            _userManager.PasswordHasher.HashPassword(existing, request.Password);
+
+            // Either sign-up could be someone else's, so neither password is trusted:
+            // earlier links die and the inbox owner picks the password
+            if (
+                !existing.EmailConfirmed
+                && _emailThrottle.TryAcquire(existing.Id, AuthEmailKind.Confirmation)
+            )
             {
-                RequiresEmailConfirmation = true,
-                Message =
-                    "Registration successful. Please check your email to confirm your account.",
-            };
+                await ThrowIfFailed(_userManager.UpdateSecurityStampAsync(existing));
+                _emailQueue.Enqueue(
+                    AuthEmails.FinishSignUp(existing.Email!, await PasswordLinkAsync(existing))
+                );
+            }
+
+            return PendingConfirmation();
         }
 
-        return new RegisterResponse
+        var user = new AppUser
         {
-            RequiresEmailConfirmation = false,
-            Message = "Registration successful.",
-            Session = ExtractTokens(session),
+            Id = Guid.CreateVersion7(),
+            UserName = email,
+            Email = email,
         };
+
+        await using (var transaction = await _context.Database.BeginTransactionAsync())
+        {
+            var result = await _userManager.CreateAsync(user, request.Password);
+
+            if (result.Errors.Any(e => e.Code is "DuplicateUserName" or "DuplicateEmail"))
+                return PendingConfirmation();
+
+            if (!result.Succeeded)
+                throw AuthErrors.FromIdentity(result);
+
+            _context.Profiles.Add(new Profile { Id = user.Id });
+            await _context.SaveChangesAsync();
+            await transaction.CommitAsync();
+        }
+
+        _emailThrottle.TryAcquire(user.Id, AuthEmailKind.Confirmation);
+        await SendConfirmationAsync(user);
+
+        return PendingConfirmation();
     }
+
+    public async Task<bool> ConfirmEmailAsync(Guid userId, string token)
+    {
+        var user = await _userManager.FindByIdAsync(userId.ToString());
+        if (user is null)
+            return false;
+
+        if (user.EmailConfirmed)
+            return true;
+
+        var result = await _userManager.ConfirmEmailAsync(user, token);
+        return result.Succeeded;
+    }
+
+    public async Task<SessionTokens> LoginAsync(LoginRequest request)
+    {
+        var user = await _userManager.FindByEmailAsync(request.Email.Trim());
+
+        if (user is null)
+        {
+            // Verify against a throwaway hash so unknown emails take as long as wrong passwords
+            s_dummyPasswordHash ??= _userManager.PasswordHasher.HashPassword(
+                new AppUser(),
+                Guid.NewGuid().ToString()
+            );
+            _userManager.PasswordHasher.VerifyHashedPassword(
+                new AppUser(),
+                s_dummyPasswordHash,
+                request.Password
+            );
+            throw AuthErrors.InvalidCredentials();
+        }
+
+        if (!await _userManager.CheckPasswordAsync(user, request.Password))
+            throw AuthErrors.InvalidCredentials();
+
+        if (!user.EmailConfirmed)
+            throw AuthErrors.EmailNotConfirmed();
+
+        return await _tokenService.CreateSessionAsync(user);
+    }
+
+    public Task<SessionTokens> RefreshTokenAsync(string refreshToken) =>
+        _tokenService.RefreshAsync(refreshToken);
 
     public async Task ForgotPasswordAsync(ForgotPasswordRequest request)
     {
-        string redirectUrl;
-        if (_webHostEnvironment.IsDevelopment())
-        {
-            redirectUrl = "http://localhost:5173";
-        }
-        else
-        {
-            redirectUrl = "https://mods-tgt.com";
-        }
+        var user = await _userManager.FindByEmailAsync(request.Email.Trim());
+        if (user?.Email is null || !_emailThrottle.TryAcquire(user.Id, AuthEmailKind.PasswordReset))
+            return;
 
-        var response = await PostGotrueAsync(
-            $"recover?redirect_to={Uri.EscapeDataString(redirectUrl)}",
-            new { email = request.Email }
-        );
-
-        await EnsureGotrueSuccessAsync(response);
+        _emailQueue.Enqueue(AuthEmails.ResetPassword(user.Email, await PasswordLinkAsync(user)));
     }
 
     public async Task ResetPasswordAsync(ResetPasswordRequest request)
     {
-        var verifyResponse = await PostGotrueAsync(
-            "verify",
-            new { type = "recovery", token_hash = request.TokenHash }
-        );
+        var (userId, token) = DecodeResetToken(request.TokenHash);
+        var user =
+            await _userManager.FindByIdAsync(userId.ToString()) ?? throw AuthErrors.LinkExpired();
 
-        await EnsureGotrueSuccessAsync(verifyResponse);
+        await ThrowIfFailed(_userManager.ResetPasswordAsync(user, token, request.Password));
 
-        SupabaseTokenResponse session =
-            await verifyResponse.Content.ReadFromJsonAsync<SupabaseTokenResponse>()
-            ?? throw new ExternalServiceException("Verify returned no session");
+        if (!user.EmailConfirmed)
+        {
+            user.EmailConfirmed = true;
+            await ThrowIfFailed(_userManager.UpdateAsync(user));
+        }
 
-        var updateResponse = await PutGotrueAsync(
-            "user",
-            new { password = request.Password },
-            session.AccessToken
-        );
-
-        await EnsureGotrueSuccessAsync(updateResponse);
-
-        var logoutResponse = await PostGotrueAsync(
-            "logout?scope=global",
-            null,
-            session.AccessToken
-        );
-
-        await EnsureGotrueSuccessAsync(logoutResponse);
+        await _tokenService.RevokeAllSessionsAsync(user.Id);
     }
 
     public async Task UpdatePasswordAsync(
         UpdatePasswordRequest request,
-        string accessToken,
-        Guid userId
+        Guid userId,
+        Guid currentSessionId
     )
     {
-        var response = await PutGotrueAsync(
-            "user",
-            new { password = request.NewPassword, current_password = request.OldPassword },
-            accessToken
+        if (request.OldPassword == request.NewPassword)
+            throw AuthErrors.SamePassword();
+
+        var user =
+            await _userManager.FindByIdAsync(userId.ToString())
+            ?? throw AuthErrors.NotAuthenticated();
+
+        await ThrowIfFailed(
+            _userManager.ChangePasswordAsync(user, request.OldPassword, request.NewPassword)
         );
-
-        await EnsureGotrueSuccessAsync(response);
+        await _tokenService.RevokeAllSessionsAsync(user.Id, exceptSessionId: currentSessionId);
     }
 
-    // Wraps gotrue exceptions to get better error messages
-    private static async Task EnsureGotrueSuccessAsync(HttpResponseMessage response)
-    {
-        if (response.IsSuccessStatusCode)
-            return;
+    public Task LogoutAsync(Guid userId, Guid sessionId) =>
+        _tokenService.RevokeSessionAsync(userId, sessionId);
 
-        var content = await response.Content.ReadAsStringAsync();
-        throw new SupabaseAuthException((int)response.StatusCode, content);
+    public Task LogoutAllAccountsAsync(Guid userId) => _tokenService.RevokeAllSessionsAsync(userId);
+
+    private async Task<string> PasswordLinkAsync(AppUser user)
+    {
+        var token = await _userManager.GeneratePasswordResetTokenAsync(user);
+        var tokenHash = Base64UrlEncoder.Encode(Encoding.UTF8.GetBytes($"{user.Id}:{token}"));
+        return $"{_appSettings.FrontendUrl}/reset-password?token_hash={tokenHash}&type=recovery";
     }
 
-    private HttpClient CreateGotrueClient(string? accessToken)
+    private async Task SendConfirmationAsync(AppUser user)
     {
-        var http = _httpClientFactory.CreateClient("Gotrue");
+        var token = await _userManager.GenerateEmailConfirmationTokenAsync(user);
+        var link =
+            $"{_appSettings.PublicApiUrl}/auth/confirm-email"
+            + $"?userId={user.Id}&token={Uri.EscapeDataString(token)}";
 
-        if (accessToken != null)
+        _emailQueue.Enqueue(AuthEmails.ConfirmEmail(user.Email!, link));
+    }
+
+    private static (Guid UserId, string Token) DecodeResetToken(string tokenHash)
+    {
+        try
         {
-            http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
-                "Bearer",
-                accessToken
-            );
+            var decoded = Encoding.UTF8.GetString(Base64UrlEncoder.DecodeBytes(tokenHash));
+            var separator = decoded.IndexOf(':');
+
+            if (separator > 0 && Guid.TryParse(decoded[..separator], out var userId))
+                return (userId, decoded[(separator + 1)..]);
         }
+        catch (FormatException) { }
 
-        return http;
+        throw AuthErrors.LinkExpired();
     }
 
-    private Task<HttpResponseMessage> PostGotrueAsync(
-        string path,
-        object? body,
-        string? accessToken = null
-    )
+    private static async Task ThrowIfFailed(Task<IdentityResult> operation)
     {
-        var http = CreateGotrueClient(accessToken);
-        return body == null ? http.PostAsync(path, null) : http.PostAsJsonAsync(path, body);
+        var result = await operation;
+        if (!result.Succeeded)
+            throw AuthErrors.FromIdentity(result);
     }
 
-    private Task<HttpResponseMessage> PutGotrueAsync(
-        string path,
-        object body,
-        string? accessToken = null
-    )
-    {
-        var http = CreateGotrueClient(accessToken);
-        return http.PutAsJsonAsync(path, body);
-    }
-
-    private static AuthResponse ExtractTokens(Supabase.Gotrue.Session? response)
-    {
-        if (response == null)
-            throw new ExternalServiceException("Supabase returned no session.");
-
-        return ValidateTokens(
-            new AuthResponse
-            {
-                AccessToken = response.AccessToken!,
-                RefreshToken = response.RefreshToken!,
-                ExpiresIn = response.ExpiresIn,
-                TokenType = response.TokenType!,
-            }
-        );
-    }
-
-    private static AuthResponse ValidateTokens(AuthResponse? response)
-    {
-        if (response == null)
-            throw new ExternalServiceException("Supabase returned no authentication response.");
-        if (string.IsNullOrEmpty(response.AccessToken))
-            throw new ExternalServiceException("Supabase returned no access token.");
-        if (string.IsNullOrEmpty(response.RefreshToken))
-            throw new ExternalServiceException("Supabase returned no refresh token.");
-        if (string.IsNullOrEmpty(response.TokenType))
-            throw new ExternalServiceException("Supabase returned no token type.");
-        if (response.ExpiresIn == 0)
-            throw new ExternalServiceException("Supabase returned no expiration time.");
-
-        return response;
-    }
+    private static RegisterResponse PendingConfirmation() =>
+        new() { RequiresEmailConfirmation = true, Message = RegistrationMessage };
 }

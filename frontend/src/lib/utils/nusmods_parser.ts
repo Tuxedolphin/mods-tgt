@@ -1,42 +1,30 @@
 import { Err, Ok, type Result } from "ts-results-es";
 import type { TimetableModule } from "$lib/types/db_raw_types";
 
-// Taken from NUS Mods Source Code:
 type lessonTypeAbbrev = { [lessonType: string]: string };
 
-// Unused for now, but may be reused next time:
-
-// const LESSON_TYPE_ABBREV: lessonTypeAbbrev = {
-// 	'Design Lecture': 'DLEC',
-// 	Laboratory: 'LAB',
-// 	Lecture: 'LEC',
-// 	'Packaged Laboratory': 'PLAB',
-// 	'Packaged Lecture': 'PLEC',
-// 	'Packaged Tutorial': 'PTUT',
-// 	Recitation: 'REC',
-// 	'Sectional Teaching': 'SEC',
-// 	'Seminar-Style Module Class': 'SEM',
-// 	Tutorial: 'TUT',
-// 	'Tutorial Type 2': 'TUT2',
-// 	'Tutorial Type 3': 'TUT3',
-// 	Workshop: 'WS'
-// };
-
-const ABBREV_TO_LESSON_TYPE: lessonTypeAbbrev = {
-  DLEC: "Design Lecture",
-  LAB: "Laboratory",
-  LEC: "Lecture",
-  PLAB: "Packaged Laboratory",
-  PLEC: "Packaged Lecture",
-  PTUT: "Packaged Tutorial",
-  REC: "Recitation",
-  SEC: "Sectional Teaching",
-  SEM: "Seminar-Style Module Class",
-  TUT: "Tutorial",
-  TUT2: "Tutorial Type 2",
-  TUT3: "Tutorial Type 3",
-  WS: "Workshop",
+/** NUSMods' short names for lesson types, as used in its share links (utils/timetables/lessonId.ts). */
+export const LESSON_TYPE_ABBREV: lessonTypeAbbrev = {
+  "Design Lecture": "DLEC",
+  Laboratory: "LAB",
+  Lecture: "LEC",
+  "Packaged Laboratory": "PLAB",
+  "Packaged Lecture": "PLEC",
+  "Packaged Tutorial": "PTUT",
+  Recitation: "REC",
+  "Sectional Teaching": "SEC",
+  "Seminar-Style Module Class": "SEM",
+  Tutorial: "TUT",
+  "Tutorial Type 2": "TUT2",
+  "Tutorial Type 3": "TUT3",
+  Workshop: "WS",
 };
+
+const NON_MODULE_KEYS = new Set(["hidden", "ta"]);
+
+const ABBREV_TO_LESSON_TYPE: lessonTypeAbbrev = Object.fromEntries(
+  Object.entries(LESSON_TYPE_ABBREV).map(([type, abbrev]) => [abbrev, type]),
+);
 
 export function parse_mods_link(
   link: string,
@@ -73,17 +61,27 @@ export function parse_mods_link(
 
   // Sample module_classes: LAB:12,LEC:1
   for (const [module_code, module_classes] of url.searchParams) {
-    const colour = user_favourite_colour;
-    const classes = module_classes.split(",");
+    // Hidden and TA modules are listed as module codes, not lessons
+    if (NON_MODULE_KEYS.has(module_code)) continue;
 
-    for (const curr_class of classes) {
-      const [lesson_type, lesson_no] = curr_class.split(":");
+    // TA modules use "LEC:(1,2);TUT:(3)"; keep the first class of each type
+    for (const [, abbrev, lesson_no] of module_classes.matchAll(
+      /([A-Z0-9]+):\(?([^,;()]+)/g,
+    )) {
+      const lesson_type = ABBREV_TO_LESSON_TYPE[abbrev];
+      if (!lesson_type) continue;
+      if (
+        timetable_modules.some(
+          (m) => m.moduleCode === module_code && m.lessonType === lesson_type,
+        )
+      )
+        continue;
 
       timetable_modules.push({
-        colour: colour,
+        colour: user_favourite_colour,
         lessonNo: lesson_no,
         moduleCode: module_code,
-        lessonType: ABBREV_TO_LESSON_TYPE[lesson_type],
+        lessonType: lesson_type,
       });
     }
   }

@@ -16,7 +16,7 @@
     {#if raw_text}
       <span class="text-[60cqi]">{raw_text}</span>
     {:else if user_info.avatarUrl}
-      <img alt="User Avatar" src={user_info.avatarUrl} />
+      <img alt="User avatar" src={user_info.avatarUrl} />
     {:else}
       <span class="text-[60cqi]">{user_info.username?.charAt(0)}</span>
     {/if}

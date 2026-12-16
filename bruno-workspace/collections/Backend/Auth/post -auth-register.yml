@@ -1,0 +1,50 @@
+info:
+  name: post /auth/register
+  type: http
+  seq: 1
+  tags:
+    - Auth
+
+http:
+  method: POST
+  url: "{{baseUrl}}/auth/register"
+  body:
+    type: json
+    data: |-
+      {
+        "email": "{{email}}",
+        "password": "{{password}}"
+      }
+  auth: none
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+examples:
+  - name: 202 Email confirmation required
+    description: Always returned, whether or not the email is new, so the endpoint cannot reveal which accounts exist. The confirmation link is emailed (or logged when SMTP is not configured).
+    request:
+      url: "{{baseUrl}}/auth/register"
+      method: POST
+      body:
+        type: json
+        data: |-
+          {
+            "email": "developer@example.invalid",
+            "password": "Replace-with-a-secure-password-123!"
+          }
+    response:
+      status: 202
+      statusText: Accepted
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "message": "Registration successful. Please check your email to confirm your account."
+          }

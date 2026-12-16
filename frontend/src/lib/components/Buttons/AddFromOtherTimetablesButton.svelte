@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { token_information } from "$lib/shared/shared.svelte";
+  import { notify } from "$lib/stores/toasts";
   import { roomHub } from "$lib/stores/roomHub";
   import type {
     TimetablePostTemplate,
@@ -27,9 +27,9 @@
 </script>
 
 <button
-  class="btn btn-primary w-full"
+  class="btn w-full btn-primary"
   onclick={async () => {
-    const available_timetables_req = await get_timetables($token_information.a);
+    const available_timetables_req = await get_timetables();
 
     if (available_timetables_req.isOk()) {
       const available_timetable = available_timetables_req.value;
@@ -46,28 +46,24 @@
     }
 
     if (available_timetables_req.isErr()) {
-      timetable_infos = undefined;
+      notify.error(available_timetables_req.error);
+      return;
     }
-    dialog.show();
-  }}>Copy From Existing Timetable</button
+    dialog.showModal();
+  }}>Copy from another timetable</button
 >
 
-<GenericDialog
-  bind:dialog
-  closeHandler={() => {
-    /* Intentionally Left Empty */
-  }}
->
-  <h3 class="text-lg font-bold">Copy from existing timetables! (Beta)</h3>
-  <p class="text-error">
+<GenericDialog bind:dialog>
+  <h3 class="text-lg font-bold">Copy from another timetable</h3>
+  <p class="text-error-text">
     Copying from timetables is a feature that is work in progress. It currently
     does not work with certain timetable configurations (like empty timetables),
     and sometimes requires refreshing the page and copying again for it to work.
   </p>
   {#if timetable_infos}
     {#if timetable_infos.length !== 0}
-      <p class="text">Select the timetable:</p>
-      <div class="w-full flex gap-1">
+      <p class="text">Timetable</p>
+      <div class="flex w-full gap-1">
         <select class="select w-full" bind:value={selected_tt_id}>
           {#each timetable_infos as info}
             <option value={info.id}
@@ -87,27 +83,26 @@
                 name: timetable_name,
                 semester: semester,
               };
-              await $roomHub?.invoke("CreateTimetable", info_to_post);
+              if (!(await roomHub.edit("CreateTimetable", info_to_post)))
+                return;
             }
 
-            await $roomHub?.invoke(
+            const copied = await roomHub.edit(
               "CopyTimetableTo",
               selected_tt_id,
               current_timetable_id,
             );
-            if (dialog) {
-              dialog.close();
-            }
-          }}>Copy!</button
+            if (copied) dialog?.close();
+          }}>Copy</button
         >
       </div>
     {:else}
-      <p class="text-error">
+      <p class="text-error-text">
         You do not have any other timetables created in the same semester and
         academic year.
       </p>
     {/if}
   {:else}
-    <p class="text-error">Error loading timetables.</p>
+    <p class="text-error-text">Couldn't load your timetables.</p>
   {/if}
 </GenericDialog>

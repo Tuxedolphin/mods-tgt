@@ -1,15 +1,11 @@
 <script lang="ts">
+  import { notify } from "$lib/stores/toasts";
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
   import ModTogetherHero from "$lib/components/LoginPage/ModTogetherHero.svelte";
-  import {
-    currentUserInformation,
-    token_information,
-  } from "$lib/shared/shared.svelte";
   import type { Profile } from "$lib/types/db_raw_types";
   import {
     get_user_info,
-    put_user_info,
     update_user_preferences,
     update_user_profile,
   } from "$lib/utils/db_operations";
@@ -17,10 +13,8 @@
     colours,
     default_colour_fallback,
   } from "$lib/utils/formatting_utils";
-  import {
-    daisy_ui_themes,
-    query_available_handle,
-  } from "$lib/utils/frontend_utils";
+  import HandleField from "$lib/components/Profile/HandleField.svelte";
+  import { daisy_ui_themes } from "$lib/utils/frontend_utils";
   import { Check } from "@lucide/svelte";
   import { onMount } from "svelte";
   let welcome_back = $state(false);
@@ -35,7 +29,7 @@
       welcome_back = true;
     }
 
-    const user_info = await get_user_info($token_information.a, false);
+    const user_info = await get_user_info();
 
     if (user_info.isOk()) {
       current_user_info = user_info.value;
@@ -51,65 +45,39 @@
           current_user_info.defaultTheme = "winter";
         }
       }
+    } else {
+      notify.error(user_info.error);
     }
-
-    await check_handle_safe();
   });
 
   async function update_account() {
-    handle_error = change_error = "";
+    change_error = "";
     loading = true;
-    const change = await update_user_profile(
-      current_user_info,
-      $token_information.a,
-    );
-
-    const change_preferences = await update_user_preferences(
-      current_user_info,
-      $token_information.a,
-    );
-
-    if (!change_preferences.isOk()) {
-      change_error = change_preferences.error;
-      loading = false;
-      return;
-    }
-
-    if (!change.isOk()) {
+    const change = await update_user_profile(current_user_info);
+    if (change.isErr()) {
       change_error = change.error;
       loading = false;
       return;
     }
 
-    $currentUserInformation = current_user_info;
+    // The profile is what the app needs, so a failed colour or theme shouldn't block it
+    const change_preferences = await update_user_preferences(current_user_info);
+    await get_user_info();
+    loading = false;
+    if (change_preferences.isErr()) {
+      notify.error(
+        `Your profile was saved, but your colour and theme weren't. You can set them in Settings.`,
+      );
+    }
 
     goto(resolve("/(app)/home"));
-
-    loading = false;
   }
 
-  async function check_handle_safe() {
-    check_handle_state = handle_success = handle_error = "";
-    check_handle_state = "Checking Handle availability...";
-    query_available_handle(
-      current_user_info.handle!,
-      $token_information.a,
-      (fail) => {
-        check_handle_state = handle_success = handle_error = "";
-        handle_error = fail;
-      },
-      (success) => {
-        check_handle_state = handle_success = handle_error = "";
-        handle_success = success;
-      },
-    );
-  }
-
-  let handle_error = $state("");
-  let handle_success = $state("");
-  let check_handle_state = $state("");
+  let handle_invalid = $state(false);
   let change_error = $state("");
 </script>
+
+<svelte:head><title>Welcome · Mods Together</title></svelte:head>
 
 <ModTogetherHero attempt_redirect={false}>
   {#if welcome_back}
@@ -127,43 +95,25 @@
     <legend class="fieldset-legend">Your name:</legend>
     <input type="text" class="input" bind:value={current_user_info.username} />
     {#if change_error}
-      <p class="text-error">{change_error}</p>
+      <p class="text-error-text">{change_error}</p>
     {/if}
   </fieldset>
 
+  <HandleField
+    bind:value={current_user_info.handle!}
+    bind:invalid={handle_invalid}
+  />
   <fieldset class="fieldset">
-    <legend class="fieldset-legend">Your Handle</legend>
-
-    <input
-      type="text"
-      class="input"
-      bind:value={current_user_info.handle}
-      oninput={async () => {
-        check_handle_safe();
-      }}
-    />
-    {#if handle_error}
-      <p class="text-error">{handle_error}</p>
-    {/if}
-
-    {#if check_handle_state}
-      <p class="italic">{check_handle_state}</p>
-    {/if}
-
-    {#if handle_success}
-      <p class="text-success">{handle_success}</p>
-    {/if}
-  </fieldset>
-  <fieldset class="fieldset">
-    <legend class="fieldset-legend">What's your favorite colour?</legend>
+    <legend class="fieldset-legend">Favourite colour</legend>
     <div class="grid grid-cols-8 gap-1">
       {#each colours as colour (colour)}
-        <!-- svelte-ignore a11y_consider_explicit_label -->
         <button
+          aria-label={colour.slice(3, colour.lastIndexOf("-"))}
+          aria-pressed={current_user_info.colour === colour}
           onclick={() => {
             current_user_info.colour = colour;
           }}
-          class="flex items-center justify-around {colour} w-8 h-8 rounded-4xl text-black"
+          class="flex items-center justify-around {colour} h-8 w-8 rounded-4xl text-black"
         >
           {#if current_user_info.colour === colour}
             <Check></Check>
@@ -178,8 +128,8 @@
       onclick={async () => {
         await update_account();
       }}
-      class="btn btn-primary max-w-xs {loading ? 'btn-disabled' : ''}"
-      >Save Changes</button
+      class="btn max-w-xs btn-primary"
+      disabled={loading || handle_invalid}>Save changes</button
     >
   </fieldset>
 </ModTogetherHero>

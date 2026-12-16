@@ -2,7 +2,9 @@
   import {
     currentlySelectedMods,
     currentUserInformation,
+    grid_colour_mode,
   } from "$lib/shared/shared.svelte";
+  import { moduleColour } from "$lib/timetable/week";
   import { roomHub } from "$lib/stores/roomHub";
   import type {
     RoomProfile,
@@ -25,11 +27,11 @@
     is_friend: boolean;
   }
 
+  const timetable = $derived(
+    $currentlySelectedMods.find((x) => x.id === timetable_id),
+  );
   let mods_list = $derived(
-    groupBy(
-      $currentlySelectedMods.find((x) => x.id === timetable_id)?.metaData || [],
-      (moduleCode) => moduleCode.moduleCode,
-    ),
+    groupBy(timetable?.metaData || [], (moduleCode) => moduleCode.moduleCode),
   );
 
   let {
@@ -52,26 +54,34 @@
 <ul
   class="{is_friend
     ? 'lg:grid-cols-3'
-    : 'lg:grid-cols-1'} grid bg-base-100 rounded-box shadow-md"
+    : 'lg:grid-cols-1'} grid rounded-box bg-base-100 shadow-md"
 >
-  {#each Object.entries(mods_list) as mods, i}
-    <li class="flex justify-between items-center p-4">
-      <div class="flex gap-2 items-center">
+  {#each Object.entries(mods_list) as mods (mods[0])}
+    <li class="flex items-center justify-between p-4">
+      <div class="flex items-center gap-2">
+        {#if timetable && $grid_colour_mode === "module"}
+          <span
+            class="size-4 shrink-0 rounded {moduleColour(timetable, mods[0])}"
+            aria-hidden="true"
+          ></span>
+        {/if}
         <div>
-          <!-- <button class="btn {mods[1][0].colour} btn-square w-8 h-8"> </button> -->
-        </div>
-        <div>
+          <div>{mods[0]}</div>
           {#await getFullModInfo(mods[0], acadYear) then mod_info}
-            <div>{mod_info.moduleCode}</div>
-            <div class="text-xs uppercase font-semibold opacity-60">
+            <div class="text-xs font-semibold text-base-content/80 uppercase">
               {mod_info.title}
             </div>
+          {:catch}
+            <!-- The grid already reports modules NUSMods couldn't load -->
           {/await}
         </div>
       </div>
 
       {#if visibility === "publicEdit" || user_current_perms === "owner" || user_current_perms === "editor"}
         <button
+          class="btn btn-square btn-ghost btn-sm"
+          aria-label="Remove {mods[0]}"
+          title="Remove {mods[0]}"
           onclick={async () => {
             currentlySelectedMods.set(
               removeModEntry(
@@ -87,7 +97,7 @@
               (x) => x.id === timetable_id,
             )!.metaData;
 
-            await $roomHub?.invoke("UpdateTimetable", timetable_id, {
+            await roomHub.edit("UpdateTimetable", timetable_id, {
               Name: timetable_name,
               MetaData: new_data,
             });

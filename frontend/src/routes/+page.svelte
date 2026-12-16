@@ -4,6 +4,10 @@
   import ModTogetherHero from "$lib/components/LoginPage/ModTogetherHero.svelte";
 </script>
 
+<svelte:head
+  ><title>Plan your timetable with friends · Mods Together</title></svelte:head
+>
+
 <ModTogetherHero>
   <div>
     It's a lot like <a

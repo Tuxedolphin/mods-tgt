@@ -29,7 +29,6 @@ public class RoomServiceExceptionTests : IAsyncLifetime
         _service = new RoomService(
             NullLogger<RoomService>.Instance,
             _roomTracker,
-            Substitute.For<IProfileTracker>(),
             _timetableService,
             Substitute.For<IProfileResponseMapper>(),
             _context
@@ -68,8 +67,8 @@ public class RoomServiceExceptionTests : IAsyncLifetime
     public async Task HandleLeaveRoomAsync_CommitFails_LastUserLeaves_RoomStaysOpenWithStagedChanges()
     {
         _timetableService
-            .UpsertTimetableAsync(Arg.Any<RoomTimetable>())
-            .Returns(Task.FromException<bool>(new DbUpdateException("simulated")));
+            .SaveRoomChangesAsync(Arg.Any<Guid>(), Arg.Any<PendingRoomChanges>())
+            .Returns(Task.FromException(new DbUpdateException("simulated")));
 
         var roomId = Guid.NewGuid();
         var userId = Guid.NewGuid();
@@ -84,8 +83,7 @@ public class RoomServiceExceptionTests : IAsyncLifetime
         await _service.HandleLeaveRoomAsync(roomId, connectionId);
 
         _roomTracker.RoomExists(roomId).ShouldBeTrue();
-        _roomTracker.TryGetChangedTimetables(roomId, out var changed).ShouldBeTrue();
-        changed.ShouldContain(t => t.Id == timetable.Id);
+        _roomTracker.TakePendingChanges(roomId)!.Changed.ShouldContain(t => t.Id == timetable.Id);
     }
 
     // === CommitChangesAsync ===
@@ -94,8 +92,8 @@ public class RoomServiceExceptionTests : IAsyncLifetime
     public async Task CommitChangesAsync_UpsertThrowsDbUpdateException_ReturnsFalse()
     {
         _timetableService
-            .UpsertTimetableAsync(Arg.Any<RoomTimetable>())
-            .Returns(Task.FromException<bool>(new DbUpdateException("simulated")));
+            .SaveRoomChangesAsync(Arg.Any<Guid>(), Arg.Any<PendingRoomChanges>())
+            .Returns(Task.FromException(new DbUpdateException("simulated")));
 
         var roomId = Guid.NewGuid();
         _roomTracker.AddRoom(roomId);
@@ -106,16 +104,15 @@ public class RoomServiceExceptionTests : IAsyncLifetime
         var result = await _service.CommitChangesAsync(roomId);
 
         result.ShouldBeFalse();
-        _roomTracker.TryGetChangedTimetables(roomId, out var changed).ShouldBeTrue();
-        changed.ShouldContain(t => t.Id == timetable.Id);
+        _roomTracker.TakePendingChanges(roomId)!.Changed.ShouldContain(t => t.Id == timetable.Id);
     }
 
     [Fact]
     public async Task CommitChangesAsync_UpsertThrowsInvalidOperationException_ReturnsFalse()
     {
         _timetableService
-            .UpsertTimetableAsync(Arg.Any<RoomTimetable>())
-            .Returns(Task.FromException<bool>(new InvalidOperationException("simulated")));
+            .SaveRoomChangesAsync(Arg.Any<Guid>(), Arg.Any<PendingRoomChanges>())
+            .Returns(Task.FromException(new InvalidOperationException("simulated")));
 
         var roomId = Guid.NewGuid();
         _roomTracker.AddRoom(roomId);
@@ -126,15 +123,14 @@ public class RoomServiceExceptionTests : IAsyncLifetime
         var result = await _service.CommitChangesAsync(roomId);
 
         result.ShouldBeFalse();
-        _roomTracker.TryGetChangedTimetables(roomId, out var changed).ShouldBeTrue();
-        changed.ShouldContain(t => t.Id == timetable.Id);
+        _roomTracker.TakePendingChanges(roomId)!.Changed.ShouldContain(t => t.Id == timetable.Id);
     }
 
     [Fact]
     public async Task CommitChangesAsync_FlushDeleteThrowsDbUpdateException_KeepsDeletedTimetables()
     {
         _timetableService
-            .FlushDeleteTimetableAsync(Arg.Any<Guid>())
+            .SaveRoomChangesAsync(Arg.Any<Guid>(), Arg.Any<PendingRoomChanges>())
             .Returns(Task.FromException(new DbUpdateException("simulated")));
 
         var roomId = Guid.NewGuid();
@@ -147,6 +143,39 @@ public class RoomServiceExceptionTests : IAsyncLifetime
         var result = await _service.CommitChangesAsync(roomId);
 
         result.ShouldBeFalse();
-        _roomTracker.GetDeletedTimetables(roomId).ShouldContain(timetable.Id);
+        _roomTracker.TakePendingChanges(roomId)!.Deleted.ShouldContain(timetable.Id);
+    }
+
+    [Fact]
+    public async Task CommitChangesAsync_RawSqliteError_KeepsChanges()
+    {
+        _timetableService
+            .SaveRoomChangesAsync(Arg.Any<Guid>(), Arg.Any<PendingRoomChanges>())
+            .Returns(Task.FromException(new Microsoft.Data.Sqlite.SqliteException("database is locked", 5)));
+
+        var roomId = Guid.NewGuid();
+        _roomTracker.AddRoom(roomId);
+        var timetable = MakeTimetable(roomId).ToRoomTimetable();
+        _roomTracker.AddOrUpdateTimetable(timetable);
+
+        (await _service.CommitChangesAsync(roomId)).ShouldBeFalse();
+
+        _roomTracker.TakePendingChanges(roomId)!.Changed.ShouldContain(t => t.Id == timetable.Id);
+    }
+
+    [Fact]
+    public async Task CreateOrJoinRoomAsync_Forbidden_DoesNotLeaveTheRoomLoaded()
+    {
+        var ownerId = await _context.SeedProfileAsync();
+        var strangerId = await _context.SeedProfileAsync();
+        var main = await _context.SeedTimetableAsync(ownerId);
+        const string connectionId = "connection";
+        await _service.RegisterConnectionAsync(strangerId, connectionId);
+
+        await Should.ThrowAsync<ForbiddenException>(() =>
+            _service.CreateOrJoinRoomAsync(main.RoomId, strangerId, connectionId)
+        );
+
+        _roomTracker.RoomExists(main.RoomId).ShouldBeFalse();
     }
 }

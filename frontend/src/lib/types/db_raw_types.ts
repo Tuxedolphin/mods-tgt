@@ -1,16 +1,8 @@
 export type RoomRole = "owner" | "editor" | "viewer";
 export type RoomVisibility = "publicView" | "publicEdit" | "restricted";
-export type ThemePreference = "system" | "light" | "dark";
-
-export const available_theme_preferences: ThemePreference[] = [
-  "dark",
-  "light",
-  "system",
-];
 
 export interface AuthResponse {
   accessToken: string;
-  refreshToken: string;
   expiresIn: number;
   tokenType: string;
 }
@@ -18,12 +10,7 @@ export interface AuthResponse {
 export interface HandleAvailabilityResponse {
   available: boolean;
   reason:
-    | null
-    | "taken"
-    | "reserved"
-    | "invalidFormat"
-    | "tooShort"
-    | "tooLong";
+    null | "taken" | "reserved" | "invalidFormat" | "tooShort" | "tooLong";
 }
 
 export interface Profile {
@@ -40,29 +27,17 @@ export interface RoomProfile extends Profile {
   isInRoom: boolean;
 }
 
-export interface AuthSucessResponse {
+export interface RegisterResponse {
   message: string;
 }
 
-export interface ErrorResponse {
-  type: string;
-  title: string;
-  status: number;
-}
-
-export interface ProfileValidationErrorResponse extends ErrorResponse {
-  errors: ProfileValidationErrors;
-}
-
-export interface ProfileValidationErrors {
-  Handle: string[];
-  Username: string[];
-}
-
-export interface ErrorInformation {
-  code: number;
-  error_code: string;
-  msg: string;
+/** RFC 9457 problem details as the API returns them; `errors` only on validation failures. */
+export interface ProblemDetails {
+  type?: string;
+  title?: string;
+  status?: number;
+  errorCode?: string;
+  errors?: Record<string, string[]>;
 }
 
 export interface TimetableSummaryResponse {

@@ -1,30 +1,17 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { get } from "svelte/store";
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
-  import {
-    currentUserInformation,
-    token_information,
-  } from "$lib/shared/shared.svelte";
-  import { get_user_info } from "$lib/utils/db_operations";
+  import { restoreSession } from "$lib/auth/session";
 
-  // This component just checks if there's any token, attempts to login, and
-  // redirects to home if possible.
-
+  // Sends people who are still signed in straight to their timetables
   onMount(async () => {
-    const token = get(token_information).a;
-    if (token) {
-      const user_info = await get_user_info(token);
-
-      if (user_info.isOk()) {
-        const info = user_info.value;
-        $currentUserInformation.avatarUrl = info.avatarUrl;
-        $currentUserInformation.userId = info.userId;
-        $currentUserInformation.username = info.username;
-
-        goto(resolve("/(app)/home"));
+    try {
+      if (await restoreSession()) {
+        await goto(resolve("/(app)/home"));
       }
+    } catch {
+      // Offline: stay on the landing page
     }
   });
 </script>

@@ -1,3 +1,4 @@
+using System.Data.Common;
 using Backend.Data;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -7,22 +8,26 @@ namespace Backend.Controllers;
 
 [ApiController]
 [Route("[controller]")]
-public class HealthController(AppDbContext _context) : BaseController
+public class HealthController(AppDbContext context, ILogger<HealthController> logger)
+    : BaseController
 {
+    private readonly AppDbContext _context = context;
+    private readonly ILogger<HealthController> _logger = logger;
+
     [HttpGet]
     [AllowAnonymous]
-    public async Task<IActionResult> GetAsync()
+    public async Task<IActionResult> GetAsync(CancellationToken cancellationToken)
     {
         try
         {
-            var conn = _context.Database.GetDbConnection();
-            await conn.OpenAsync();
-            await conn.CloseAsync();
-            return Ok(new { status = "Healthy!", database = "Connected" });
+            // Opening SQLite always succeeds, so read a table to prove the schema is there
+            await _context.Users.AnyAsync(cancellationToken);
+            return Ok(new { status = "Healthy", database = "Connected" });
         }
-        catch (Exception)
+        catch (DbException ex)
         {
-            return StatusCode(503, new { status = "Unhealthy", database = "Not Connected" });
+            _logger.LogError(ex, "Health check could not query the database");
+            return StatusCode(503, new { status = "Unhealthy", database = "Unavailable" });
         }
     }
 }

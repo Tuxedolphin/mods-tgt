@@ -113,15 +113,13 @@ public class RoomTrackerTests
     }
 
     [Fact]
-    public void MoveConnectionToRoom_NonExistingRoom_Throws()
+    public void MoveConnectionToRoom_NonExistingRoom_ReturnsNull()
     {
         var userId = Guid.NewGuid();
         const string connectionId = "connection";
         _tracker.RegisterConnection(connectionId, userId);
 
-        Should.Throw<InvalidOperationException>(() =>
-            _tracker.MoveConnectionToRoom(connectionId, userId, Guid.NewGuid())
-        );
+        _tracker.MoveConnectionToRoom(connectionId, userId, Guid.NewGuid()).ShouldBeNull();
     }
 
     [Fact]
@@ -148,7 +146,7 @@ public class RoomTrackerTests
         AddConnectionToRoom(roomId, userId, connectionId);
         var result = _tracker.MoveConnectionToRoom(connectionId, userId, roomId);
 
-        result.PreviousRoomId.ShouldBe(roomId);
+        result.ShouldNotBeNull().PreviousRoomId.ShouldBe(roomId);
     }
 
     [Fact]
@@ -164,7 +162,7 @@ public class RoomTrackerTests
         _tracker.SetMemberRole(newRoomId, userId, RoomRole.Viewer);
         var move = _tracker.MoveConnectionToRoom(connectionId, userId, newRoomId);
 
-        move.PreviousRoomId.ShouldBe(initialRoomId);
+        move.ShouldNotBeNull().PreviousRoomId.ShouldBe(initialRoomId);
         _tracker.TryGetRoomOfConnection(connectionId, out var currentRoomId).ShouldBeTrue();
         currentRoomId.ShouldBe(newRoomId);
     }
@@ -531,10 +529,7 @@ public class RoomTrackerTests
         _tracker.AddRoom(roomId);
         _tracker.AddOrUpdateTimetable(timetable);
 
-        var success = _tracker.TryGetChangedTimetables(roomId, out var changedTimetables);
-
-        success.ShouldBeTrue();
-        changedTimetables.Contains(timetable).ShouldBeTrue();
+        _tracker.TakePendingChanges(roomId)!.Changed.ShouldBe([timetable]);
     }
 
     // === GetTimetableById ===
@@ -586,14 +581,14 @@ public class RoomTrackerTests
     }
 
     [Fact]
-    public void DeleteTimetable_DeleteOnEmptyRoom_ReturnsTrue()
+    public void DeleteTimetable_TimetableNotInRoom_ReturnsFalse()
     {
         var roomId = Guid.NewGuid();
 
         _tracker.AddRoom(roomId);
         var result = _tracker.DeleteTimetable(roomId, Guid.NewGuid());
 
-        result.ShouldBeTrue();
+        result.ShouldBeFalse();
     }
 
     [Fact]
@@ -624,7 +619,7 @@ public class RoomTrackerTests
         var success = _tracker.DeleteTimetable(roomId, timetable.Id);
         success.ShouldBeTrue();
 
-        _tracker.GetDeletedTimetables(roomId).Contains(timetable.Id).ShouldBeTrue();
+        _tracker.TakePendingChanges(roomId)!.Deleted.ShouldBe([timetable.Id]);
     }
 
     [Fact]
@@ -638,10 +633,9 @@ public class RoomTrackerTests
 
         _tracker.DeleteTimetable(roomId, timetable.Id);
 
-        _tracker.GetDeletedTimetables(roomId).ShouldContain(timetable.Id);
-
-        _tracker.TryGetChangedTimetables(roomId, out var changed);
-        changed.ShouldNotContain(timetable);
+        var pending = _tracker.TakePendingChanges(roomId)!;
+        pending.Deleted.ShouldBe([timetable.Id]);
+        pending.Changed.ShouldBeEmpty();
     }
 
     // === SetRoom ===
@@ -752,201 +746,234 @@ public class RoomTrackerTests
     }
 
     [Fact]
-    public void CloseRoom_CloseExistingChangedRoom_RemovesChangedTimetablesFromCache()
+    public void CloseRoom_WithUnsavedChanges_IsRefused()
     {
         var roomId = Guid.NewGuid();
+        var timetable = MakeTimetable(roomId);
+        _tracker.SetRoom(roomId, new RoomInit([], [], [timetable]));
+        _tracker.AddOrUpdateTimetable(timetable with { Name = "Changed!" });
 
-        IReadOnlyCollection<Guid> users = [Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()];
-        List<RoomTimetable> timetables = [MakeTimetable(roomId), MakeTimetable(roomId)];
+        _tracker.CloseRoom(roomId).ShouldBeFalse();
 
-        timetables[0].Name = "Changed!";
-
-        _tracker.SetRoom(roomId, new RoomInit([], [], timetables));
-        _tracker.AddOrUpdateTimetable(timetables[0]);
-
-        _tracker.CloseRoom(roomId);
-
-        _tracker.TryGetChangedTimetables(roomId, out _).ShouldBeFalse();
-    }
-
-    // === GetChangedTimetables ===
-
-    [Fact]
-    public void TryGetChangedTimetables_GetOnNonExistingRoom_ReturnsFalse()
-    {
-        var result = _tracker.TryGetChangedTimetables(Guid.NewGuid(), out _);
-
-        result.ShouldBeFalse();
+        _tracker.TakePendingChanges(roomId);
+        _tracker.CloseRoom(roomId).ShouldBeTrue();
     }
 
     [Fact]
-    public void TryGetChangedTimetables_GetOnExistingRoom_ReturnsEmpty()
+    public void DiscardRoom_WithUnsavedChanges_RemovesRoom()
     {
         var roomId = Guid.NewGuid();
+        var timetable = MakeTimetable(roomId);
+        _tracker.SetRoom(roomId, new RoomInit([], [], [timetable]));
+        _tracker.AddOrUpdateTimetable(timetable with { Name = "Changed!" });
 
-        _tracker.AddRoom(roomId);
-        _tracker.TryGetChangedTimetables(roomId, out var res).ShouldBeTrue();
+        _tracker.DiscardRoom(roomId).ShouldBeTrue();
 
-        res.ShouldBeEmpty();
+        _tracker.RoomExists(roomId).ShouldBeFalse();
+    }
+
+    // === DeleteTimetable across rooms ===
+
+    [Fact]
+    public void DeleteTimetable_TimetableOfAnotherRoom_IsRefused()
+    {
+        var myRoom = Guid.NewGuid();
+        var otherRoom = Guid.NewGuid();
+        var victim = MakeTimetable(otherRoom);
+        _tracker.AddRoom(myRoom);
+        _tracker.SetRoom(otherRoom, new RoomInit([], [], [victim]));
+
+        _tracker.DeleteTimetable(myRoom, victim.Id).ShouldBeFalse();
+
+        _tracker.TakePendingChanges(myRoom)!.IsEmpty.ShouldBeTrue();
+        _tracker.GetTimetableById(otherRoom, victim.Id).ShouldNotBeNull();
     }
 
     [Fact]
-    public void TryGetChangedTimetables_GetOnExistingRoom_ReturnsCorrectChanged()
+    public void AddOrUpdateTimetable_AfterDelete_DoesNotBringItBack()
     {
         var roomId = Guid.NewGuid();
+        var timetable = MakeTimetable(roomId);
+        _tracker.SetRoom(roomId, new RoomInit([], [], [timetable]));
+        _tracker.DeleteTimetable(roomId, timetable.Id);
 
-        _tracker.AddRoom(roomId);
+        _tracker.AddOrUpdateTimetable(timetable with { Name = "Stale edit" }).ShouldBeFalse();
 
-        IReadOnlyCollection<Guid> users = [Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()];
-        List<RoomTimetable> timetables = [MakeTimetable(roomId), MakeTimetable(roomId)];
-
-        _tracker.SetRoom(roomId, new RoomInit([], [], timetables));
-
-        var changedTimetable = timetables[0];
-        changedTimetable.Name = "Changed!";
-        _tracker.AddOrUpdateTimetable(changedTimetable);
-
-        _tracker.TryGetChangedTimetables(roomId, out var res).ShouldBeTrue();
-        res.ShouldContain(changedTimetable);
+        _tracker.GetTimetableById(roomId, timetable.Id).ShouldBeNull();
+        _tracker.TakePendingChanges(roomId)!.Changed.ShouldBeEmpty();
     }
 
-    // === RemoveTimetablesFromChanged ===
+    // === Pending changes ===
 
     [Fact]
-    public void RemoveTimetablesFromChanged_RemoveOnEmptyList_ReturnsEmpty()
+    public void TakePendingChanges_UnknownRoom_ReturnsNull()
+    {
+        _tracker.TakePendingChanges(Guid.NewGuid()).ShouldBeNull();
+    }
+
+    [Fact]
+    public void TakePendingChanges_ReturnsLatestVersionsAndLeavesNothingPending()
     {
         var roomId = Guid.NewGuid();
+        var kept = MakeTimetable(roomId);
+        var deleted = MakeTimetable(roomId);
+        _tracker.SetRoom(roomId, new RoomInit([], [], [kept, deleted]));
+        _tracker.AddOrUpdateTimetable(kept with { Name = "First" });
+        _tracker.AddOrUpdateTimetable(kept with { Name = "Second" });
+        _tracker.DeleteTimetable(roomId, deleted.Id);
 
-        _tracker.AddRoom(roomId);
+        var pending = _tracker.TakePendingChanges(roomId)!;
 
-        var res = _tracker.RemoveTimetablesFromChanged([]);
-        res.ShouldBeEmpty();
+        pending.Changed.Single().Name.ShouldBe("Second");
+        pending.Deleted.ShouldBe([deleted.Id]);
+        _tracker.TakePendingChanges(roomId)!.IsEmpty.ShouldBeTrue();
     }
 
     [Fact]
-    public void RemoveTimetablesFromChanged_RemoveOnNonExistentRoom_ReturnsEmpty()
-    {
-        var res = _tracker.RemoveTimetablesFromChanged([]);
-        res.ShouldBeEmpty();
-    }
-
-    [Fact]
-    public void RemoveTimetablesFromChanged_InputHasIds_ButChangedSetIsEmpty_ReturnsInputUnchanged()
-    {
-        IReadOnlyCollection<Guid> timetables = [Guid.NewGuid(), Guid.NewGuid()];
-
-        _tracker.AddRoom(Guid.NewGuid());
-
-        var res = _tracker.RemoveTimetablesFromChanged(timetables);
-        res.ShouldBe(timetables, ignoreOrder: true);
-    }
-
-    [Fact]
-    public void RemoveTimetablesFromChanged_RemoveFilledFromNonExistentRoom_ReturnsOriginal()
-    {
-        IReadOnlyCollection<Guid> timetables = [Guid.NewGuid(), Guid.NewGuid()];
-
-        var res = _tracker.RemoveTimetablesFromChanged(timetables);
-        res.ShouldBe(timetables, ignoreOrder: true);
-    }
-
-    [Fact]
-    public void RemoveTimetablesFromChanged_RemoveFromList_RemovesFromChangedList()
+    public void TakePendingChanges_EditAfterTaking_IsPendingAgain()
     {
         var roomId = Guid.NewGuid();
+        var timetable = MakeTimetable(roomId);
+        _tracker.SetRoom(roomId, new RoomInit([], [], [timetable]));
+        _tracker.AddOrUpdateTimetable(timetable with { Name = "Being saved" });
+        _tracker.TakePendingChanges(roomId);
 
-        IReadOnlyCollection<RoomTimetable> timetables =
-        [
-            MakeTimetable(roomId),
-            MakeTimetable(roomId),
-        ];
+        _tracker.AddOrUpdateTimetable(timetable with { Name = "Edited during save" });
 
-        _tracker.SetRoom(roomId, new RoomInit([], [], timetables));
-
-        var changed = timetables.First();
-        changed.Name = "This has been changed!";
-        _tracker.AddOrUpdateTimetable(changed);
-
-        var secondChanged = timetables.ElementAt(1);
-        secondChanged.Name = "This has also been changed!";
-        _tracker.AddOrUpdateTimetable(secondChanged);
-
-        var res = _tracker.RemoveTimetablesFromChanged([changed.Id]);
-        res.ShouldBeEmpty();
-
-        _tracker.TryGetChangedTimetables(roomId, out var changedRes).ShouldBeTrue();
-        changedRes.ShouldBe([secondChanged]);
+        _tracker.TakePendingChanges(roomId)!.Changed.Single().Name.ShouldBe("Edited during save");
     }
 
-    // === RemoveTimetableFromDeleted ===
-
     [Fact]
-    public void RemoveTimetablesFromDeleted_RemoveOnEmptyList_ReturnsEmpty()
+    public void RestorePendingChanges_PutsBackWhatIsStillInTheRoom()
     {
         var roomId = Guid.NewGuid();
+        var kept = MakeTimetable(roomId);
+        var deletedSince = MakeTimetable(roomId);
+        var deletedBefore = MakeTimetable(roomId);
+        _tracker.SetRoom(roomId, new RoomInit([], [], [kept, deletedSince, deletedBefore]));
+        _tracker.AddOrUpdateTimetable(kept with { Name = "Kept" });
+        _tracker.AddOrUpdateTimetable(deletedSince with { Name = "Deleted since" });
+        _tracker.DeleteTimetable(roomId, deletedBefore.Id);
+        var taken = _tracker.TakePendingChanges(roomId)!;
+        _tracker.DeleteTimetable(roomId, deletedSince.Id);
 
-        _tracker.AddRoom(roomId);
+        _tracker.RestorePendingChanges(roomId, taken);
 
-        var res = _tracker.RemoveTimetablesFromDeleted(roomId, []);
-        res.ShouldBeEmpty();
+        var pending = _tracker.TakePendingChanges(roomId)!;
+        pending.Changed.Select(t => t.Id).ShouldBe([kept.Id]);
+        pending.Deleted.ShouldBe([deletedBefore.Id, deletedSince.Id], ignoreOrder: true);
     }
 
     [Fact]
-    public void RemoveTimetablesFromDeleted_RemoveOnNonExistentRoom_ReturnsEmpty()
+    public async Task AcquireCommitLockAsync_SecondCaller_WaitsForFirst()
     {
-        var res = _tracker.RemoveTimetablesFromDeleted(Guid.NewGuid(), []);
-        res.ShouldBeEmpty();
-    }
-
-    [Fact]
-    public void RemoveTimetablesFromDeleted_RemoveFilledFromEmptyList_ReturnsOriginal()
-    {
-        IReadOnlyCollection<Guid> timetables = [Guid.NewGuid(), Guid.NewGuid()];
-
         var roomId = Guid.NewGuid();
         _tracker.AddRoom(roomId);
 
-        var res = _tracker.RemoveTimetablesFromDeleted(roomId, timetables);
-        res.ShouldBe(timetables, ignoreOrder: true);
+        var first = await _tracker.AcquireCommitLockAsync(roomId);
+        var second = _tracker.AcquireCommitLockAsync(roomId);
+        second.IsCompleted.ShouldBeFalse();
+
+        first!.Dispose();
+        (await second).ShouldNotBeNull();
     }
 
-    [Fact]
-    public void RemoveTimetablesFromDeleted_RemoveFilledFromNonExistentRoom_ReturnsOriginal()
-    {
-        IReadOnlyCollection<Guid> timetables = [Guid.NewGuid(), Guid.NewGuid()];
-
-        var res = _tracker.RemoveTimetablesFromDeleted(Guid.NewGuid(), timetables);
-        res.ShouldBe(timetables, ignoreOrder: true);
-    }
+    // === UpdateTimetable ===
 
     [Fact]
-    public void RemoveTimetablesFromDeleted_RemoveFromList_RemovesFromDeletedList()
+    public void UpdateTimetable_DeletedAndCommittedSinceRead_DoesNotBringItBack()
     {
         var roomId = Guid.NewGuid();
+        var timetable = MakeTimetable(roomId);
+        _tracker.SetRoom(roomId, new RoomInit([], [], [timetable]));
+        var staleRead = _tracker.GetTimetableById(roomId, timetable.Id)!;
+        _tracker.DeleteTimetable(roomId, timetable.Id);
+        _tracker.TakePendingChanges(roomId);
 
-        IReadOnlyCollection<RoomTimetable> timetables =
-        [
-            MakeTimetable(roomId),
-            MakeTimetable(roomId),
-        ];
+        _tracker.UpdateTimetable(staleRead with { Name = "Late edit" }).ShouldBeFalse();
 
-        _tracker.SetRoom(roomId, new RoomInit([], [], timetables));
-        _tracker.DeleteTimetable(roomId, timetables.ElementAt(0).Id);
-        _tracker.DeleteTimetable(roomId, timetables.ElementAt(1).Id);
-
-        var res = _tracker.RemoveTimetablesFromDeleted(roomId, [timetables.ElementAt(0).Id]);
-        res.ShouldBeEmpty();
-
-        _tracker.RemoveTimetablesFromDeleted(roomId, [timetables.ElementAt(0).Id]);
-
-        var deletedRes = _tracker.GetDeletedTimetables(roomId);
-        deletedRes.ShouldBe([timetables.ElementAt(1).Id]);
+        _tracker.GetTimetableById(roomId, timetable.Id).ShouldBeNull();
+        _tracker.TakePendingChanges(roomId)!.IsEmpty.ShouldBeTrue();
     }
 
-    private static RoomTimetable MakeTimetable(Guid? roomId = null, string name = "Test") =>
+    // === ForgetUser ===
+
+    [Fact]
+    public void ForgetUser_DiscardsOwnedRoomsAndOrphansTheirCopiesElsewhere()
+    {
+        var userId = Guid.NewGuid();
+        var ownedRoom = Guid.NewGuid();
+        var otherRoom = Guid.NewGuid();
+        var theirCopy = MakeTimetable(otherRoom) with { UserId = userId };
+        var someoneElses = MakeTimetable(otherRoom);
+        _tracker.SetRoom(ownedRoom, new RoomInit([], [], [MakeTimetable(ownedRoom, id: ownedRoom) with { UserId = userId }]));
+        _tracker.SetRoom(otherRoom, new RoomInit([userId], [], [theirCopy, someoneElses]));
+        _tracker.AddOrUpdateTimetable(theirCopy with { Name = "Unsaved" });
+
+        _tracker.ForgetUser(userId);
+
+        _tracker.RoomExists(ownedRoom).ShouldBeFalse();
+        var orphan = _tracker.GetTimetableById(otherRoom, theirCopy.Id).ShouldNotBeNull();
+        orphan.UserId.ShouldBeNull();
+        orphan.Name.ShouldBe("Unsaved");
+        _tracker.GetTimetableById(otherRoom, someoneElses.Id).ShouldBe(someoneElses);
+        _tracker.TryGetEditorsInRoom(otherRoom, out var editors);
+        editors.ShouldBeEmpty();
+        _tracker.TakePendingChanges(otherRoom)!.Changed.Single().UserId.ShouldBeNull();
+    }
+
+    // === TryGetAccess ===
+
+    [Theory]
+    [InlineData(Visibility.Restricted, false, false)]
+    [InlineData(Visibility.PublicView, true, false)]
+    [InlineData(Visibility.PublicEdit, true, true)]
+    public void TryGetAccess_NonMember_FollowsVisibility(
+        Visibility visibility,
+        bool canView,
+        bool canEdit
+    )
+    {
+        var roomId = Guid.NewGuid();
+        _tracker.SetRoom(roomId, new RoomInit([], [], [MakeTimetable(roomId, id: roomId)], visibility));
+
+        _tracker.TryGetAccess(roomId, Guid.NewGuid(), out var access).ShouldBeTrue();
+
+        access.Role.ShouldBeNull();
+        access.CanView.ShouldBe(canView);
+        access.CanEdit.ShouldBe(canEdit);
+        access.CanManageMembers.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void TryGetAccess_Roles_AreResolved()
+    {
+        var roomId = Guid.NewGuid();
+        var owner = Guid.NewGuid();
+        var editor = Guid.NewGuid();
+        var viewer = Guid.NewGuid();
+        var main = MakeTimetable(roomId, id: roomId) with { UserId = owner };
+        _tracker.SetRoom(roomId, new RoomInit([editor], [viewer], [main]));
+
+        _tracker.TryGetAccess(roomId, owner, out var ownerAccess);
+        _tracker.TryGetAccess(roomId, editor, out var editorAccess);
+        _tracker.TryGetAccess(roomId, viewer, out var viewerAccess);
+
+        ownerAccess.Role.ShouldBe(RoomRole.Owner);
+        editorAccess.CanEdit.ShouldBeTrue();
+        editorAccess.CanManageMembers.ShouldBeTrue();
+        viewerAccess.CanView.ShouldBeTrue();
+        viewerAccess.CanEdit.ShouldBeFalse();
+    }
+
+    private static RoomTimetable MakeTimetable(
+        Guid? roomId = null,
+        string name = "Test",
+        Guid? id = null
+    ) =>
         new()
         {
-            Id = Guid.NewGuid(),
+            Id = id ?? Guid.NewGuid(),
             Name = name,
             RoomId = roomId ?? Guid.NewGuid(),
             UserId = Guid.NewGuid(),

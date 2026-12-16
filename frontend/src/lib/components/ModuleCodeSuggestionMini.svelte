@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { notify } from "$lib/stores/toasts";
   import { currentlySelectedMods } from "$lib/shared/shared.svelte";
   import { roomHub } from "$lib/stores/roomHub";
   import type { TimetablePostTemplate } from "$lib/types/db_raw_types";
@@ -41,10 +42,18 @@
         name: timetable_name,
         semester: semester,
       };
-      await $roomHub?.invoke("CreateTimetable", info_to_post);
+      if (!(await roomHub.edit("CreateTimetable", info_to_post))) return;
     }
 
-    const modFullInfo = await getFullModInfo(mod.moduleCode, acadYear);
+    let modFullInfo;
+    try {
+      modFullInfo = await getFullModInfo(mod.moduleCode, acadYear);
+    } catch {
+      notify.error(
+        `Couldn't load ${mod.moduleCode} from NUSMods. Please try again.`,
+      );
+      return;
+    }
 
     const timeTable = modFullInfo.semesterData.find(
       (sem) => sem.semester == semester,
@@ -76,7 +85,7 @@
       (x) => x.id === timetable_id,
     )!.metaData;
 
-    await $roomHub?.invoke("UpdateTimetable", timetable_id, {
+    await roomHub.edit("UpdateTimetable", timetable_id, {
       Name: timetable_name,
       MetaData: new_data,
     });
@@ -91,7 +100,7 @@
   {#if !mod.semesters.includes(semester)}
     <p class="font-semibold">{mod.moduleCode}</p>
     <p>{mod.title}</p>
-    <p class="opacity-65">Not Offered in this semester</p>
+    <p class="text-base-content/80">Not offered this semester</p>
   {:else}
     <p class="font-semibold">{mod.moduleCode}</p>
     <p>{mod.title}</p>

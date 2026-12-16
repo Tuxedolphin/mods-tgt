@@ -28,3 +28,7 @@ test-results
 !.dev.vars.example
 
 worker-configuration.d.ts
+
+# End-to-end test data
+/e2e/.data
+/playwright-report

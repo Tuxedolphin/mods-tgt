@@ -1,17 +1,11 @@
 <script lang="ts">
+  import { notify } from "$lib/stores/toasts";
   import Cropper, { type CropArea } from "svelte-easy-crop";
-  import {
-    currentUserInformation,
-    token_information,
-  } from "$lib/shared/shared.svelte";
   import {
     delete_user_profile_photo,
     get_user_info,
     update_user_profile_photo,
   } from "$lib/utils/db_operations";
-
-  // taken from cropper documentation:
-  // https://valentinh.github.io/react-easy-crop/docs/examples/output
 
   interface ProfilePictureChangeComponentProps {
     parentDialog: HTMLDialogElement;
@@ -33,81 +27,41 @@
     x: 0,
     y: 0,
   });
-  async function getCroppedImg(
-    imageSrc: string,
-    pixelCrop: CropArea,
-    rotation = 0,
-    flip = { horizontal: false, vertical: false },
-  ) {
+  // The server stores 256px avatars and rejects anything not exactly square, so send a
+  // small square instead of the full photo
+  const UPLOAD_SIZE = 512;
+
+  async function getCroppedImg(imageSrc: string, pixelCrop: CropArea) {
     const image = await createImage(imageSrc);
-    const canvas = document.createElement("canvas");
-    const ctx = canvas.getContext("2d");
-
-    if (!ctx) {
-      return null;
-    }
-
-    const rotRad = getRadianAngle(rotation);
-    const { width: bBoxWidth, height: bBoxHeight } = rotateSize(
-      image.width,
-      image.height,
-      rotation,
+    const side = Math.max(
+      1,
+      Math.round(Math.min(pixelCrop.width, pixelCrop.height)),
     );
+    const size = Math.min(side, UPLOAD_SIZE);
 
-    canvas.width = bBoxWidth;
-    canvas.height = bBoxHeight;
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = size;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
 
-    ctx.translate(bBoxWidth / 2, bBoxHeight / 2);
-    ctx.rotate(rotRad);
-    ctx.scale(flip.horizontal ? -1 : 1, flip.vertical ? -1 : 1);
-    ctx.translate(-image.width / 2, -image.height / 2);
-    ctx.drawImage(image, 0, 0);
-
-    const croppedCanvas = document.createElement("canvas");
-    const croppedCtx = croppedCanvas.getContext("2d");
-
-    if (!croppedCtx) {
-      return null;
-    }
-
-    croppedCanvas.width = pixelCrop.width;
-    croppedCanvas.height = pixelCrop.height;
-
-    croppedCtx.drawImage(
-      canvas,
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(
+      image,
       pixelCrop.x,
       pixelCrop.y,
-      pixelCrop.width,
-      pixelCrop.height,
+      side,
+      side,
       0,
       0,
-      pixelCrop.width,
-      pixelCrop.height,
+      size,
+      size,
     );
 
     return new Promise<Blob | null>((resolve) => {
-      croppedCanvas.toBlob((file) => {
-        resolve(file ? file : null);
-      }, "image/jpeg");
+      canvas.toBlob(resolve, "image/jpeg", 0.9);
     });
   }
 
-  function getRadianAngle(degreeValue: number) {
-    return (degreeValue * Math.PI) / 180;
-  }
-
-  function rotateSize(width: number, height: number, rotation: number) {
-    const rotRad = getRadianAngle(rotation);
-
-    return {
-      width:
-        Math.abs(Math.cos(rotRad) * width) +
-        Math.abs(Math.sin(rotRad) * height),
-      height:
-        Math.abs(Math.sin(rotRad) * width) +
-        Math.abs(Math.cos(rotRad) * height),
-    };
-  }
   function createImage(url: string) {
     return new Promise<HTMLImageElement>((resolve, reject) => {
       const image = new Image();
@@ -120,23 +74,22 @@
 </script>
 
 <div class="flex flex-col">
-  <p class="text-lg font-bold mb-1">Change your Photo!</p>
+  <p class="mb-1 text-lg font-bold">Change your photo</p>
 
-  <p class="text-error">{error}</p>
+  <p class="text-error-text">{error}</p>
   <div>
     <input
       type="file"
-      accept="image/png, image/jpeg, .png, .jpg, .jpeg"
+      accept="image/png, image/jpeg, image/webp, .png, .jpg, .jpeg, .webp"
       class="file-input w-full"
       bind:files={image_files}
-      onchange={async () => {
-        if (image_files) {
-          image = URL.createObjectURL(image_files[0]);
-        }
+      onchange={() => {
+        if (image) URL.revokeObjectURL(image as string);
+        image = image_files?.[0] ? URL.createObjectURL(image_files[0]) : "";
       }}
     />
     {#if image}
-      <div class="relative w-full h-80 my-1">
+      <div class="relative my-1 h-80 w-full">
         <Cropper
           image={image as string}
           oncropcomplete={(e) => {
@@ -149,19 +102,21 @@
       </div>
 
       <button
-        class="btn btn-accent my-1 w-full {loading ? 'btn-disabled' : ''}"
+        class="btn my-1 w-full btn-accent"
+        disabled={loading}
         onclick={async () => {
           error = "";
           loading = true;
           const cropped_image = await getCroppedImg(image as string, crop_area);
-          const result = await update_user_profile_photo(
-            cropped_image!,
-            $token_information.a,
-          );
-
-          const new_user_info = await get_user_info($token_information.a);
+          if (!cropped_image) {
+            error = "Couldn't read that image. Please try another one.";
+            loading = false;
+            return;
+          }
+          const result = await update_user_profile_photo(cropped_image);
 
           if (result.isOk()) {
+            URL.revokeObjectURL(image as string);
             image = "";
             crop_area = {
               height: 0,
@@ -176,12 +131,12 @@
             return;
           }
 
-          if (new_user_info.isOk()) {
-            currentUserInformation.set(new_user_info.value);
-          }
+          // get_user_info also updates the cached profile used by the header
+          await get_user_info();
           loading = false;
           parentDialog.close();
-        }}>Upload Image</button
+          notify.success("Profile picture updated.");
+        }}>Upload image</button
       >
     {/if}
   </div>
@@ -189,13 +144,12 @@
   <div class="divider"></div>
 
   <button
-    class="btn btn-error {loading ? 'btn-disabled' : ''}"
+    class="btn btn-error"
+    disabled={loading}
     onclick={async () => {
       loading = true;
       error = "";
-      const delete_request = await delete_user_profile_photo(
-        $token_information.a,
-      );
+      const delete_request = await delete_user_profile_photo();
 
       if (delete_request.isErr()) {
         loading = false;
@@ -203,17 +157,10 @@
         return;
       }
 
-      const new_user_info = await get_user_info($token_information.a);
-
-      if (new_user_info.isErr()) {
-        loading = false;
-        error = new_user_info.error;
-        return;
-      }
-
-      currentUserInformation.set(new_user_info.value);
+      await get_user_info();
       loading = false;
       parentDialog.close();
-    }}>Remove Profile Picture</button
+      notify.success("Profile picture removed.");
+    }}>Remove profile picture</button
   >
 </div>

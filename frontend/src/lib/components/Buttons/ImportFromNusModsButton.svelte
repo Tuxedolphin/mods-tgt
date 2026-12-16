@@ -41,8 +41,8 @@
   class="btn btn-primary"
   onclick={async () => {
     reset();
-    dialog.show();
-  }}>Import from NUSMods Link (Beta)</button
+    dialog.showModal();
+  }}>Import from NUSMods</button
 >
 
 <GenericDialog
@@ -52,14 +52,14 @@
   }}
 >
   <div class="text-left">
-    <h3 class="text-lg font-bold">Import from NUSMods! (Beta)</h3>
+    <h3 class="text-lg font-bold">Import from NUSMods</h3>
 
-    <h3 class="text-error">
+    <h3 class="text-error-text">
       Importing from NUSMods Share Link is currently work in progress, please
       check any errors after the import is complete!
     </h3>
 
-    <p class="py-4">Paste NUS Mods Share Link:</p>
+    <p class="py-4">NUSMods share link</p>
     <div class="flex w-full gap-1">
       <input class="input w-full" bind:value={share_link} />
       <button
@@ -80,10 +80,11 @@
                 name: timetable_name,
                 semester: semester,
               };
-              await $roomHub?.invoke("CreateTimetable", info_to_post);
+              if (!(await roomHub.edit("CreateTimetable", info_to_post)))
+                return;
             }
 
-            await $roomHub?.invoke("UpdateTimetable", current_timetable_id, {
+            await roomHub.edit("UpdateTimetable", current_timetable_id, {
               Name: timetable_name,
               MetaData: mods_info,
             });
@@ -104,15 +105,15 @@
     </div>
 
     {#if sucess_text}
-      <div class="text-success">
-        <p>Share link is valid!</p>
+      <div class="text-success-text">
+        <p>The share link looks good.</p>
         <p>{sucess_text}</p>
-        <p>Click on 'Import' again to confirm!</p>
+        <p>Press Import again to confirm.</p>
       </div>
     {/if}
     {#if error}
-      <div class="text-error">
-        <p>Error reading share link:</p>
+      <div class="text-error-text">
+        <p>Couldn't read the share link:</p>
         <p>Problem: {error}</p>
         <p>
           Do also note that this feature is currently work in progress. It may

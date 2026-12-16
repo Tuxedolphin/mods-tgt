@@ -2,29 +2,35 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Backend.Models;
 
+/// <summary>One chosen lesson of a module, stored as JSON in <see cref="Timetable.MetaData"/>.</summary>
 public record TimetableModule
 {
-    [Required]
+    [Required, MaxLength(TimetableLimits.FieldLength)]
     public required string ModuleCode { get; set; } = string.Empty;
 
-    [Required]
+    [Required, MaxLength(TimetableLimits.FieldLength)]
     public required string LessonNo { get; set; } = string.Empty;
 
-    [Required]
+    [Required, MaxLength(TimetableLimits.FieldLength)]
     public required string LessonType { get; set; } = string.Empty;
 
-    [Required]
-    public required string Colour { get; set; } = string.Empty;
+    /// <summary>A Tailwind background class such as <c>bg-emerald-400</c>. Older rows may have none.</summary>
+    [MaxLength(TimetableLimits.FieldLength)]
+    public string? Colour { get; set; }
+}
+
+public static class TimetableLimits
+{
+    public const int NameLength = 100;
+    public const int FieldLength = 64;
+    public const int MaxModules = 300;
 }
 
 public class Timetable
 {
     public required Guid Id { get; set; }
 
-    // No FK constraint since users is handled by supabase auth,
-    // and apparently this is standard practice for supabase auth since they have their own table
-
-    // Nullable for the case when users are deleted
+    // Null once the owner deletes their account; copies they made in other rooms are kept
     public Guid? UserId { get; set; }
 
     public required string Name { get; set; } = null!;

@@ -1,12 +1,12 @@
 {
-	"files.associations": {
-		"*.css": "tailwindcss"
-	},
-	"editor.codeActionsOnSave": {
-		"source.fixAll.oxc": "always"
-	},
-	"tailwindCSS.includeLanguages": {
-		"typescript": "javascript",
-		"typescriptreact": "typescript"
-	}
+  "files.associations": {
+    "*.css": "tailwindcss"
+  },
+  "editor.codeActionsOnSave": {
+    "source.fixAll.oxc": "always"
+  },
+  "tailwindCSS.includeLanguages": {
+    "typescript": "javascript",
+    "typescriptreact": "typescript"
+  }
 }

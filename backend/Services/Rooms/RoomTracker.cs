@@ -6,57 +6,129 @@ using Backend.Models;
 
 namespace Backend.Services.Rooms;
 
+/// <summary>
+/// In-memory state of every open room and every hub connection. Registered as a singleton.
+/// </summary>
+/// <remarks>
+/// Each room's state is guarded by locking its <see cref="RoomState"/> instance. Rooms are
+/// replaced rather than reused, so after taking the lock callers check the instance is still
+/// the tracked one. Edits stay in memory until <see cref="TakePendingChanges"/> hands them to a
+/// commit; a failed commit gives them back through <see cref="RestorePendingChanges"/>.
+/// </remarks>
 public class RoomTracker : IRoomTracker
 {
     private record ConnectionSession(Guid UserId, Guid? RoomId);
 
-    private record RoomState
+    private sealed class RoomState
     {
         public ConcurrentHashSet<Guid> Editors { get; init; } = [];
-
         public ConcurrentHashSet<Guid> Viewers { get; init; } = [];
         public ConcurrentDictionary<Guid, RoomTimetable> Timetables { get; init; } = new();
+        public Visibility Visibility { get; set; } = Visibility.Restricted;
 
-        public Visibility Visibility = Visibility.Restricted;
+        public HashSet<Guid> Changed { get; } = [];
+        public HashSet<Guid> Deleted { get; } = [];
+        public SemaphoreSlim CommitLock { get; } = new(1, 1);
+    }
+
+    private sealed class Releaser(SemaphoreSlim semaphore) : IDisposable
+    {
+        public void Dispose() => semaphore.Release();
     }
 
     private readonly ConcurrentDictionary<string, ConnectionSession> _connections = new();
-
     private readonly ConcurrentDictionary<Guid, RoomState> _rooms = new();
-
-    private readonly ConcurrentHashSet<Guid> _changedTimetables = [];
-    private readonly ConcurrentDictionary<Guid, ConcurrentHashSet<Guid>> _deletedTimetables = [];
 
     public bool AddRoom(Guid roomId) => _rooms.TryAdd(roomId, new RoomState());
 
     public bool RoomExists(Guid roomId) => _rooms.ContainsKey(roomId);
 
-    public bool RegisterConnection(string connectionId, Guid userId) =>
-        _connections.TryAdd(connectionId, new ConnectionSession(userId, null));
+    public bool SetRoom(Guid roomId, RoomInit init)
+    {
+        var invalidTimetable = init.Timetables.FirstOrDefault(t => t.RoomId != roomId);
+        if (invalidTimetable is not null)
+        {
+            throw new ArgumentException(
+                $"Timetable {invalidTimetable.Id} does not belong to room {roomId}.",
+                nameof(init)
+            );
+        }
 
-    public RoomConnectionMove MoveConnectionToRoom(string connectionId, Guid userId, Guid roomId)
+        var roomState = new RoomState
+        {
+            Editors = [.. init.Editors],
+            Viewers = [.. init.Viewers],
+            Timetables = new ConcurrentDictionary<Guid, RoomTimetable>(
+                init.Timetables.ToDictionary(t => t.Id, t => t)
+            ),
+            Visibility = init.Visibility,
+        };
+
+        return _rooms.TryAdd(roomId, roomState);
+    }
+
+    public bool CloseRoom(Guid roomId)
     {
         if (!_rooms.TryGetValue(roomId, out var roomState))
-            throw new InvalidOperationException($"Room {roomId} is not tracked.");
+            return false;
 
         lock (roomState)
         {
-            if (
-                !_rooms.TryGetValue(roomId, out var currentRoomState)
-                || !ReferenceEquals(roomState, currentRoomState)
-            )
-            {
-                throw new InvalidOperationException($"Room {roomId} is no longer tracked.");
-            }
+            if (HasConnectionsInRoom(roomId) || roomState.Changed.Count > 0 || roomState.Deleted.Count > 0)
+                return false;
 
-            if (!CanViewRoom(roomId, roomState, userId))
-                throw new ForbiddenException("User does not have permission to enter the room");
+            return _rooms.TryRemove(new KeyValuePair<Guid, RoomState>(roomId, roomState));
+        }
+    }
+
+    public bool DiscardRoom(Guid roomId) => _rooms.TryRemove(roomId, out _);
+
+    public void ForgetUser(Guid userId)
+    {
+        foreach (var (roomId, roomState) in _rooms)
+        {
+            lock (roomState)
+            {
+                if (roomState.Timetables.GetValueOrDefault(roomId)?.UserId == userId)
+                {
+                    _rooms.TryRemove(new KeyValuePair<Guid, RoomState>(roomId, roomState));
+                    continue;
+                }
+
+                roomState.Editors.Remove(userId);
+                roomState.Viewers.Remove(userId);
+
+                // The database keeps their copies with no owner, so match it and keep any
+                // unsaved edits others made to them
+                foreach (var timetable in roomState.Timetables.Values.Where(t => t.UserId == userId))
+                    roomState.Timetables[timetable.Id] = timetable with { UserId = null };
+            }
+        }
+    }
+
+    // === Connections ===
+
+    public bool RegisterConnection(string connectionId, Guid userId) =>
+        _connections.TryAdd(connectionId, new ConnectionSession(userId, null));
+
+    public RoomConnectionMove? MoveConnectionToRoom(string connectionId, Guid userId, Guid roomId)
+    {
+        if (!_rooms.TryGetValue(roomId, out var roomState))
+            return null;
+
+        lock (roomState)
+        {
+            if (!IsCurrent(roomId, roomState))
+                return null;
+
+            if (!AccessOf(roomId, roomState, userId).CanView)
+                throw new ForbiddenException("You do not have permission to view this room.");
 
             while (_connections.TryGetValue(connectionId, out var currentConnection))
             {
                 if (currentConnection.UserId != userId)
                 {
-                    throw new UnauthorizedAccessException(
+                    throw new InvalidOperationException(
                         $"Connection {connectionId} does not belong to user {userId}."
                     );
                 }
@@ -82,23 +154,11 @@ public class RoomTracker : IRoomTracker
             return null;
 
         if (!_rooms.TryGetValue(roomId, out var roomState))
-            return LeaveUntrackedRoom(connectionId, roomId);
+            return DetachConnection(connectionId, roomId);
 
         lock (roomState)
         {
-            while (_connections.TryGetValue(connectionId, out var currentConnection))
-            {
-                if (currentConnection.RoomId != roomId)
-                    return null;
-
-                var updatedConnection = currentConnection with { RoomId = null };
-                if (_connections.TryUpdate(connectionId, updatedConnection, currentConnection))
-                {
-                    return new RoomConnectionDeparture(currentConnection.UserId);
-                }
-            }
-
-            return null;
+            return DetachConnection(connectionId, roomId);
         }
     }
 
@@ -110,7 +170,7 @@ public class RoomTracker : IRoomTracker
         return new ConnectionRemoval(
             removedConnection.UserId,
             removedConnection.RoomId,
-            !HasConnections(removedConnection.UserId)
+            !_connections.Values.Any(connection => connection.UserId == removedConnection.UserId)
         );
     }
 
@@ -132,9 +192,6 @@ public class RoomTracker : IRoomTracker
     public bool IsConnectionInRoom(string connectionId, Guid roomId) =>
         _connections.TryGetValue(connectionId, out var connection) && connection.RoomId == roomId;
 
-    private bool HasConnections(Guid userId) =>
-        _connections.Values.Any(connection => connection.UserId == userId);
-
     public bool TryGetUsersInRoom(Guid roomId, out IReadOnlyCollection<Guid> users)
     {
         if (!_rooms.ContainsKey(roomId))
@@ -154,50 +211,25 @@ public class RoomTracker : IRoomTracker
         return true;
     }
 
-    private RoomConnectionDeparture? LeaveUntrackedRoom(string connectionId, Guid roomId)
-    {
-        while (_connections.TryGetValue(connectionId, out var currentConnection))
-        {
-            if (currentConnection.RoomId != roomId)
-                return null;
+    // === Members and access ===
 
-            var updatedConnection = currentConnection with { RoomId = null };
-            if (_connections.TryUpdate(connectionId, updatedConnection, currentConnection))
-            {
-                return new RoomConnectionDeparture(currentConnection.UserId);
-            }
+    public bool TryGetAccess(Guid roomId, Guid userId, out RoomAccess access)
+    {
+        if (!_rooms.TryGetValue(roomId, out var roomState))
+        {
+            access = new RoomAccess(Visibility.Restricted, null);
+            return false;
         }
 
-        return null;
-    }
-
-    private bool HasConnectionsInRoom(Guid roomId) =>
-        _connections.Values.Any(connection => connection.RoomId == roomId);
-
-    private static bool CanViewRoom(Guid roomId, RoomState roomState, Guid userId)
-    {
-        return roomState.Visibility is Visibility.PublicView or Visibility.PublicEdit
-            || roomState.Editors.Contains(userId)
-            || roomState.Viewers.Contains(userId)
-            || roomState.Timetables.GetValueOrDefault(roomId)?.UserId == userId;
-    }
-
-    public bool TryGetTimetablesInRoom(
-        Guid roomId,
-        out IReadOnlyCollection<RoomTimetable> timetables
-    )
-    {
-        var found = _rooms.TryGetValue(roomId, out var roomState);
-        timetables = found ? [.. roomState!.Timetables.Values] : [];
-
-        return found;
+        lock (roomState)
+        {
+            access = AccessOf(roomId, roomState, userId);
+            return true;
+        }
     }
 
     public bool SetMemberRole(Guid roomId, Guid userId, RoomRole role)
     {
-        if (!_rooms.TryGetValue(roomId, out var roomState))
-            return false;
-
         if (role is not RoomRole.Editor and not RoomRole.Viewer)
         {
             throw new ArgumentOutOfRangeException(
@@ -207,15 +239,13 @@ public class RoomTracker : IRoomTracker
             );
         }
 
+        if (!_rooms.TryGetValue(roomId, out var roomState))
+            return false;
+
         lock (roomState)
         {
-            if (
-                !_rooms.TryGetValue(roomId, out var currentRoomState)
-                || !ReferenceEquals(roomState, currentRoomState)
-            )
-            {
+            if (!IsCurrent(roomId, roomState))
                 return false;
-            }
 
             roomState.Editors.Remove(userId);
             roomState.Viewers.Remove(userId);
@@ -239,29 +269,7 @@ public class RoomTracker : IRoomTracker
             roomState.Editors.Remove(userId);
             roomState.Viewers.Remove(userId);
 
-            var removedConnections = new List<string>();
-            foreach (var entry in _connections)
-            {
-                var currentConnection = entry.Value;
-                if (currentConnection.UserId != userId || currentConnection.RoomId != roomId)
-                    continue;
-
-                while (
-                    _connections.TryGetValue(entry.Key, out currentConnection)
-                    && currentConnection.UserId == userId
-                    && currentConnection.RoomId == roomId
-                )
-                {
-                    var updatedConnection = currentConnection with { RoomId = null };
-                    if (_connections.TryUpdate(entry.Key, updatedConnection, currentConnection))
-                    {
-                        removedConnections.Add(entry.Key);
-                        break;
-                    }
-                }
-            }
-
-            return removedConnections;
+            return DetachConnectionsWhere(roomId, connection => connection.UserId == userId);
         }
     }
 
@@ -310,159 +318,187 @@ public class RoomTracker : IRoomTracker
 
         lock (roomState)
         {
-            if (
-                !_rooms.TryGetValue(roomId, out var currentRoomState)
-                || !ReferenceEquals(roomState, currentRoomState)
-            )
-            {
+            if (!IsCurrent(roomId, roomState))
                 return false;
-            }
 
             roomState.Visibility = visibility;
-            if (visibility != Visibility.Restricted)
-                return true;
-
-            var removedConnections = new List<string>();
-            foreach (var entry in _connections)
-            {
-                var currentConnection = entry.Value;
-                if (
-                    currentConnection.RoomId != roomId
-                    || CanViewRoom(roomId, roomState, currentConnection.UserId)
-                )
-                {
-                    continue;
-                }
-
-                while (
-                    _connections.TryGetValue(entry.Key, out currentConnection)
-                    && currentConnection.RoomId == roomId
-                    && !CanViewRoom(roomId, roomState, currentConnection.UserId)
-                )
-                {
-                    var updatedConnection = currentConnection with { RoomId = null };
-                    if (_connections.TryUpdate(entry.Key, updatedConnection, currentConnection))
-                    {
-                        removedConnections.Add(entry.Key);
-                        break;
-                    }
-                }
-            }
-
-            removedConnectionIds = removedConnections;
+            removedConnectionIds = DetachConnectionsWhere(
+                roomId,
+                connection => !AccessOf(roomId, roomState, connection.UserId).CanView
+            );
             return true;
         }
     }
 
-    // This assumes that there is something to be changed about the timetable,
-    // be it to create it in the database or to update the entry in the database
+    // === Timetables ===
+
+    public bool TryGetTimetablesInRoom(
+        Guid roomId,
+        out IReadOnlyCollection<RoomTimetable> timetables
+    )
+    {
+        var found = _rooms.TryGetValue(roomId, out var roomState);
+        timetables = found ? [.. roomState!.Timetables.Values] : [];
+
+        return found;
+    }
+
+    public RoomTimetable? GetTimetableById(Guid roomId, Guid timetableId) =>
+        _rooms.TryGetValue(roomId, out var roomState)
+            ? roomState.Timetables.GetValueOrDefault(timetableId)
+            : null;
+
     public bool AddOrUpdateTimetable(RoomTimetable timetable)
     {
         var roomId = timetable.RoomId;
+        if (!_rooms.TryGetValue(roomId, out var roomState))
+            return false;
 
-        if (_rooms.TryGetValue(roomId, out var roomState))
+        lock (roomState)
         {
+            // A stale client can still send updates for a timetable someone else just deleted
+            if (!IsCurrent(roomId, roomState) || roomState.Deleted.Contains(timetable.Id))
+                return false;
+
             roomState.Timetables[timetable.Id] = timetable;
-            _changedTimetables.Add(timetable.Id);
+            roomState.Changed.Add(timetable.Id);
             return true;
         }
+    }
 
-        return false;
+    public bool UpdateTimetable(RoomTimetable timetable)
+    {
+        var roomId = timetable.RoomId;
+        if (!_rooms.TryGetValue(roomId, out var roomState))
+            return false;
+
+        lock (roomState)
+        {
+            // The caller read the timetable outside this lock, so it may have been deleted since
+            if (!IsCurrent(roomId, roomState) || !roomState.Timetables.ContainsKey(timetable.Id))
+                return false;
+
+            roomState.Timetables[timetable.Id] = timetable;
+            roomState.Changed.Add(timetable.Id);
+            return true;
+        }
     }
 
     public bool DeleteTimetable(Guid roomId, Guid timetableId)
-    {
-        if (_rooms.TryGetValue(roomId, out var roomState))
-        {
-            roomState.Timetables.TryRemove(timetableId, out _);
-            _changedTimetables.Add(timetableId);
-            _deletedTimetables.GetOrAdd(roomId, []).Add(timetableId);
-            return true;
-        }
-
-        return false;
-    }
-
-    public bool SetRoom(Guid roomId, RoomInit init)
-    {
-        var invalidTimetable = init.Timetables.FirstOrDefault(t => t.RoomId != roomId);
-        if (invalidTimetable is not null)
-        {
-            throw new ArgumentException(
-                $"Timetable {invalidTimetable.Id} does not belong to room {roomId}.",
-                nameof(init)
-            );
-        }
-
-        var roomState = new RoomState
-        {
-            Editors = [.. init.Editors],
-            Viewers = [.. init.Viewers],
-            Timetables = new ConcurrentDictionary<Guid, RoomTimetable>(
-                init.Timetables.ToDictionary(t => t.Id, t => t)
-            ),
-            Visibility = init.Visibility,
-        };
-
-        return _rooms.TryAdd(roomId, roomState);
-    }
-
-    public bool CloseRoom(Guid roomId)
     {
         if (!_rooms.TryGetValue(roomId, out var roomState))
             return false;
 
         lock (roomState)
         {
-            if (HasConnectionsInRoom(roomId))
+            if (!IsCurrent(roomId, roomState) || !roomState.Timetables.TryRemove(timetableId, out _))
                 return false;
 
-            return _rooms.TryRemove(roomId, out _);
+            roomState.Changed.Remove(timetableId);
+            roomState.Deleted.Add(timetableId);
+            return true;
         }
     }
 
-    public RoomTimetable? GetTimetableById(Guid roomId, Guid timetableId) =>
-        _rooms.TryGetValue(roomId, out var roomInfo)
-            ? roomInfo.Timetables.GetValueOrDefault(timetableId)
+    // === Commits ===
+
+    public async Task<IDisposable?> AcquireCommitLockAsync(Guid roomId)
+    {
+        if (!_rooms.TryGetValue(roomId, out var roomState))
+            return null;
+
+        await roomState.CommitLock.WaitAsync();
+        return new Releaser(roomState.CommitLock);
+    }
+
+    public PendingRoomChanges? TakePendingChanges(Guid roomId)
+    {
+        if (!_rooms.TryGetValue(roomId, out var roomState))
+            return null;
+
+        lock (roomState)
+        {
+            var changes = new PendingRoomChanges(
+                [
+                    .. roomState
+                        .Changed.Select(id => roomState.Timetables.GetValueOrDefault(id))
+                        .OfType<RoomTimetable>(),
+                ],
+                [.. roomState.Deleted]
+            );
+
+            roomState.Changed.Clear();
+            roomState.Deleted.Clear();
+            return changes;
+        }
+    }
+
+    public void RestorePendingChanges(Guid roomId, PendingRoomChanges changes)
+    {
+        if (!_rooms.TryGetValue(roomId, out var roomState))
+            return;
+
+        lock (roomState)
+        {
+            foreach (var timetable in changes.Changed)
+            {
+                if (roomState.Timetables.ContainsKey(timetable.Id))
+                    roomState.Changed.Add(timetable.Id);
+            }
+
+            roomState.Deleted.UnionWith(changes.Deleted);
+        }
+    }
+
+    // === Helpers ===
+
+    private bool IsCurrent(Guid roomId, RoomState roomState) =>
+        _rooms.TryGetValue(roomId, out var current) && ReferenceEquals(roomState, current);
+
+    private bool HasConnectionsInRoom(Guid roomId) =>
+        _connections.Values.Any(connection => connection.RoomId == roomId);
+
+    private static RoomAccess AccessOf(Guid roomId, RoomState roomState, Guid userId)
+    {
+        RoomRole? role =
+            roomState.Timetables.GetValueOrDefault(roomId)?.UserId == userId ? RoomRole.Owner
+            : roomState.Editors.Contains(userId) ? RoomRole.Editor
+            : roomState.Viewers.Contains(userId) ? RoomRole.Viewer
             : null;
 
-    public RoomTimetable? GetTimetableById(Guid timetableId)
+        return new RoomAccess(roomState.Visibility, role);
+    }
+
+    private RoomConnectionDeparture? DetachConnection(string connectionId, Guid roomId)
     {
-        foreach (var roomState in _rooms.Values)
+        while (_connections.TryGetValue(connectionId, out var currentConnection))
         {
-            if (roomState.Timetables.TryGetValue(timetableId, out var res))
-                return res;
+            if (currentConnection.RoomId != roomId)
+                return null;
+
+            var updatedConnection = currentConnection with { RoomId = null };
+            if (_connections.TryUpdate(connectionId, updatedConnection, currentConnection))
+                return new RoomConnectionDeparture(currentConnection.UserId);
         }
 
         return null;
     }
 
-    public bool TryGetChangedTimetables(
+    private List<string> DetachConnectionsWhere(
         Guid roomId,
-        out IReadOnlyCollection<RoomTimetable> timetables
+        Func<ConnectionSession, bool> shouldDetach
     )
     {
-        if (!TryGetTimetablesInRoom(roomId, out timetables))
-            return false;
+        var detached = new List<string>();
+        foreach (var (connectionId, connection) in _connections)
+        {
+            if (connection.RoomId != roomId || !shouldDetach(connection))
+                continue;
 
-        timetables = [.. timetables.Where(t => _changedTimetables.Contains(t.Id))];
-        return true;
+            if (DetachConnection(connectionId, roomId) is not null)
+                detached.Add(connectionId);
+        }
+
+        return detached;
     }
-
-    public IReadOnlyCollection<Guid> GetDeletedTimetables(Guid roomId) =>
-        _deletedTimetables.TryGetValue(roomId, out var timetableIds) ? [.. timetableIds] : [];
-
-    public IReadOnlyCollection<Guid> RemoveTimetablesFromChanged(
-        IReadOnlyCollection<Guid> timetables
-    ) => [.. timetables.Where(id => !_changedTimetables.Remove(id))];
-
-    public IReadOnlyCollection<Guid> RemoveTimetablesFromDeleted(
-        Guid roomId,
-        IReadOnlyCollection<Guid> timetables
-    ) =>
-        [
-            .. timetables.Where(id =>
-                !(_deletedTimetables.TryGetValue(roomId, out var hash) && hash.Remove(id))
-            ),
-        ];
 }

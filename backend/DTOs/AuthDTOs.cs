@@ -1,12 +1,6 @@
 using System.ComponentModel.DataAnnotations;
-using System.Text.Json.Serialization;
 
 namespace Backend.DTOs;
-
-public record RefreshTokenRequest
-{
-    public string RefreshToken { get; init; } = string.Empty;
-}
 
 public record LoginRequest
 {
@@ -29,35 +23,30 @@ public record RegisterRequest
     public string Password { get; init; } = string.Empty;
 }
 
+/// <summary>A new or refreshed session as the services issue it.</summary>
+public record SessionTokens
+{
+    public required string AccessToken { get; init; }
+    public required long ExpiresIn { get; init; }
+    public required string RefreshToken { get; init; }
+    public required DateTimeOffset RefreshTokenExpiresAt { get; init; }
+}
+
+/// <summary>
+/// What clients receive after login or refresh. The refresh token travels only in an HttpOnly
+/// cookie so page scripts can never read it.
+/// </summary>
 public record AuthResponse
 {
     public required string AccessToken { get; init; }
-
-    public required string RefreshToken { get; init; }
     public required long ExpiresIn { get; init; }
-    public required string TokenType { get; init; }
-}
-
-public record SupabaseTokenResponse
-{
-    [JsonPropertyName("access_token")]
-    public string AccessToken { get; init; } = string.Empty;
-
-    [JsonPropertyName("refresh_token")]
-    public string RefreshToken { get; init; } = string.Empty;
-
-    [JsonPropertyName("expires_in")]
-    public long ExpiresIn { get; init; }
-
-    [JsonPropertyName("token_type")]
-    public string TokenType { get; init; } = string.Empty;
+    public string TokenType { get; init; } = "bearer";
 }
 
 public record RegisterResponse
 {
     public required bool RequiresEmailConfirmation { get; init; }
     public string Message { get; init; } = string.Empty;
-    public AuthResponse? Session { get; init; }
 }
 
 public record MeResponse

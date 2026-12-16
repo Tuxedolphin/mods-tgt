@@ -33,7 +33,7 @@ public static partial class RoomHubLogs
         Level = LogLevel.Debug,
         Message = "User {UserId} left room {RoomId} in RoomHub."
     )]
-    public static partial void LogUserLeftRoom(ILogger<RoomHub> logger, Guid userId, Guid roomId);
+    public static partial void LogUserLeftRoom(ILogger logger, Guid userId, Guid roomId);
 
     [LoggerMessage(
         EventId = 2005,
@@ -44,5 +44,17 @@ public static partial class RoomHubLogs
         ILogger logger,
         Exception exception,
         string connectionId
+    );
+
+    [LoggerMessage(
+        EventId = 2006,
+        Level = LogLevel.Information,
+        Message = "RoomHub.{Method} rejected with {ExceptionType}: {Message}"
+    )]
+    public static partial void LogInvocationRejected(
+        ILogger logger,
+        string method,
+        string exceptionType,
+        string message
     );
 }

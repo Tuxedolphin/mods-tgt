@@ -3,7 +3,6 @@
     currentlySelectedMods,
     currentUserInformation,
   } from "$lib/shared/shared.svelte";
-  import { onMount } from "svelte";
   import ModsSelectionComponent from "./ModsSelectionComponent.svelte";
   import type { RoomProfile, RoomVisibility } from "$lib/types/db_raw_types";
 

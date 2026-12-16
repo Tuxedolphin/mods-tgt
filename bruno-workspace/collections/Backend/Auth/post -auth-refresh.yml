@@ -1,0 +1,48 @@
+info:
+  name: post /auth/refresh
+  type: http
+  seq: 3
+  tags:
+    - Auth
+
+http:
+  method: POST
+  url: "{{baseUrl}}/auth/refresh"
+  auth: none
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        // The refresh token arrives as the HttpOnly mt_refresh cookie, which Bruno keeps
+        const data = res.getBody();
+        if (res.getStatus() === 200 && data.accessToken) {
+          bru.setVar("accessToken", data.accessToken);
+        }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+examples:
+  - name: 200 Tokens refreshed
+    description: Returns a new access token and rotates the refresh cookie.
+    request:
+      url: "{{baseUrl}}/auth/refresh"
+      method: POST
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "accessToken": "eyJhbGciOiJIUzI1NiJ9.rotated-access-token",
+            "expiresIn": 3600,
+            "tokenType": "bearer"
+          }

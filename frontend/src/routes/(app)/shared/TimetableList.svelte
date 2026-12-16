@@ -2,25 +2,21 @@
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
   import {
-    token_information,
     timetable_list_should_be_refreshed,
     currentUserInformation,
   } from "$lib/shared/shared.svelte";
   import {
     delete_timetable_by_id,
-    put_timetable_by_id,
     rename_tt_by_id,
   } from "$lib/utils/db_operations";
   import {
     format_AY_name,
     format_semester_name,
   } from "$lib/utils/formatting_utils";
-  import { Pencil, Trash2, SquareArrowOutUpRight } from "@lucide/svelte";
+  import { Pencil, Trash2 } from "@lucide/svelte";
   import GenericDialog from "../GenericDialog.svelte";
-  import type {
-    TimetableSummaryResponse,
-    SharedTimetableSummaryResponse,
-  } from "$lib/types/db_raw_types";
+  import { notify } from "$lib/stores/toasts";
+  import type { SharedTimetableSummaryResponse } from "$lib/types/db_raw_types";
 
   let selected_timetable_name = $state("");
   let selected_timetable_id = $state("");
@@ -39,88 +35,116 @@
     editing_allowed = true,
     deletion_allowed = true,
   }: TimetableListProps = $props();
+
+  const plannerLink = (timetable_id: string) =>
+    resolve("/(app)/planner/[timetable_id]", { timetable_id });
 </script>
 
-<div class="overflow-x-auto">
+{#snippet actions(timetable: SharedTimetableSummaryResponse)}
+  {#if editing_allowed}
+    <button
+      class="btn btn-square btn-ghost"
+      aria-label="Rename {timetable.name}"
+      title="Rename"
+      onclick={(e) => {
+        e.stopPropagation();
+        selected_timetable_name = timetable.name;
+        selected_timetable_id = timetable.id;
+        new_tt_name = timetable.name;
+        edit_error = "";
+        editing_dialog?.showModal();
+      }}
+    >
+      <Pencil size={20} />
+    </button>
+  {/if}
+  {#if deletion_allowed}
+    <button
+      class="btn btn-square btn-ghost hover:text-error-text"
+      aria-label="Delete {timetable.name}"
+      title="Delete"
+      onclick={(e) => {
+        e.stopPropagation();
+        selected_timetable_name = timetable.name;
+        selected_timetable_id = timetable.id;
+        deletion_dialog?.showModal();
+      }}
+    >
+      <Trash2 size={20} />
+    </button>
+  {/if}
+{/snippet}
+
+{#snippet owner(timetable: SharedTimetableSummaryResponse)}
+  {timetable.profile.userId === $currentUserInformation.userId
+    ? "You"
+    : `@${timetable.profile.handle}`}
+{/snippet}
+
+<!-- Phones: one card per timetable -->
+<ul class="flex flex-col gap-2 md:hidden">
+  {#each availableTimetables as timetable (timetable.id)}
+    <li class="card bg-base-100 card-border">
+      <div class="card-body flex-row items-center gap-2 p-3">
+        <a class="min-w-0 flex-1" href={plannerLink(timetable.id)}>
+          <p class="truncate font-semibold">{timetable.name}</p>
+          <p class="text-sm text-base-content/80">
+            {format_AY_name(timetable.academicYear)} · {format_semester_name(
+              timetable.semester,
+            )} · {@render owner(timetable)}
+          </p>
+        </a>
+        {@render actions(timetable)}
+      </div>
+    </li>
+  {/each}
+</ul>
+
+<!-- Larger screens: a table -->
+<div class="hidden md:block">
   <table class="table">
-    <!-- head -->
     <thead>
-      <tr>
+      <tr class="text-base-content/80">
         <th>Name</th>
-        <th>Academic Year</th>
+        <th>Academic year</th>
         <th>Semester</th>
-        <th class="hidden md:flex">Created</th>
+        <th class="hidden lg:table-cell">Created</th>
         <th>Owner</th>
-        <th>Actions</th>
+        {#if editing_allowed || deletion_allowed}<th
+            ><span class="sr-only">Actions</span></th
+          >{/if}
       </tr>
     </thead>
     <tbody>
-      <!-- row 1 -->
-      {#each availableTimetables as timetable, i}
-        {@const date = new Date(timetable.createdAt)}
+      {#each availableTimetables as timetable (timetable.id)}
+        <!-- The name is the keyboard-accessible link; the row click is a mouse shortcut -->
         <tr
-          class="hover:bg-base-300 cursor-pointer"
+          class="cursor-pointer hover:bg-base-300"
           onclick={(e) => {
-            e.preventDefault();
-            goto(
-              resolve("/(app)/planner/[timetable_id]", {
-                timetable_id: timetable.id,
-              }),
-            );
+            if (!(e.target as Element).closest("a, button"))
+              goto(plannerLink(timetable.id));
           }}
         >
-          <td>{timetable.name}</td>
-
+          <td
+            ><a class="font-medium link-hover" href={plannerLink(timetable.id)}
+              >{timetable.name}</a
+            ></td
+          >
           <td>{format_AY_name(timetable.academicYear)}</td>
           <td>{format_semester_name(timetable.semester)}</td>
-          <td class="hidden md:flex h-full">
-            <p class="p-2">{date.toDateString()}</p></td
-          >
-          <td
-            >{#if timetable.profile.handle === $currentUserInformation.handle}
-              You
-            {:else}
-              @{timetable.profile.handle}
-            {/if}</td
-          >
-          <td>
-            <div class="flex gap-2">
-              {#if editing_allowed}
-                <Pencil
-                  size={28}
-                  onclick={(e) => {
-                    selected_timetable_name = timetable.name;
-                    selected_timetable_id = timetable.id;
-                    new_tt_name = timetable.name;
-                    e.stopPropagation();
-                    editing_dialog?.show();
-                  }}
-                ></Pencil>
-              {/if}
-
-              {#if deletion_allowed}
-                <Trash2
-                  size={28}
-                  onclick={(e) => {
-                    selected_timetable_name = timetable.name;
-                    selected_timetable_id = timetable.id;
-                    e.stopPropagation();
-                    deletion_dialog?.show();
-                  }}
-                ></Trash2>
-              {/if}
-
-              <SquareArrowOutUpRight
-                size={28}
-                onclick={() =>
-                  goto(
-                    resolve("/(app)/planner/[timetable_id]", {
-                      timetable_id: timetable.id,
-                    }),
-                  )}
-              />
-            </div>
+          <td class="hidden lg:table-cell">
+            {new Date(timetable.createdAt).toLocaleDateString(undefined, {
+              dateStyle: "medium",
+            })}
           </td>
+          <td>{@render owner(timetable)}</td>
+          {#if editing_allowed || deletion_allowed}
+            <td
+              ><div class="flex justify-end gap-1">
+                {@render actions(timetable)}
+              </div></td
+            >
+          {/if}
         </tr>
       {/each}
     </tbody>
@@ -130,68 +154,62 @@
 <!-- Deletion -->
 <GenericDialog
   bind:dialog={deletion_dialog}
-  closeHandler={() => {
-    /* Intentionally Left Empty */
-  }}
+  role="alertdialog"
+  label="Delete timetable"
 >
-  <h3 class="text-lg font-bold">Confirm?</h3>
-  <p class="py-4">
-    Delete the timetable: '{selected_timetable_name}' (this action is
-    irreversible!)
-  </p>
+  <h3 class="text-lg font-bold">Delete '{selected_timetable_name}'?</h3>
+  <p class="py-4">This can't be undone.</p>
 
   <div class="modal-action">
-    <button
-      class="btn btn-primary"
-      onclick={async () => {
-        await delete_timetable_by_id(
-          $token_information.a,
-          selected_timetable_id,
-        );
-        timetable_list_should_be_refreshed.set(true);
-        deletion_dialog?.close();
-      }}>Delete!</button
-    >
-    <button class="btn btn-error" onclick={() => deletion_dialog?.close()}
+    <!-- In a modal, focus should start on the safe choice (MDN <dialog>) -->
+    <!-- svelte-ignore a11y_autofocus -->
+    <button class="btn" autofocus onclick={() => deletion_dialog?.close()}
       >Cancel</button
+    >
+    <button
+      class="btn btn-error"
+      onclick={async () => {
+        const deleted = await delete_timetable_by_id(selected_timetable_id);
+        deletion_dialog?.close();
+        if (deleted.isErr()) {
+          notify.error(deleted.error);
+          return;
+        }
+        notify.success(`Deleted '${selected_timetable_name}'.`);
+        timetable_list_should_be_refreshed.set(true);
+      }}>Delete</button
     >
   </div>
 </GenericDialog>
 
 <!-- Editing -->
-<GenericDialog
-  bind:dialog={editing_dialog}
-  closeHandler={() => {
-    /* Intentionally Left Empty */
-  }}
->
-  <h3 class="text-lg font-bold">Confirm?</h3>
-  <p class="py-4">
-    Rename your timetable '{selected_timetable_name}'
-  </p>
-  <input class="input" bind:value={new_tt_name} />
-  <p class="text-error">{edit_error}</p>
-  <div class="modal-action">
-    <button
-      class="btn btn-primary"
-      onclick={async () => {
-        edit_error = "";
-        const edit = await rename_tt_by_id(
-          $token_information.a,
-          selected_timetable_id,
-          new_tt_name,
-        );
-        timetable_list_should_be_refreshed.set(true);
-
-        if (edit.isErr()) {
-          edit_error = "Error renaming. Please try again.";
-          return;
-        }
-        editing_dialog?.close();
-      }}>Rename!</button
-    >
-    <button class="btn btn-error" onclick={() => editing_dialog?.close()}
-      >Cancel</button
-    >
-  </div>
+<GenericDialog bind:dialog={editing_dialog} label="Rename timetable">
+  <form
+    method="dialog"
+    onsubmit={async (e) => {
+      e.preventDefault();
+      edit_error = "";
+      const edit = await rename_tt_by_id(selected_timetable_id, new_tt_name);
+      if (edit.isErr()) {
+        edit_error = edit.error;
+        return;
+      }
+      editing_dialog?.close();
+      timetable_list_should_be_refreshed.set(true);
+    }}
+  >
+    <h3 class="text-lg font-bold">Rename '{selected_timetable_name}'</h3>
+    <!-- svelte-ignore a11y_autofocus -->
+    <label class="floating-label mt-4">
+      <span>New name</span>
+      <input class="input w-full" bind:value={new_tt_name} autofocus required />
+    </label>
+    <p class="text-error-text" role="alert">{edit_error}</p>
+    <div class="modal-action">
+      <button type="button" class="btn" onclick={() => editing_dialog?.close()}
+        >Cancel</button
+      >
+      <button class="btn btn-primary">Rename</button>
+    </div>
+  </form>
 </GenericDialog>

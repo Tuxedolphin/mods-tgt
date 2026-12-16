@@ -40,7 +40,7 @@ public class ProfileController(IProfileService profileService) : BaseController
         [FromBody] UpdateProfileCustomisationRequest request
     )
     {
-        await _profileService.UpdateUserCustomisation(GetUserId(), request);
+        await _profileService.UpdateUserCustomisationAsync(GetUserId(), request);
 
         return NoContent();
     }
@@ -58,14 +58,14 @@ public class ProfileController(IProfileService profileService) : BaseController
     }
 
     [HttpPut("avatar")]
+    [RequestSizeLimit(ProfileService.MaxAvatarUploadBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = ProfileService.MaxAvatarUploadBytes)]
     public async Task<ActionResult<ProfileResponse>> UpsertUserAvatarAsync(
         [FromForm] IFormFile file
     )
     {
-        ProfileResponse response = await _profileService.UpsertUserAvatarAsync(
-            GetUserId(),
-            file.OpenReadStream()
-        );
+        await using var stream = file.OpenReadStream();
+        var response = await _profileService.UpsertUserAvatarAsync(GetUserId(), stream);
 
         return Ok(response);
     }

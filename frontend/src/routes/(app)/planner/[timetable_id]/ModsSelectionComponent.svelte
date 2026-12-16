@@ -2,13 +2,11 @@
   import ToggleVisibilityComponent from "./ToggleVisibilityComponent.svelte";
 
   import SearchBar from "$lib/components/SearchBar.svelte";
-  import { onMount } from "svelte";
   import SelectedModuleList from "./SelectedModuleList.svelte";
   import {
     currentlySelectedMods,
     currentUserInformation,
   } from "$lib/shared/shared.svelte";
-  import ImportFromNUSMods from "$lib/components/ImportFromNUSMods.svelte";
   import ImportFromNusModsButton from "$lib/components/Buttons/ImportFromNusModsButton.svelte";
   import AddFromOtherTimetablesButton from "$lib/components/Buttons/AddFromOtherTimetablesButton.svelte";
   import type {
@@ -60,7 +58,7 @@
     <div
       class="flex items-center gap-2 {user_info?.profile.colour
         ? user_info?.profile.colour
-        : default_colour_fallback} p-1 pr-3 rounded-full"
+        : default_colour_fallback} rounded-full p-1 pr-3 text-neutral-900"
     >
       <UserAvatarComponent user_info={user_info?.profile}></UserAvatarComponent>
       <p>@{user_info?.profile.handle}'s Mod List</p>
@@ -71,10 +69,10 @@
 {:else}
   <div class="divider">
     <div
-      class="flex items-center gap-2 {$currentUserInformation.colour} p-1 pr-3 rounded-full"
+      class="flex items-center gap-2 {$currentUserInformation.colour} rounded-full p-1 pr-3 text-neutral-900"
     >
       <UserAvatarComponent></UserAvatarComponent>
-      <div>Your Mod List</div>
+      <div>Your modules</div>
     </div>
   </div>
 {/if}
@@ -100,10 +98,10 @@
     {is_friend}
   ></SelectedModuleList>
 {:else}
-  <div class="text-center">List is empty.</div>
+  <p class="my-2 text-center text-base-content/80">No modules yet.</p>
   {#if !is_friend}
     {#if visibility === "publicEdit" || user_current_perms === "owner" || user_current_perms === "editor"}
-      <div class="flex text-center flex-col">
+      <div class="flex flex-col text-center">
         <ImportFromNusModsButton
           user_favourite_colour={user_favourite_color}
           acad_year={acadYear}
@@ -126,7 +124,8 @@
 {/if}
 
 {#if !is_friend}
-  <div class="text-xs text-center py-2 italic">
-    Your mods are coloured by your favourite colour!
+  <div class="py-2 text-center text-xs italic">
+    Your modules each get their own colour. In a shared room, you can colour
+    lessons by person instead.
   </div>
 {/if}

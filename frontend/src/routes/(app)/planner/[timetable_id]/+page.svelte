@@ -1,19 +1,16 @@
 <script lang="ts">
   import { CircleX, TriangleAlert } from "@lucide/svelte";
-  import { onDestroy, onMount } from "svelte";
-  import type { Unsubscriber } from "svelte/store";
+  import { onDestroy, untrack } from "svelte";
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
-  import DaysOfWeekHeader from "$lib/components/DaysOfWeekHeader.svelte";
-  import Timeline from "$lib/components/Timeline.svelte";
-  import TimetableComponent from "$lib/components/TimetableComponent.svelte";
+  import TimetableGrid from "$lib/components/Timetable/TimetableGrid.svelte";
   import {
     currentlySelectedMods,
     currentUserInformation,
     currentWorkingTimetable,
-    token_information,
   } from "$lib/shared/shared.svelte";
   import { roomHub } from "$lib/stores/roomHub";
+  import { notify } from "$lib/stores/toasts";
   import type {
     RoomInformation,
     RoomProfile,
@@ -53,96 +50,90 @@
   );
 
   let { params }: PageProps = $props();
-  let unsubscribe_from_mods_list: Unsubscriber;
-  // svelte-ignore non_reactive_update
   let user_tt: TimetableDetailedResponse | undefined = $state();
 
   let room_information: RoomInformation | undefined = $state();
   let visibility: RoomVisibility = $state("restricted");
   let error = $state("");
-  onMount(async () => {
-    let first_time_subscribe = true;
-    let update_from_room = false;
+  const hubStatus = roomHub.status;
 
-    $currentWorkingTimetable.timetable_id = params.timetable_id;
-    await roomHub.connect($token_information.a!);
-    try {
-      room_information = await $roomHub?.invoke(
-        "CreateOrJoinRoom",
-        params.timetable_id,
-      );
+  function showRoom(room: RoomInformation) {
+    room_information = room;
+    visibility = room.visibility;
+    profiles = room.members;
+    showTimetables(room.timetables);
+  }
 
-      visibility = room_information!.visibility;
+  function showTimetables(timetables: TimetableDetailedResponse[]) {
+    // The server sends the main timetable first; it gives the page its name and semester
+    timetable_metadata = timetables[0];
+    $currentlySelectedMods = timetables;
+    user_tt = timetables.find(
+      (t) => t.profile.userId === $currentUserInformation.userId,
+    );
+  }
 
-      is_timetable_loaded = false;
-      timetable_metadata = room_information!.timetables[0];
-      profiles = room_information!.members;
-
-      $currentlySelectedMods = room_information!.timetables;
-
-      $roomHub?.on(
-        "ReceiveTimetableUpdate",
-        (msg: TimetableDetailedResponse[]) => {
-          update_from_room = true;
-          // If a new timetable is created: update local userid:
-          if (!user_tt) {
-            user_tt = msg.find(
-              (x) => x.profile.userId === $currentUserInformation.userId,
-            );
-            update_from_room = false;
-          }
-
-          $currentlySelectedMods = msg;
-        },
-      );
-
-      $roomHub?.on("ReceiveRoomVisibilityUpdate", (msg) => {
-        visibility = msg;
-      });
-      $roomHub?.on("ReceiveRoomMembersUpdate", (msg: RoomProfile[]) => {
-        profiles = msg;
-      });
-
-      // Find a timetable that belongs to current user:
-      user_tt = room_information!.timetables.find(
-        (x) => x.profile.userId === $currentUserInformation.userId,
-      );
-
-      unsubscribe_from_mods_list = currentlySelectedMods.subscribe(
-        async (updated_timetable) => {
-          if (first_time_subscribe) {
-            first_time_subscribe = false;
-            return;
-          }
-
-          if (update_from_room) {
-            update_from_room = false;
-            return;
-          }
-
-          for (const timetable of updated_timetable) {
-            // if (timetable.profile.userId !== user_tt?.profile.userId) continue;
-          }
-        },
-      );
-      is_timetable_loaded = true;
-    } catch {
-      error =
-        "You do not have permissions to view this document. Please ask permissions from the owner of this timetable.";
-    }
+  // Keyed on the route so moving from one planner link to another switches rooms
+  $effect(() => {
+    const room_id = params.timetable_id;
+    untrack(() => void openRoom(room_id));
   });
 
-  onDestroy(async () => {
-    if (unsubscribe_from_mods_list) {
-      unsubscribe_from_mods_list();
+  async function openRoom(room_id: string) {
+    is_timetable_loaded = false;
+    room_information = undefined;
+    error = "";
+    $currentWorkingTimetable.timetable_id = room_id;
+
+    try {
+      const room = await roomHub.join(room_id, {
+        onRoomInformation: showRoom,
+        onTimetables: showTimetables,
+        onMembers: (members) => (profiles = members),
+        onVisibility: (v) => (visibility = v),
+        onRemoved: () => {
+          notify.info(
+            `You no longer have access to '${timetable_metadata.name}'.`,
+          );
+          goto(resolve("/(app)/home"));
+        },
+        onJoinFailed: (message) => {
+          is_timetable_loaded = false;
+          error = message;
+        },
+      });
+      // A newer navigation may have replaced this room while it was joining
+      if (room_id !== params.timetable_id) return;
+      showRoom(room);
+      is_timetable_loaded = true;
+    } catch (e) {
+      if (room_id === params.timetable_id) error = (e as Error).message;
     }
-    // await $roomHub?.invoke('LeaveRoom', params.timetable_id);
+  }
 
-    roomHub.disconnect();
-
+  onDestroy(() => {
+    void roomHub.disconnect();
     currentlySelectedMods.reset();
   });
 </script>
+
+<svelte:head>
+  <title>{timetable_metadata.name || "Planner"} · Mods Together</title>
+</svelte:head>
+
+{#if is_timetable_loaded && $hubStatus === "reconnecting"}
+  <div role="status" class="mt-2 alert alert-soft alert-warning">
+    <span class="loading loading-sm loading-spinner"></span>
+    <span>Connection lost. Reconnecting… Changes made now won't be saved.</span>
+  </div>
+{:else if is_timetable_loaded && $hubStatus === "disconnected"}
+  <div role="alert" class="mt-2 alert alert-soft alert-error">
+    <span>You're offline. Changes can't be saved until you reconnect.</span>
+    <button class="btn btn-sm" onclick={() => roomHub.reconnect()}
+      >Reconnect</button
+    >
+  </div>
+{/if}
 
 {#if is_timetable_loaded}
   <div class="flex items-center justify-between gap-2 pt-2">
@@ -150,7 +141,7 @@
       <h1 class="min-w-0 truncate text-lg font-semibold">
         {timetable_metadata.name}
       </h1>
-      <h2 class="min-w-0 truncate text-xs uppercase opacity-60">
+      <h2 class="min-w-0 truncate text-xs text-base-content/80 uppercase">
         {format_AY_name(timetable_metadata.academicYear)} - {format_semester_name(
           timetable_metadata.semester,
         )}
@@ -160,8 +151,11 @@
     <div class="flex h-8 items-center gap-1">
       <CurrentlyViewingDocumentComponent {profiles}
       ></CurrentlyViewingDocumentComponent>
-      <button class="btn btn-accent" onclick={() => share_tt_dialog.show()}>
-        Share Timetable
+      <button
+        class="btn btn-accent"
+        onclick={() => share_tt_dialog.showModal()}
+      >
+        Share
       </button>
       <CircleX
         class="min-w-6"
@@ -172,25 +166,18 @@
       ></CircleX>
     </div>
   </div>
-  <div class="flex-col flex py-1">
+  <div class="flex flex-col py-1">
     <!-- This is the main timetable view -->
-    <div class="flex-col lg:flex-row flex">
-      <div class="flex flex-1 lg:w-[75%]">
-        <Timeline></Timeline>
-        <div class="flex-1 flex-col">
-          <DaysOfWeekHeader
-            acadYear={timetable_metadata.academicYear}
-            semester={timetable_metadata.semester}
-          ></DaysOfWeekHeader>
-          <TimetableComponent
-            room_profiles={profiles}
-            {visibility}
-            timetable_name={timetable_metadata.name}
-            timetables={currentTimetableDisplay}
-            acadYear={timetable_metadata.academicYear}
-            semester={timetable_metadata.semester}
-          ></TimetableComponent>
-        </div>
+    <div class="flex flex-col lg:flex-row">
+      <div class="min-w-0 flex-1 lg:w-[75%]">
+        <TimetableGrid
+          room_profiles={profiles}
+          {visibility}
+          timetable_name={timetable_metadata.name}
+          timetables={currentTimetableDisplay}
+          acadYear={timetable_metadata.academicYear}
+          semester={timetable_metadata.semester}
+        />
       </div>
 
       <!-- This is the module seleciton view (your own) -->
@@ -219,9 +206,27 @@
 {/if}
 
 {#if error}
-  <div class="w-full min-h-full text-center flex flex-col items-center">
+  <div
+    role="alert"
+    class="flex min-h-full w-full flex-col items-center gap-2 pt-8 text-center"
+  >
     <TriangleAlert />
-    <p>{error}</p>
+    <p>Couldn't open this timetable: {error}</p>
+    <div class="flex gap-2">
+      <button class="btn btn-sm" onclick={() => openRoom(params.timetable_id)}
+        >Try again</button
+      >
+      <a class="btn btn-ghost btn-sm" href={resolve("/(app)/home")}
+        >Back to your timetables</a
+      >
+    </div>
+  </div>
+{:else if !is_timetable_loaded}
+  <div class="flex justify-center p-8">
+    <span
+      class="loading loading-lg loading-spinner"
+      aria-label="Loading timetable"
+    ></span>
   </div>
 {/if}
 

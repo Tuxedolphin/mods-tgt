@@ -37,7 +37,7 @@ public record UpdateProfileRequest
     )]
     [RegularExpression(
         ProfileRules.BasicUsernamePattern,
-        ErrorMessage = "Username can only contain characters, letters, spaces, dashes, and underscores."
+        ErrorMessage = "Username can only contain letters, numbers, spaces, dashes and underscores."
     )]
     public required string Username { get; init; }
 
@@ -48,13 +48,13 @@ public record UpdateProfileRequest
 public record UpdateProfileCustomisationRequest
 {
     [Required]
+    [RegularExpression(ProfileRules.StyleTokenPattern)]
     public required string Colour { get; init; }
 
     [Required]
+    [RegularExpression(ProfileRules.StyleTokenPattern)]
     public required string DefaultTheme { get; init; }
 }
-
-public record UpsertAvatarRequest(IFormFile File);
 
 public enum HandleUnavailableReason
 {

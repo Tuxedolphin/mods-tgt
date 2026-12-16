@@ -1,18 +1,31 @@
 using Backend.DTOs;
-using Backend.Exceptions;
+using Backend.Infrastructure;
 using Backend.Services.Auth;
+using Backend.Settings;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Options;
 
 namespace Backend.Controllers;
 
 [ApiController]
 [Route("[controller]")]
-public class AuthController(IAuthService authService) : BaseController
+public class AuthController(IAuthService authService, IOptions<AppSettings> appSettings)
+    : BaseController
 {
+    /// <summary>
+    /// HttpOnly cookie holding the refresh token. Scoped to <c>/auth</c> so it is only sent to
+    /// refresh and logout; SameSite=Strict works because the site and API share a registrable domain.
+    /// </summary>
+    public const string RefreshCookieName = "mt_refresh";
+    private const string RefreshCookiePath = "/auth";
+
     private readonly IAuthService _authService = authService;
+    private readonly AppSettings _appSettings = appSettings.Value;
 
     [HttpPost("register")]
+    [EnableRateLimiting("auth")]
     public async Task<ActionResult<RegisterResponse>> RegisterAsync(
         [FromBody] RegisterRequest request
     )
@@ -25,27 +38,44 @@ public class AuthController(IAuthService authService) : BaseController
         return StatusCode(201, response);
     }
 
+    [HttpGet("confirm-email")]
+    [EnableRateLimiting("token")]
+    public async Task<IActionResult> ConfirmEmailAsync(
+        [FromQuery] Guid userId,
+        [FromQuery] string token
+    )
+    {
+        var fragment = await _authService.ConfirmEmailAsync(userId, token)
+            ? $"success_message={Uri.EscapeDataString("Email confirmed! You can now log in.")}"
+            : $"error_description={Uri.EscapeDataString("This confirmation link is invalid or has expired. Register again to get a new one.")}";
+
+        return Redirect($"{_appSettings.FrontendUrl}/login#{fragment}");
+    }
+
     [HttpPost("login")]
+    [EnableRateLimiting("auth")]
     public async Task<ActionResult<AuthResponse>> LoginAsync([FromBody] LoginRequest request)
     {
-        var response = await _authService.LoginAsync(request);
-        return Ok(response);
+        return Ok(StartSession(await _authService.LoginAsync(request)));
     }
 
     [HttpPost("refresh")]
-    public async Task<ActionResult<AuthResponse>> RefreshTokenAsync(
-        [FromBody] RefreshTokenRequest request
-    )
+    [EnableRateLimiting("refresh")]
+    public async Task<ActionResult<AuthResponse>> RefreshTokenAsync()
     {
-        var response = await _authService.RefreshTokenAsync(request);
-        return Ok(response);
+        var refreshToken = Request.Cookies[RefreshCookieName];
+        if (string.IsNullOrEmpty(refreshToken))
+            throw AuthErrors.SessionExpired("refresh_token_missing");
+
+        return Ok(StartSession(await _authService.RefreshTokenAsync(refreshToken)));
     }
 
     [HttpPost("logout")]
     [Authorize]
     public async Task<IActionResult> LogoutAsync()
     {
-        await _authService.LogoutAsync(GetBearerToken());
+        await _authService.LogoutAsync(GetUserId(), ClaimsHelper.GetSessionId(User));
+        Response.Cookies.Delete(RefreshCookieName, RefreshCookieOptions());
         return NoContent();
     }
 
@@ -53,20 +83,21 @@ public class AuthController(IAuthService authService) : BaseController
     [Authorize]
     public async Task<IActionResult> LogoutAllAsync()
     {
-        await _authService.LogoutAllAccountsAsync(GetBearerToken());
+        await _authService.LogoutAllAccountsAsync(GetUserId());
+        Response.Cookies.Delete(RefreshCookieName, RefreshCookieOptions());
         return NoContent();
     }
 
     [HttpPost("forgot-password")]
+    [EnableRateLimiting("auth")]
     public async Task<IActionResult> ForgotPasswordAsync([FromBody] ForgotPasswordRequest request)
     {
-        // Exceptions were swallowed here. Returns the exception to client-side to show
-        // user.
         await _authService.ForgotPasswordAsync(request);
         return Ok();
     }
 
     [HttpPost("reset-password")]
+    [EnableRateLimiting("auth")]
     public async Task<IActionResult> ResetPasswordAsync([FromBody] ResetPasswordRequest request)
     {
         await _authService.ResetPasswordAsync(request);
@@ -77,16 +108,32 @@ public class AuthController(IAuthService authService) : BaseController
     [Authorize]
     public async Task<IActionResult> UpdatePasswordAsync([FromBody] UpdatePasswordRequest request)
     {
-        await _authService.UpdatePasswordAsync(request, GetBearerToken(), GetUserId());
+        await _authService.UpdatePasswordAsync(
+            request,
+            GetUserId(),
+            ClaimsHelper.GetSessionId(User)
+        );
         return NoContent();
     }
 
-    private string GetBearerToken()
+    private AuthResponse StartSession(SessionTokens tokens)
     {
-        var header = HttpContext.Request.Headers.Authorization.ToString();
-
-        return header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)
-            ? header["Bearer ".Length..].Trim()
-            : throw new UnauthorizedAccessException("Bearer token not found in request.");
+        Response.Cookies.Append(
+            RefreshCookieName,
+            tokens.RefreshToken,
+            RefreshCookieOptions(tokens.RefreshTokenExpiresAt)
+        );
+        return new AuthResponse { AccessToken = tokens.AccessToken, ExpiresIn = tokens.ExpiresIn };
     }
+
+    private static CookieOptions RefreshCookieOptions(DateTimeOffset? expires = null) =>
+        new()
+        {
+            HttpOnly = true,
+            Secure = true,
+            SameSite = SameSiteMode.Strict,
+            Path = RefreshCookiePath,
+            Expires = expires,
+            IsEssential = true,
+        };
 }

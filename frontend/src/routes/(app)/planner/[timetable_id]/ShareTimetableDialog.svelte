@@ -3,7 +3,6 @@
   import { currentUserInformation } from "$lib/shared/shared.svelte";
   import type {
     Profile,
-    RoomInformation,
     RoomProfile,
     RoomRole,
     RoomVisibility,
@@ -17,10 +16,10 @@
   import { debounce } from "es-toolkit";
   import GenericDialog from "../../GenericDialog.svelte";
   import { roomHub } from "$lib/stores/roomHub";
-  import { Check, ChevronDown, Edit2, Pencil } from "@lucide/svelte";
-  import { onMount } from "svelte";
+  import { notify } from "$lib/stores/toasts";
+  import { Check, ChevronDown, Pencil } from "@lucide/svelte";
 
-  let copy_text = $state("Copy Link!");
+  let copy_text = $state("Copy link");
   let handle_name = $state("");
   let user_handle_results = $state([] as FrontendProfile[]);
   let popover_list = $state([] as HTMLUListElement[]);
@@ -48,18 +47,13 @@
     handle: string,
     role: RoomRole,
     on_failure: () => void,
-    on_success: (result: Profile[]) => void,
+    on_success: () => void,
   ) {
     try {
-      const result = (await $roomHub?.invoke(
-        "SetMemberRole",
-        handle,
-        base_timetable_id,
-        role,
-      )) as Profile[];
-
-      on_success(result);
-    } catch {
+      await roomHub.invoke("SetMemberRole", handle, base_timetable_id, role);
+      on_success();
+    } catch (error) {
+      notify.error((error as Error).message);
       on_failure();
     }
   }
@@ -70,14 +64,14 @@
     on_success: () => void,
   ) {
     try {
-      const result = await $roomHub?.invoke(
+      await roomHub.invoke(
         "UpdateRoomVisibility",
         base_timetable_id,
         visibility,
       );
-
       on_success();
-    } catch {
+    } catch (error) {
+      notify.error((error as Error).message);
       on_failure();
     }
   }
@@ -85,28 +79,28 @@
   async function remove_member(
     handle: string,
     on_failure: () => void,
-    on_success: (result: Profile[]) => void,
+    on_success: () => void,
   ) {
     try {
-      const result = (await $roomHub?.invoke(
-        "RevokeMemberAccess",
-        handle,
-        base_timetable_id,
-      )) as Profile[];
-
-      on_success(result);
-    } catch {
+      await roomHub.invoke("RevokeMemberAccess", handle, base_timetable_id);
+      on_success();
+    } catch (error) {
+      notify.error((error as Error).message);
       on_failure();
     }
   }
 
   const search_for_member = debounce(async (handle: string) => {
-    const result = await $roomHub?.invoke(
-      "FindUsersByHandle",
-      handle,
-      base_timetable_id,
-    );
-    user_handle_results = result;
+    try {
+      user_handle_results = await roomHub.invoke(
+        "FindUsersByHandle",
+        handle,
+        base_timetable_id,
+      );
+    } catch (error) {
+      notify.error((error as Error).message);
+      return;
+    }
     for (let i = 0; i < user_handle_results.length; i++) {
       const element = user_handle_results[i];
       element.loading = false;
@@ -116,9 +110,9 @@
 
 <GenericDialog
   bind:dialog={share_tt_dialog}
-  closeHandler={() => (copy_text = "Copy Link!")}
+  closeHandler={() => (copy_text = "Copy link")}
 >
-  <h1 class=" text-xl font-bold">Share "{timetable_metadata.name}"</h1>
+  <h2 class="text-xl font-bold">Share "{timetable_metadata.name}"</h2>
   <fieldset class="fieldset">
     <label class="label" for="name">Search for users by their handle:</label>
     <input
@@ -127,7 +121,7 @@
       class="input w-full"
       placeholder="Name"
       bind:value={handle_name}
-      oninput={(new_text) => {
+      oninput={() => {
         search_for_member(handle_name);
       }}
     />
@@ -135,7 +129,7 @@
       Handle can be found at the top right corner. Your handle is @{$currentUserInformation.handle}
     </p>
 
-    <ul class="list bg-base-100 rounded-box shadow-md overflow-auto max-h-28">
+    <ul class="list max-h-28 overflow-auto rounded-box bg-base-100 shadow-md">
       {#each user_handle_results as profile}
         <li class="list-row">
           <div>
@@ -144,7 +138,7 @@
 
           <div>
             <div>{profile.username}</div>
-            <div class="text-xs font-semibold opacity-60">
+            <div class="text-xs font-semibold text-base-content/80">
               @{profile.handle}
             </div>
           </div>
@@ -160,7 +154,7 @@
                   () => {
                     profile.loading = false;
                   },
-                  (result) => {
+                  () => {
                     profile.loading = false;
                     user_handle_results = [];
                     handle_name = "";
@@ -175,8 +169,8 @@
       {/each}
     </ul>
   </fieldset>
-  <h1 class=" font-bold">People with Access:</h1>
-  <ul class="list bg-base-100 rounded-box shadow-md overflow-auto max-h-48">
+  <h3 class="font-bold">People with access</h3>
+  <ul class="list max-h-48 overflow-auto rounded-box bg-base-100 shadow-md">
     {#each profiles as profile, i}
       <li class="list-row">
         <div>
@@ -185,14 +179,14 @@
 
         <div>
           <div>{profile.username}</div>
-          <div class="text-xs font-semibold opacity-60">
+          <div class="text-xs font-semibold text-base-content/80">
             @{profile.handle}
           </div>
         </div>
 
         <div>
           <ul
-            class="dropdown menu w-52 rounded-box bg-base-100 shadow-sm"
+            class="menu dropdown w-52 rounded-box bg-base-100 shadow-sm"
             popover
             id="popover-{profile.handle}"
             style="position-anchor:--anchor-{profile.handle}"
@@ -212,7 +206,7 @@
                       () => {
                         popover_list[i].hidePopover();
                       },
-                      (result) => {
+                      () => {
                         popover_list[i].hidePopover();
                         user_handle_results = [];
                         handle_name = "";
@@ -242,7 +236,7 @@
                     () => {
                       popover_list[i].hidePopover();
                     },
-                    (result) => {
+                    () => {
                       popover_list[i].hidePopover();
                       user_handle_results = [];
                       handle_name = "";
@@ -256,7 +250,7 @@
           </ul>
           <div class="join">
             <button
-              class="btn btn-secondary join-item {profile.role === 'owner'
+              class="btn join-item btn-secondary {profile.role === 'owner'
                 ? 'rounded-full'
                 : 'rounded-l-full'}"
             >
@@ -265,7 +259,7 @@
 
             {#if profile.role !== "owner"}
               <button
-                class="btn btn-secondary join-item rounded-r-full"
+                class="btn join-item rounded-r-full btn-secondary"
                 popovertarget="popover-{profile.handle}"
                 style="anchor-name:--anchor-{profile.handle}"
               >
@@ -277,11 +271,11 @@
       </li>
     {/each}
   </ul>
-  <h1 class=" font-bold">General Access Settings (Beta):</h1>
-  <ul class="list bg-base-100 rounded-box shadow-md overflow-auto max-h-28">
+  <h3 class="font-bold">General access</h3>
+  <ul class="list max-h-28 overflow-auto rounded-box bg-base-100 shadow-md">
     <li class="list-row">
       <ul
-        class="dropdown menu w-52 rounded-box bg-base-100 shadow-sm"
+        class="menu dropdown w-52 rounded-box bg-base-100 shadow-sm"
         popover
         id="p-visibility"
         style="position-anchor:--a-visibility"
@@ -321,7 +315,7 @@
         <div>
           {format_room_visibility_to_string(room_visibility)}
         </div>
-        <div class="text-xs font-semibold opacity-60">
+        <div class="text-xs font-semibold text-base-content/80">
           {get_room_visibility_description(room_visibility)}
         </div>
       </div>
@@ -340,7 +334,7 @@
   <button
     class="btn w-full btn-primary"
     onclick={async () => {
-      copy_text = "Link Copied!";
+      copy_text = "Link copied";
       await navigator.clipboard.writeText(window.location.href);
     }}>{copy_text}</button
   >

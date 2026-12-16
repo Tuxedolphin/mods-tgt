@@ -1,10 +1,8 @@
 <script lang="ts">
-  import type { PageProps } from "./$types";
-
-  let { data }: PageProps = $props();
+  import PageHeading from "$lib/components/PageHeading.svelte";
 </script>
 
-<p class="mt-2 text-xl font-semibold">I have an issue!</p>
+<PageHeading title="Report an issue" />
 <hr class="my-2 h-px border-0 bg-gray-200" />
 
 <p class="">
@@ -12,24 +10,22 @@
   following methods:
 </p>
 
-<ul class="list list-disc m-2">
+<ul class="list m-2 list-disc">
   <li>
     Open an issue on <a
-      class="link link-hover link-primary"
+      class="link"
       target="_blank"
-      href="https://github.com/Tuxedolphin/mods-tgt/issues">Github</a
+      href="https://github.com/Tuxedolphin/mods-tgt/issues">GitHub</a
     >
   </li>
   <li>
-    Report it using <a
-      href="https://forms.gle/xe9v1qxjZo28kgT66"
-      class="link link-hover link-primary">Google Forms</a
+    Report it using <a href="https://forms.gle/xe9v1qxjZo28kgT66" class="link"
+      >Google Forms</a
     >
   </li>
   <li>
-    Send us an email: <a
-      href="mailto:help@mods-tgt.com"
-      class="link link-hover link-primary">help@mods-tgt.com</a
+    Send us an email: <a href="mailto:help@mods-tgt.com" class="link"
+      >help@mods-tgt.com</a
     >
   </li>
 </ul>
@@ -37,7 +33,7 @@
 <p class="">
   In the reports, please include as much information as possible, like the steps
   you took to get to the error, what you expected should happen, and also any
-  error messages that appear, it will help alot!
+  error messages that appear, it will help a lot!
 </p>
 
 <p class="">

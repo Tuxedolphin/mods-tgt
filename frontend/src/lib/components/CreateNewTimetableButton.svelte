@@ -1,8 +1,6 @@
 <script lang="ts">
-  import { CirclePlus } from "@lucide/svelte";
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
-  import { token_information } from "$lib/shared/shared.svelte";
   import { create_empty_timetable } from "$lib/utils/db_operations";
   import { format_semester_name } from "$lib/utils/formatting_utils";
   import GenericDialog from "../../routes/(app)/GenericDialog.svelte";
@@ -13,66 +11,66 @@
   let timetable_name = $state("");
   let semester_number = $state(1);
   let academic_year = $state("2026-2027");
+  let error = $state("");
 
   async function create_new_empty_timetable() {
+    error = "";
     const timetable_info = await create_empty_timetable(
-      $token_information.a,
       timetable_name,
       semester_number,
       academic_year,
     );
 
-    if (timetable_info.isOk()) {
-      dialog.close();
-      goto(
-        resolve("/(app)/planner/[timetable_id]", {
-          timetable_id: timetable_info.value.id,
-        }),
-      );
+    if (timetable_info.isErr()) {
+      error = timetable_info.error;
+      return;
     }
+
+    dialog.close();
+    goto(
+      resolve("/(app)/planner/[timetable_id]", {
+        timetable_id: timetable_info.value.id,
+      }),
+    );
   }
 
   let { children } = $props();
 </script>
 
-<!-- svelte-ignore a11y_click_events_have_key_events -->
+<!-- Callers pass a real button; this only catches its click -->
 <!-- svelte-ignore a11y_click_events_have_key_events -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="cursor-pointer" onclick={() => dialog.show()}>
+<div class="contents" onclick={() => dialog.showModal()}>
   {@render children()}
 </div>
 
-<!-- Open the modal using ID.showModal() method -->
-
-<GenericDialog
-  bind:dialog
-  closeHandler={() => {
-    /* Intentionally Left Empty */
-  }}
->
+<GenericDialog bind:dialog>
   <h3 class="text-lg font-bold">Create new timetable</h3>
-  <p class="py-4">Name your timetable:</p>
+  <p class="py-4">Timetable name</p>
   <input class="input" bind:value={timetable_name} />
 
-  <p class="py-4">Choose AY:</p>
+  <p class="py-4">Academic year</p>
   <select class="select" bind:value={academic_year}>
     <option>2026-2027</option>
     <option>2025-2026</option>
     <option>2024-2025</option>
   </select>
 
-  <p class="py-4">Choose Semester:</p>
+  <p class="py-4">Semester</p>
   <select class="select" bind:value={semester_number}>
     {#each { length: 4 }, i}
       <option value={i + 1}>{format_semester_name(i + 1)}</option>
     {/each}
   </select>
 
+  {#if error}
+    <p class="pt-4 text-error-text">{error}</p>
+  {/if}
+
   <div class="modal-action">
-    <!-- if there is a button in form, it will close the modal -->
     <button class="btn btn-primary" onclick={() => create_new_empty_timetable()}
       >Create timetable</button
     >
-    <button class="btn btn-error" onclick={() => dialog.close()}>Cancel</button>
+    <button class="btn btn-ghost" onclick={() => dialog.close()}>Cancel</button>
   </div>
 </GenericDialog>

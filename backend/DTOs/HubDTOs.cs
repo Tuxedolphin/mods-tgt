@@ -9,7 +9,6 @@ public record RoomInformation(
     Visibility Visibility
 );
 
-public record MessageResponse(Guid UserId, string Content, DateTime SentAt);
 
 public record RoomMemberResponse(
     Guid UserId,

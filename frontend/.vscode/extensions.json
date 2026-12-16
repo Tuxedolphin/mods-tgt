@@ -1,9 +1,9 @@
 {
-	"recommendations": [
-		"svelte.svelte-vscode",
-		"esbenp.prettier-vscode",
-		"bradlc.vscode-tailwindcss",
-		"dbaeumer.vscode-eslint",
-		"oxc.oxc-vscode"
-	]
+  "recommendations": [
+    "svelte.svelte-vscode",
+    "esbenp.prettier-vscode",
+    "bradlc.vscode-tailwindcss",
+    "dbaeumer.vscode-eslint",
+    "oxc.oxc-vscode"
+  ]
 }

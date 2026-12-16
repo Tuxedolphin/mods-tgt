@@ -4,15 +4,33 @@
 }
 @plugin "@tailwindcss/forms";
 @plugin "@tailwindcss/typography";
-@plugin "@danielfgray/tw-heropatterns";
 
-@source inline("col-start-{1..6}");
-@source inline("row-start-{1..12}");
-
-@source inline("grid-cols-{1..5}");
-
-@source inline("h-{18..384..18}");
-@source inline("mt-{18..384..18}");
-@source inline("w-1/{1..24}");
-
+/* Colour classes are stored as data (user and module colours), so scan where they are listed */
 @source "../../src/lib/utils/formatting_utils.ts";
+
+/* Several themes' status colours are too light to read as text; mixing in the text colour keeps the hue.
+   As theme tokens they work with variants too, e.g. hover:text-error-text */
+@theme inline {
+  --color-error-text: color-mix(
+    in oklab,
+    var(--color-error) 35%,
+    var(--color-base-content)
+  );
+  --color-success-text: color-mix(
+    in oklab,
+    var(--color-success) 30%,
+    var(--color-base-content)
+  );
+  --color-info-text: color-mix(
+    in oklab,
+    var(--color-info) 30%,
+    var(--color-base-content)
+  );
+}
+
+@layer utilities {
+  /* DaisyUI fades labels to 60%, below WCAG AA contrast; 80% still reads as secondary */
+  .label {
+    color: color-mix(in oklab, currentcolor 80%, transparent);
+  }
+}

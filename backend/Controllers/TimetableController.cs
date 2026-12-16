@@ -1,16 +1,26 @@
 using Backend.DTOs;
+using Backend.Hubs;
+using Backend.Hubs.Clients;
+using Backend.Services.Rooms;
 using Backend.Services.Timetables;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.SignalR;
 
 namespace Backend.Controllers;
 
 [ApiController]
 [Route("[controller]")]
 [Authorize]
-public class TimetableController(ITimetableService service) : BaseController
+public class TimetableController(
+    ITimetableService service,
+    IRoomService roomService,
+    IHubContext<RoomHub, IRoomHubClient> roomHub
+) : BaseController
 {
     private readonly ITimetableService _service = service;
+    private readonly IRoomService _roomService = roomService;
+    private readonly IHubContext<RoomHub, IRoomHubClient> _roomHub = roomHub;
 
     [HttpPost]
     public async Task<ActionResult<TimetableResponse>> CreateTimetable(
@@ -50,7 +60,13 @@ public class TimetableController(ITimetableService service) : BaseController
         [FromBody] UpdateTimetableRequest request
     )
     {
-        await _service.UpdateTimetableAsync(id, request, GetUserId());
+        // People in the open room would otherwise keep the old version and save it back
+        if (
+            await _service.UpdateTimetableAsync(id, request, GetUserId()) is { } roomId
+            && await _roomService.GetOpenRoomTimetablesAsync(roomId) is { } timetables
+        )
+            await _roomHub.Clients.Group(roomId.ToString()).ReceiveTimetableUpdate(timetables);
+
         return NoContent();
     }
 

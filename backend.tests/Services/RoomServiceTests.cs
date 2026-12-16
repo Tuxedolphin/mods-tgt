@@ -22,7 +22,6 @@ public class RoomServiceTests : IAsyncLifetime
     private readonly RoomService _service;
 
     private readonly RoomTracker _roomTracker;
-    private readonly ProfileTracker _profileTracker;
     private readonly IAvatarUrlProvider _avatarUrlProvider;
     private readonly IProfileResponseMapper _profileResponseMapper;
 
@@ -32,15 +31,13 @@ public class RoomServiceTests : IAsyncLifetime
         _context = db.CreateContext();
 
         _roomTracker = new RoomTracker();
-        _profileTracker = new ProfileTracker();
         _avatarUrlProvider = new TestAvatarUrlProvider();
         _profileResponseMapper = new ProfileResponseMapper(_avatarUrlProvider);
 
         _service = new RoomService(
             NullLogger<RoomService>.Instance,
             _roomTracker,
-            _profileTracker,
-            new TimetableService(_context, _profileResponseMapper),
+            new TimetableService(_context, _roomTracker, _profileResponseMapper),
             _profileResponseMapper,
             _context
         );
@@ -93,20 +90,6 @@ public class RoomServiceTests : IAsyncLifetime
 
         _roomTracker.TryGetRoomOfConnection(connectionId, out var resId).ShouldBeTrue();
         resId.ShouldBe(roomId);
-    }
-
-    [Fact]
-    public async Task CreateOrJoinRoomAsync_PutsProfileInRoomTracker()
-    {
-        var userId = await _context.SeedProfileAsync();
-        var roomId = Guid.NewGuid();
-        const string connectionId = "connection";
-        await _context.SeedTimetableAsync(userId, timetableId: roomId, roomId: roomId);
-        await _service.RegisterConnectionAsync(userId, connectionId);
-
-        await _service.CreateOrJoinRoomAsync(roomId, userId, connectionId);
-
-        _profileTracker.TryGetUserById(userId, out _).ShouldBeTrue();
     }
 
     [Fact]
@@ -251,10 +234,8 @@ public class RoomServiceTests : IAsyncLifetime
         var result = _service.HandleCreateTimetable(
             Guid.NewGuid(),
             Guid.NewGuid(),
-            CreateRequest(),
-            null
-        );
-        result.ShouldBe(CreateTimetableResult.RoomNotFound);
+            CreateRequest());
+        result.ShouldBeFalse();
     }
 
     [Fact]
@@ -264,9 +245,9 @@ public class RoomServiceTests : IAsyncLifetime
         var userId = Guid.NewGuid();
         _roomTracker.SetRoom(roomId, new RoomInit([userId], [], []));
 
-        var result = _service.HandleCreateTimetable(roomId, userId, CreateRequest(), null);
+        var result = _service.HandleCreateTimetable(roomId, userId, CreateRequest());
 
-        result.ShouldBe(CreateTimetableResult.Success);
+        result.ShouldBeTrue();
     }
 
     [Fact]
@@ -276,43 +257,10 @@ public class RoomServiceTests : IAsyncLifetime
         var userId = Guid.NewGuid();
         _roomTracker.SetRoom(roomId, new RoomInit([userId], [], []));
 
-        _service.HandleCreateTimetable(roomId, userId, CreateRequest("Room Timetable"), null);
+        _service.HandleCreateTimetable(roomId, userId, CreateRequest("Room Timetable"));
 
         _roomTracker.TryGetTimetablesInRoom(roomId, out var timetables).ShouldBeTrue();
         timetables.ShouldContain(t => t.Name == "Room Timetable" && t.UserId == userId);
-    }
-
-    [Fact]
-    public void HandleCreateTimetable_DuplicateCopyOf_ReturnsTimetableIdConflict()
-    {
-        var roomId = Guid.NewGuid();
-        var userId = Guid.NewGuid();
-        var originalId = Guid.NewGuid();
-
-        var existing = MakeTimetable(roomId: roomId, originalTimetableId: originalId)
-            .ToRoomTimetable();
-        _roomTracker.SetRoom(roomId, new RoomInit([userId], [], [existing]));
-
-        var result = _service.HandleCreateTimetable(roomId, userId, CreateRequest(), originalId);
-
-        result.ShouldBe(CreateTimetableResult.TimetableIdConflict);
-    }
-
-    [Fact]
-    public void HandleCreateTimetable_UniqueCopyOf_ReturnsSuccess()
-    {
-        var roomId = Guid.NewGuid();
-        var userId = Guid.NewGuid();
-        _roomTracker.SetRoom(roomId, new RoomInit([userId], [], []));
-
-        var result = _service.HandleCreateTimetable(
-            roomId,
-            userId,
-            CreateRequest(),
-            Guid.NewGuid()
-        );
-
-        result.ShouldBe(CreateTimetableResult.Success);
     }
 
     // === GetRoomInformationAsync ===
@@ -415,15 +363,6 @@ public class RoomServiceTests : IAsyncLifetime
             roomId: roomId
         );
 
-        _profileTracker.SetUser(
-            new Profile
-            {
-                Id = userId,
-                Username = "Stale cached profile",
-                Handle = "stale-cache",
-                AvatarUpdatedAt = null,
-            }
-        );
         _roomTracker.SetRoom(roomId, new RoomInit([], [], [mainTimetable.ToRoomTimetable()]));
 
         var result = await _service.GetRoomMembersAsync(roomId, userId);
@@ -515,6 +454,37 @@ public class RoomServiceTests : IAsyncLifetime
         ]);
     }
 
+    [Theory]
+    [InlineData("%%")]
+    [InlineData("__")]
+    [InlineData("a%")]
+    public async Task FindUsersByHandleAsync_WildcardCharacters_AreMatchedLiterally(string query)
+    {
+        var roomId = Guid.NewGuid();
+        var callerId = await _context.SeedProfileAsync(handle: "caller");
+        await _context.SeedProfileAsync(name: "Alice", handle: "alice");
+
+        _roomTracker.SetRoom(roomId, new RoomInit([callerId], [], []));
+
+        var result = await _service.FindUsersByHandleAsync(query, roomId, callerId);
+
+        result.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task FindUsersByHandleAsync_UppercaseQuery_MatchesLowercaseHandle()
+    {
+        var roomId = Guid.NewGuid();
+        var callerId = await _context.SeedProfileAsync(handle: "caller");
+        await _context.SeedProfileAsync(name: "Alice", handle: "alice");
+
+        _roomTracker.SetRoom(roomId, new RoomInit([callerId], [], []));
+
+        var result = await _service.FindUsersByHandleAsync(" ALI", roomId, callerId);
+
+        result.Select(r => r.Handle).ShouldBe(["alice"]);
+    }
+
     [Fact]
     public async Task GetTimetablesDetailedInRoomAsync_OwnerWithoutProfile_TimetableReturnedWithDeletedUser()
     {
@@ -534,20 +504,9 @@ public class RoomServiceTests : IAsyncLifetime
     // === RegisterConnectionAsync ===
 
     [Fact]
-    public async Task RegisterConnectionAsync_ProfileInDatabase_AddsProfileToTracker()
+    public async Task RegisterConnectionAsync_ProfileInDatabase_Succeeds()
     {
         var userId = await _context.SeedProfileAsync();
-
-        await _service.RegisterConnectionAsync(userId, "connection");
-
-        _profileTracker.TryGetUserById(userId, out _).ShouldBeTrue();
-    }
-
-    [Fact]
-    public async Task RegisterConnectionAsync_ProfileAlreadyInTracker_Succeeds()
-    {
-        var userId = Guid.NewGuid();
-        _profileTracker.SetUser(new Profile { Id = userId, Username = "Cached" });
 
         await Should.NotThrowAsync(() => _service.RegisterConnectionAsync(userId, "connection"));
     }
@@ -652,32 +611,6 @@ public class RoomServiceTests : IAsyncLifetime
         );
     }
 
-    // === CloseRoom ===
-
-    [Fact]
-    public async Task CloseRoom_ExistingRoom_RemovesRoomButRetainsConnectionScopedProfile()
-    {
-        var roomId = Guid.NewGuid();
-        var userId = Guid.NewGuid();
-
-        _profileTracker.SetUser(new Profile { Id = userId, Username = "Test" });
-        _roomTracker.SetRoom(roomId, new RoomInit([], [], []));
-
-        var res = _service.CloseRoom(roomId);
-
-        res.ShouldBeTrue();
-        _roomTracker.RoomExists(roomId).ShouldBeFalse();
-        _profileTracker.TryGetUserById(userId, out _).ShouldBeTrue();
-    }
-
-    [Fact]
-    public async Task CloseRoom_NonExistentRoom_ReturnsFalse()
-    {
-        var res = _service.CloseRoom(Guid.NewGuid());
-
-        res.ShouldBeFalse();
-    }
-
     // === HandleDeleteTimetable ===
 
     [Fact]
@@ -703,141 +636,110 @@ public class RoomServiceTests : IAsyncLifetime
         timetables.ShouldBeEmpty();
     }
 
-    // === HandleUpdateTimetableAsync ===
+    // === HandleUpdateTimetable ===
 
     [Fact]
-    public async Task HandleUpdateTimetableAsync_TimetableExistsInRoomTracker_UpdatesCorrectly()
+    public void HandleUpdateTimetable_TimetableInRoom_UpdatesAndMarksChanged()
     {
         var userId = Guid.NewGuid();
         var timetable = MakeTimetable().ToRoomTimetable();
-
         _roomTracker.SetRoom(timetable.RoomId, new RoomInit([userId], [], [timetable]));
+        var update = new UpdateTimetableRequest { Name = "New Timetable", MetaData = CreateMetaData() };
 
-        var update = new UpdateTimetableRequest
-        {
-            Name = "New Timetable",
-            MetaData = CreateMetaData(),
-        };
-
-        var res = await _service.HandleUpdateTimetableAsync(
-            timetable.RoomId,
-            userId,
-            timetable.Id,
-            update
-        );
+        var res = _service.HandleUpdateTimetable(timetable.RoomId, userId, timetable.Id, update);
 
         res.ShouldBeTrue();
-        _roomTracker.TryGetTimetablesInRoom(timetable.RoomId, out var timetables).ShouldBeTrue();
-
-        timetables.Count.ShouldBe(1);
-        timetables.ElementAt(0).ShouldMatch(timetable.ApplyUpdate(update));
+        _roomTracker.GetTimetableById(timetable.RoomId, timetable.Id)!.ShouldMatch(timetable.ApplyUpdate(update));
+        _roomTracker.TakePendingChanges(timetable.RoomId)!.Changed.Single().Id.ShouldBe(timetable.Id);
     }
 
     [Fact]
-    public async Task HandleUpdateTimetableAsync_TimetableExistsInRoomTracker_AddsRoomToTracked()
-    {
-        var userId = Guid.NewGuid();
-        var timetable = MakeTimetable().ToRoomTimetable();
-
-        _roomTracker.SetRoom(timetable.RoomId, new RoomInit([userId], [], [timetable]));
-
-        var update = new UpdateTimetableRequest
-        {
-            Name = "New Timetable",
-            MetaData = CreateMetaData(),
-        };
-
-        var res = await _service.HandleUpdateTimetableAsync(
-            timetable.RoomId,
-            userId,
-            timetable.Id,
-            update
-        );
-
-        res.ShouldBeTrue();
-        _roomTracker.TryGetChangedTimetables(timetable.RoomId, out var timetables);
-
-        timetables.Count.ShouldBe(1);
-        timetables.ElementAt(0).ShouldMatch(timetable.ApplyUpdate(update));
-    }
-
-    [Fact]
-    public async Task HandleUpdateTimetableAsync_TimetableOnlyInDb_LoadsFromDbAndUpdatesCorrectly()
+    public async Task HandleUpdateTimetable_TimetableOnlyInDb_ReturnsFalse()
     {
         var userId = await _context.SeedProfileAsync();
         var roomId = await _context.SeedRoomAsync();
         var timetable = await _context.SeedTimetableAsync(userId, null, null, roomId);
-
         _roomTracker.SetRoom(roomId, new RoomInit([userId], [], []));
 
-        var update = new UpdateTimetableRequest
-        {
-            Name = "New Timetable",
-            MetaData = CreateMetaData(),
-        };
-
-        var res = await _service.HandleUpdateTimetableAsync(roomId, userId, timetable.Id, update);
-
-        res.ShouldBeTrue();
-        _roomTracker.TryGetTimetablesInRoom(roomId, out var timetables).ShouldBeTrue();
-
-        timetables.Count.ShouldBe(1);
-        timetables.ElementAt(0).ShouldMatch(timetable.ToRoomTimetable().ApplyUpdate(update));
+        _service
+            .HandleUpdateTimetable(roomId, userId, timetable.Id, new UpdateTimetableRequest { Name = "x" })
+            .ShouldBeFalse();
+        _roomTracker.TakePendingChanges(roomId)!.IsEmpty.ShouldBeTrue();
     }
 
     [Fact]
-    public async Task HandleUpdateTimetableAsync_TimetableOnlyInDb_AddsToChangedList()
-    {
-        var userId = await _context.SeedProfileAsync();
-        var roomId = await _context.SeedRoomAsync();
-        var timetable = await _context.SeedTimetableAsync(userId, null, null, roomId);
-
-        _roomTracker.SetRoom(roomId, new RoomInit([userId], [], []));
-
-        var update = new UpdateTimetableRequest
-        {
-            Name = "New Timetable",
-            MetaData = CreateMetaData(),
-        };
-
-        var res = await _service.HandleUpdateTimetableAsync(roomId, userId, timetable.Id, update);
-
-        res.ShouldBeTrue();
-        _roomTracker.TryGetChangedTimetables(roomId, out var timetables).ShouldBeTrue();
-
-        timetables.Count.ShouldBe(1);
-        timetables.ElementAt(0).ShouldMatch(timetable.ToRoomTimetable().ApplyUpdate(update));
-    }
-
-    [Fact]
-    public async Task HandleUpdateTimetableAsync_TimetableDoesNotExist_ReturnsFalse()
+    public void HandleUpdateTimetable_TimetableDoesNotExist_ReturnsFalse()
     {
         var roomId = Guid.NewGuid();
         var userId = Guid.NewGuid();
-
         _roomTracker.SetRoom(roomId, new RoomInit([userId], [], []));
 
-        var res = await _service.HandleUpdateTimetableAsync(
-            roomId,
-            userId,
-            Guid.NewGuid(),
-            new UpdateTimetableRequest()
-        );
-
-        res.ShouldBeFalse();
+        _service
+            .HandleUpdateTimetable(roomId, userId, Guid.NewGuid(), new UpdateTimetableRequest())
+            .ShouldBeFalse();
     }
 
     [Fact]
-    public async Task HandleUpdateTimetableAsync_RoomDoesNotExist_ReturnsFalse()
+    public void HandleUpdateTimetable_RoomDoesNotExist_ThrowsNotFound()
     {
-        var res = await _service.HandleUpdateTimetableAsync(
-            Guid.NewGuid(),
-            Guid.NewGuid(),
-            Guid.NewGuid(),
-            new UpdateTimetableRequest()
+        Should.Throw<NotFoundException>(() =>
+            _service.HandleUpdateTimetable(
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                new UpdateTimetableRequest()
+            )
         );
+    }
 
-        res.ShouldBeFalse();
+    [Fact]
+    public void HandleUpdateTimetable_Viewer_ThrowsForbidden()
+    {
+        var viewerId = Guid.NewGuid();
+        var timetable = MakeTimetable().ToRoomTimetable();
+        _roomTracker.SetRoom(timetable.RoomId, new RoomInit([], [viewerId], [timetable]));
+
+        Should.Throw<ForbiddenException>(() =>
+            _service.HandleUpdateTimetable(
+                timetable.RoomId,
+                viewerId,
+                timetable.Id,
+                new UpdateTimetableRequest { Name = "x" }
+            )
+        );
+    }
+
+    // === CopyTimetableToAsync ===
+
+    [Fact]
+    public async Task CopyTimetableToAsync_SourceInSameRoom_CopiesModules()
+    {
+        var userId = Guid.NewGuid();
+        var roomId = Guid.NewGuid();
+        var source = MakeTimetable(roomId).ToRoomTimetable() with { MetaData = CreateMetaData(3) };
+        var target = MakeTimetable(roomId).ToRoomTimetable();
+        _roomTracker.SetRoom(roomId, new RoomInit([userId], [], [source, target]));
+
+        (await _service.CopyTimetableToAsync(userId, roomId, source.Id, target.Id)).ShouldBeTrue();
+
+        _roomTracker.GetTimetableById(roomId, target.Id)!.MetaData.Count.ShouldBe(3);
+    }
+
+    [Fact]
+    public async Task CopyTimetableToAsync_SourceInAnotherOpenRoom_ThrowsNotFound()
+    {
+        var userId = await _context.SeedProfileAsync();
+        var roomId = Guid.NewGuid();
+        var otherRoomId = Guid.NewGuid();
+        var secret = MakeTimetable(otherRoomId).ToRoomTimetable() with { MetaData = CreateMetaData(3) };
+        var target = MakeTimetable(roomId).ToRoomTimetable();
+        _roomTracker.SetRoom(roomId, new RoomInit([userId], [], [target]));
+        _roomTracker.SetRoom(otherRoomId, new RoomInit([], [], [secret]));
+
+        await Should.ThrowAsync<NotFoundException>(() =>
+            _service.CopyTimetableToAsync(userId, roomId, secret.Id, target.Id)
+        );
+        _roomTracker.GetTimetableById(roomId, target.Id)!.MetaData.ShouldBeEmpty();
     }
 
     // === CommitChangesAsync ===
@@ -878,8 +780,7 @@ public class RoomServiceTests : IAsyncLifetime
         ).ToRoomTimetable();
         var unchangedTimetable = MakeTimetable(roomId).ToRoomTimetable();
 
-        timetable.Name = "Updated";
-        timetable.Semester = 2;
+        timetable = timetable with { Name = "Updated", Semester = 2 };
 
         _roomTracker.SetRoom(roomId, new RoomInit([], [], [unchangedTimetable]));
         _roomTracker.AddOrUpdateTimetable(timetable);
@@ -914,8 +815,7 @@ public class RoomServiceTests : IAsyncLifetime
         var success = await _service.CommitChangesAsync(roomId);
         success.ShouldBeTrue();
 
-        _roomTracker.TryGetChangedTimetables(roomId, out var timetables).ShouldBeTrue();
-        timetables.ShouldBeEmpty();
+        _roomTracker.TakePendingChanges(roomId)!.IsEmpty.ShouldBeTrue();
     }
 
     [Fact]
@@ -956,9 +856,7 @@ public class RoomServiceTests : IAsyncLifetime
         var success = await _service.CommitChangesAsync(roomId);
         success.ShouldBeTrue();
 
-        _roomTracker.TryGetChangedTimetables(roomId, out var timetables).ShouldBeTrue();
-        timetables.ShouldBeEmpty();
-        _roomTracker.GetDeletedTimetables(roomId).ShouldBeEmpty();
+        _roomTracker.TakePendingChanges(roomId)!.IsEmpty.ShouldBeTrue();
     }
 
     [Fact]
@@ -983,7 +881,7 @@ public class RoomServiceTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task CommitChangesAsync_FlushDeleteThrowsInvalidOperation_ReturnsFalse()
+    public async Task CommitChangesAsync_MainTimetableMarkedDeleted_IsKept()
     {
         var userId = await _context.SeedProfileAsync();
         var mainTimetable = await _context.SeedTimetableAsync(userId);
@@ -994,9 +892,28 @@ public class RoomServiceTests : IAsyncLifetime
         );
         _roomTracker.DeleteTimetable(mainTimetable.RoomId, mainTimetable.Id);
 
-        var result = await _service.CommitChangesAsync(mainTimetable.RoomId);
+        await _service.CommitChangesAsync(mainTimetable.RoomId);
 
-        result.ShouldBeFalse();
+        _context.ChangeTracker.Clear();
+        (await _context.Timetables.FindAsync(mainTimetable.Id)).ShouldNotBeNull();
+    }
+
+    [Fact]
+    public async Task CommitChangesAsync_DeleteOfAnotherRoomsTimetable_NeverReachesDatabase()
+    {
+        var attackerId = await _context.SeedProfileAsync();
+        var victimId = await _context.SeedProfileAsync();
+        var attackerRoom = (await _context.SeedTimetableAsync(attackerId)).RoomId;
+        var victimRoom = await _context.SeedRoomAsync();
+        var victimCopy = await _context.SeedTimetableAsync(victimId, null, null, victimRoom);
+        var attackerMain = await _context.Timetables.FindAsync(attackerRoom);
+        _roomTracker.SetRoom(attackerRoom, new RoomInit([], [], [attackerMain!.ToRoomTimetable()]));
+
+        _service.HandleDeleteTimetable(attackerRoom, attackerId, victimCopy.Id).ShouldBeFalse();
+        await _service.CommitChangesAsync(attackerRoom);
+
+        _context.ChangeTracker.Clear();
+        (await _context.Timetables.FindAsync(victimCopy.Id)).ShouldNotBeNull();
     }
 
     private static CreateTimetableRequest CreateRequest(string name = "Test") =>

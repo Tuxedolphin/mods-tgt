@@ -133,19 +133,6 @@ public class TimetableMappingsTests
     }
 
     [Fact]
-    public void ApplyUpdate_MetaData_IsNewCollection_NotSameReferenceAsRequest()
-    {
-        var timetable = MakeRoomTimetable();
-        var requestMetaData = new List<TimetableModule> { MakeModule() };
-        var request = new UpdateTimetableRequest { Name = "Name", MetaData = requestMetaData };
-
-        timetable.ApplyUpdate(request);
-
-        timetable.MetaData.ShouldNotBeSameAs(requestMetaData);
-        timetable.MetaData.ShouldBe(requestMetaData); // contents still match
-    }
-
-    [Fact]
     public void ToDetailedResponse_ProfileMapsCorrectly()
     {
         var timetable = MakeRoomTimetable();
@@ -159,71 +146,49 @@ public class TimetableMappingsTests
 
     // === ApplyUpdate ===
 
-    [Fact]
-    public void ApplyUpdate_MutatesNameCorrectly()
-    {
-        var timetable = MakeRoomTimetable();
-        var request = MakeUpdateRequest();
-
-        timetable.ApplyUpdate(request);
-
-        timetable.Name.ShouldBe(request.Name);
-    }
+    // === ApplyUpdate ===
 
     [Fact]
-    public void ApplyUpdate_MutatesMetaDataCorrectly()
+    public void ApplyUpdate_ReturnsUpdatedCopyAndLeavesOriginalAlone()
     {
         var timetable = MakeRoomTimetable();
-        var request = MakeUpdateRequest();
-
-        timetable.ApplyUpdate(request);
-
-        timetable.MetaData.ShouldBe(request.MetaData);
-    }
-
-    [Fact]
-    public void ApplyUpdate_MetaData_IsShallowCopy()
-    {
-        var timetable = MakeRoomTimetable();
-        var requestMetaData = new List<TimetableModule> { MakeModule() };
-        var request = new UpdateTimetableRequest { Name = "Name", MetaData = requestMetaData };
-
-        timetable.ApplyUpdate(request);
-
+        var originalName = timetable.Name;
         var originalMetaData = timetable.MetaData;
-        requestMetaData.Clear();
-        timetable.MetaData.ShouldBe(originalMetaData);
-    }
-
-    [Fact]
-    public void ApplyUpdate_ReturnsSameTimetableInstance()
-    {
-        var timetable = MakeRoomTimetable();
         var request = MakeUpdateRequest();
 
         var result = timetable.ApplyUpdate(request);
 
-        result.ShouldBeSameAs(timetable);
+        result.ShouldNotBeSameAs(timetable);
+        result.Name.ShouldBe(request.Name);
+        result.MetaData.ShouldBe(request.MetaData);
+        timetable.Name.ShouldBe(originalName);
+        timetable.MetaData.ShouldBeSameAs(originalMetaData);
     }
 
     [Fact]
-    public void ApplyUpdate_DoesNotMutateUnrelatedFields()
+    public void ApplyUpdate_CopiesMetaDataSoLaterRequestChangesDoNotLeak()
+    {
+        var requestMetaData = new List<TimetableModule> { MakeModule() };
+        var request = new UpdateTimetableRequest { Name = "Name", MetaData = requestMetaData };
+
+        var result = MakeRoomTimetable().ApplyUpdate(request);
+        requestMetaData.Clear();
+
+        result.MetaData.Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public void ApplyUpdate_KeepsUnrelatedFields()
     {
         var timetable = MakeRoomTimetable();
-        var originalId = timetable.Id;
-        var originalUserId = timetable.UserId;
-        var originalRoomId = timetable.RoomId;
-        var originalCreatedAt = timetable.CreatedAt;
-        var originalSemester = timetable.Semester;
-        var originalAcademicYear = timetable.AcademicYear;
 
-        timetable.ApplyUpdate(MakeUpdateRequest());
+        var result = timetable.ApplyUpdate(MakeUpdateRequest());
 
-        timetable.Id.ShouldBe(originalId);
-        timetable.UserId.ShouldBe(originalUserId);
-        timetable.RoomId.ShouldBe(originalRoomId);
-        timetable.CreatedAt.ShouldBe(originalCreatedAt);
-        timetable.Semester.ShouldBe(originalSemester);
-        timetable.AcademicYear.ShouldBe(originalAcademicYear);
+        result.Id.ShouldBe(timetable.Id);
+        result.UserId.ShouldBe(timetable.UserId);
+        result.RoomId.ShouldBe(timetable.RoomId);
+        result.CreatedAt.ShouldBe(timetable.CreatedAt);
+        result.Semester.ShouldBe(timetable.Semester);
+        result.AcademicYear.ShouldBe(timetable.AcademicYear);
     }
 }
