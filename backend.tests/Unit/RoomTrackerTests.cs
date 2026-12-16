@@ -878,6 +878,30 @@ public class RoomTrackerTests
         (await second).ShouldNotBeNull();
     }
 
+    // === ForgetUser ===
+
+    [Fact]
+    public void ForgetUser_DiscardsOwnedRoomsAndDropsTheirTimetablesElsewhere()
+    {
+        var userId = Guid.NewGuid();
+        var ownedRoom = Guid.NewGuid();
+        var otherRoom = Guid.NewGuid();
+        var theirCopy = MakeTimetable(otherRoom) with { UserId = userId };
+        var someoneElses = MakeTimetable(otherRoom);
+        _tracker.SetRoom(ownedRoom, new RoomInit([], [], [MakeTimetable(ownedRoom, id: ownedRoom) with { UserId = userId }]));
+        _tracker.SetRoom(otherRoom, new RoomInit([userId], [], [theirCopy, someoneElses]));
+        _tracker.AddOrUpdateTimetable(theirCopy with { Name = "Unsaved" });
+
+        _tracker.ForgetUser(userId);
+
+        _tracker.RoomExists(ownedRoom).ShouldBeFalse();
+        _tracker.TryGetTimetablesInRoom(otherRoom, out var left);
+        left.ShouldBe([someoneElses]);
+        _tracker.TryGetEditorsInRoom(otherRoom, out var editors);
+        editors.ShouldBeEmpty();
+        _tracker.TakePendingChanges(otherRoom)!.IsEmpty.ShouldBeTrue();
+    }
+
     // === TryGetAccess ===
 
     [Theory]

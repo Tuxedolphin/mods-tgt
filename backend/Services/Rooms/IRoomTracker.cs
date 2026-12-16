@@ -72,6 +72,13 @@ public interface IRoomTracker
     /// </summary>
     bool DiscardRoom(Guid roomId);
 
+    /// <summary>
+    /// Drops a deleted user from every open room: rooms they own are discarded, and elsewhere
+    /// their memberships and timetables are removed without being marked for deletion, since the
+    /// database has already removed them.
+    /// </summary>
+    void ForgetUser(Guid userId);
+
     bool RegisterConnection(string connectionId, Guid userId);
 
     /// <summary>Moves a connection into a room, leaving any room it was in.</summary>

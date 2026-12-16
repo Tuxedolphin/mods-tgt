@@ -83,6 +83,29 @@ public class RoomTracker : IRoomTracker
 
     public bool DiscardRoom(Guid roomId) => _rooms.TryRemove(roomId, out _);
 
+    public void ForgetUser(Guid userId)
+    {
+        foreach (var (roomId, roomState) in _rooms)
+        {
+            lock (roomState)
+            {
+                if (roomState.Timetables.GetValueOrDefault(roomId)?.UserId == userId)
+                {
+                    _rooms.TryRemove(new KeyValuePair<Guid, RoomState>(roomId, roomState));
+                    continue;
+                }
+
+                roomState.Editors.Remove(userId);
+                roomState.Viewers.Remove(userId);
+                foreach (var timetable in roomState.Timetables.Values.Where(t => t.UserId == userId))
+                {
+                    roomState.Timetables.TryRemove(timetable.Id, out _);
+                    roomState.Changed.Remove(timetable.Id);
+                }
+            }
+        }
+    }
+
     // === Connections ===
 
     public bool RegisterConnection(string connectionId, Guid userId) =>
