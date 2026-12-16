@@ -155,6 +155,37 @@ describe("buildLessons", () => {
     expect(new Set(lessons.map((l) => l.key)).size).toBe(lessons.length);
   });
 
+  it("gives each lesson its own key when a class meets twice at the same time", () => {
+    // NUSMods lists some classes twice at one time, e.g. for different weeks or venues
+    const twice = new Map<string, Module>([
+      [
+        "CS2106",
+        {
+          title: "Introduction to Operating Systems",
+          semesterData: [
+            {
+              semester: 1,
+              timetable: [
+                slot("Lecture", "1", "Wednesday", "1200", "1400"),
+                slot("Lecture", "1", "Wednesday", "1200", "1400"),
+              ],
+            },
+          ],
+        } as unknown as Module,
+      ],
+    ]);
+    const lessons = buildLessons({
+      timetables: [
+        timetable("t1", "me", "bg-sky-400", [["CS2106", "Lecture", "1"]]),
+      ],
+      modules: twice,
+      semester: 1,
+      colourMode: "module",
+    });
+    expect(lessons).toHaveLength(2);
+    expect(new Set(lessons.map((l) => l.key)).size).toBe(2);
+  });
+
   it("skips modules whose details haven't loaded", () => {
     const lessons = buildLessons({
       timetables: [mine],

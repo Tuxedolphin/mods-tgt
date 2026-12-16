@@ -71,6 +71,8 @@ export function buildLessons({
   choice,
 }: BuildOptions): GridLesson[] {
   const lessons: GridLesson[] = [];
+  // NUSMods lists some classes twice at the same time, so repeats are numbered to keep keys unique
+  const seen = new Map<string, number>();
 
   const add = (
     timetable: TimetableDetailedResponse,
@@ -80,16 +82,19 @@ export function buildLessons({
   ) => {
     const day = WEEKDAYS.indexOf(lesson.day as (typeof WEEKDAYS)[number]);
     if (day === -1) return;
+    const key = [
+      timetable.id,
+      moduleCode,
+      lesson.lessonType,
+      lesson.classNo,
+      lesson.day,
+      lesson.startTime,
+      isChoice,
+    ].join("|");
+    const repeat = seen.get(key) ?? 0;
+    seen.set(key, repeat + 1);
     lessons.push({
-      key: [
-        timetable.id,
-        moduleCode,
-        lesson.lessonType,
-        lesson.classNo,
-        lesson.day,
-        lesson.startTime,
-        isChoice,
-      ].join("|"),
+      key: repeat ? `${key}|${repeat}` : key,
       day,
       start: toMinutes(lesson.startTime),
       end: toMinutes(lesson.endTime),
