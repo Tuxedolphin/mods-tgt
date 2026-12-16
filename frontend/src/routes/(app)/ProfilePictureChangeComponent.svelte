@@ -149,7 +149,8 @@
       </div>
 
       <button
-        class="btn btn-accent my-1 w-full {loading ? 'btn-disabled' : ''}"
+        class="btn btn-accent my-1 w-full"
+      disabled={loading}
         onclick={async () => {
           error = "";
           loading = true;
@@ -189,7 +190,8 @@
   <div class="divider"></div>
 
   <button
-    class="btn btn-error {loading ? 'btn-disabled' : ''}"
+    class="btn btn-error"
+      disabled={loading}
     onclick={async () => {
       loading = true;
       error = "";

@@ -64,3 +64,10 @@ export interface LessonInfo {
   colour: string;
   selectedTimetableId: string;
 }
+
+export function clearSession() {
+  token_information.reset();
+  currentUserInformation.reset();
+  currentWorkingTimetable.reset();
+  currentlySelectedMods.reset();
+}

@@ -6,11 +6,11 @@
   import { resolve } from "$app/paths";
   import UserAvatarComponent from "$lib/components/Profile/UserAvatarComponent.svelte";
   import {
+    clearSession,
     currentUserInformation,
-    currentWorkingTimetable,
-    is_logging_out,
     token_information,
   } from "$lib/shared/shared.svelte";
+  import { logout_db } from "$lib/utils/db_operations";
   import GenericDialog from "./GenericDialog.svelte";
   import ProfilePictureChangeComponent from "./ProfilePictureChangeComponent.svelte";
 
@@ -67,10 +67,10 @@
       <button
         class="btn btn-error w-1/2"
         onclick={async () => {
-          const message = "Logout Successful";
-          $token_information.a = "";
+          await logout_db($token_information.a);
+          clearSession();
           await goto(
-            resolve(`/login?error_description=${message}&action=flush`),
+            `${resolve("/login")}#success_message=${encodeURIComponent("You have been logged out.")}`,
           );
         }}>Logout</button
       >

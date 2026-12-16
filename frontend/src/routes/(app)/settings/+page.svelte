@@ -87,7 +87,8 @@
       onclick={async () => {
         await update_account();
       }}
-      class="btn btn-primary max-w-xs {loading ? 'btn-disabled' : ''}"
+      class="btn btn-primary max-w-xs"
+      disabled={loading}
       >Save Changes</button
     >
   </fieldset>

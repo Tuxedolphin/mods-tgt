@@ -59,6 +59,18 @@ function create_ky_instance(custom_options: CustomOptions) {
   });
 }
 
+export async function logout_db(access_token: string): Promise<void> {
+  try {
+    await create_ky_instance({
+      auth_token: access_token,
+      authorised: true,
+      unauthorizedCheck: false,
+    }).post("auth/logout");
+  } catch {
+    // An expired session is already logged out on the server
+  }
+}
+
 export async function register_db(
   email: string,
   password: string,

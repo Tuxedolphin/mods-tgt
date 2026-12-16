@@ -3,11 +3,6 @@
 
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
-  import {
-    currentUserInformation,
-    currentWorkingTimetable,
-    token_information,
-  } from "$lib/shared/shared.svelte";
   import LoginButton from "./LoginButton.svelte";
 
   let emailInput = $state("");
@@ -16,11 +11,6 @@
   let successMessage = $state("");
   onMount(() => {
     for (const [key, value] of new URLSearchParams(window.location.hash)) {
-      if (key.includes("access_token")) {
-        $token_information.a = value;
-        goto(resolve("/home"));
-      }
-
       if (key.includes("error_description")) {
         errorMessage = value;
       }
@@ -35,14 +25,6 @@
         errorMessage = value;
       }
 
-      if (key.includes("action")) {
-        if (value === "flush") {
-          $token_information.a = "";
-          $token_information.b = false;
-          currentUserInformation.reset();
-          currentWorkingTimetable.reset();
-        }
-      }
     }
   });
 </script>

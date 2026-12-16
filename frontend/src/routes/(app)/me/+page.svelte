@@ -7,6 +7,7 @@
   import { resolve } from "$app/paths";
   import UserAvatarComponent from "$lib/components/Profile/UserAvatarComponent.svelte";
   import {
+    clearSession,
     currentUserInformation,
     token_information,
   } from "$lib/shared/shared.svelte";
@@ -98,13 +99,20 @@
     loading = false;
   }
 
+  const handleConfirmed = $derived(
+    !!$currentUserInformation.handle &&
+      confirm_delete.trim() === $currentUserInformation.handle,
+  );
+
   async function delete_account() {
+    if (!handleConfirmed) return;
     handle_error = "";
     loading = true;
     const result = await delete_user($token_information.a);
 
     if (result.isOk()) {
       const username = get(currentUserInformation).username;
+      clearSession();
       goto(resolve(`/forget-me-not?user=${username}`));
     } else {
       delete_error = result.error;
@@ -197,7 +205,8 @@
     onclick={async () => {
       await update_account();
     }}
-    class="btn btn-primary max-w-xs {loading ? 'btn-disabled' : ''}"
+    class="btn btn-primary max-w-xs"
+      disabled={loading}
     >Save Changes</button
   >
 </fieldset>
@@ -223,7 +232,8 @@
     onclick={async () => {
       await update_password();
     }}
-    class="btn btn-primary max-w-xs {loading ? 'btn-disabled' : ''}"
+    class="btn btn-primary max-w-xs"
+      disabled={loading}
     >Change Password</button
   >
 </fieldset>
@@ -250,11 +260,8 @@
     onclick={async () => {
       await delete_account();
     }}
-    class="btn btn-error max-w-xs {loading
-      ? 'btn-disabled'
-      : ''} {confirm_delete !== $currentUserInformation.handle
-      ? 'btn-disabled'
-      : ''}">Delete my account</button
+    class="btn btn-error max-w-xs"
+    disabled={loading || !handleConfirmed}>Delete my account</button
   >
 </fieldset>
 

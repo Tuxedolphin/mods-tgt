@@ -61,7 +61,8 @@
     />
 
     <button
-      class="btn btn-primary mt-4 {loading ? 'btn-disabled' : ''}"
+      class="btn btn-primary mt-4"
+      disabled={loading}
       onclick={async () => {
         loading = true;
         error = success = "";
