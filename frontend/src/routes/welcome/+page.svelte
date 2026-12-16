@@ -1,10 +1,8 @@
 <script lang="ts">
+  import { notify } from "$lib/stores/toasts";
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
   import ModTogetherHero from "$lib/components/LoginPage/ModTogetherHero.svelte";
-  import {
-    currentUserInformation,
-  } from "$lib/shared/shared.svelte";
   import type { Profile } from "$lib/types/db_raw_types";
   import {
     get_user_info,
@@ -49,6 +47,8 @@
           current_user_info.defaultTheme = "winter";
         }
       }
+    } else {
+      notify.error(user_info.error);
     }
 
     await check_handle_safe();
@@ -57,31 +57,24 @@
   async function update_account() {
     handle_error = change_error = "";
     loading = true;
-    const change = await update_user_profile(
-      current_user_info,
-    );
-
-    const change_preferences = await update_user_preferences(
-      current_user_info,
-    );
-
-    if (!change_preferences.isOk()) {
-      change_error = change_preferences.error;
-      loading = false;
-      return;
-    }
-
-    if (!change.isOk()) {
+    const change = await update_user_profile(current_user_info);
+    if (change.isErr()) {
       change_error = change.error;
       loading = false;
       return;
     }
 
-    $currentUserInformation = current_user_info;
+    // The profile is what the app needs, so a failed colour or theme shouldn't block it
+    const change_preferences = await update_user_preferences(current_user_info);
+    await get_user_info();
+    loading = false;
+    if (change_preferences.isErr()) {
+      notify.error(
+        `Your profile was saved, but your colour and theme weren't. You can set them in Settings.`,
+      );
+    }
 
     goto(resolve("/(app)/home"));
-
-    loading = false;
   }
 
   async function check_handle_safe() {

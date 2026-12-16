@@ -1,5 +1,4 @@
 <script lang="ts">
-  import AvailableTimetableGrid from "$lib/components/AvailableTimetableGrid.svelte";
   import mods_tgt_byebye from "$lib/assets/mods_tgt_byebye.png?enhanced";
 </script>
 

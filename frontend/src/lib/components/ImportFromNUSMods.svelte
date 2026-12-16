@@ -4,6 +4,7 @@
   import { resolve } from "$app/paths";
   import {
     currentUserInformation,
+    timetable_list_should_be_refreshed,
   } from "$lib/shared/shared.svelte";
   import {
     create_empty_timetable,
@@ -21,13 +22,14 @@
   let dialog: HTMLDialogElement;
   let timetable_name = $state("");
   let error = $state("");
+  let save_error = $state("");
   let sucess_text = $state("");
   let second_click = $state(false);
   let academic_year = $state("2026-2027");
   let share_link = $state("");
   let { children } = $props();
   async function create_new_empty_timetable() {
-    error = "";
+    error = save_error = "";
     const parsed_result = parse_mods_link(
       share_link,
       $currentUserInformation.colour!,
@@ -35,56 +37,53 @@
 
     if (parsed_result.isErr()) {
       error = parsed_result.error;
+      return;
     }
 
-    if (second_click && parsed_result.isOk()) {
-      const { mods_info, semester_no } = parsed_result.value;
-      const timetable_info = await create_empty_timetable(
-        timetable_name,
-        semester_no,
-        academic_year,
-      );
+    const { mods_info, semester_no, no_mods_detected } = parsed_result.value;
 
-      if (timetable_info.isOk()) {
-        const tt_info = timetable_info.value;
-        const imported = await put_timetable_by_id(
-          tt_info.id,
-          {
-            academicYear: academic_year,
-            createdAt: tt_info.createdAt,
-            id: tt_info.id,
-            name: tt_info.name,
-            metaData: mods_info,
-            semester: semester_no,
-          },
-        );
-
-        if (imported.isOk()) {
-          reset();
-          dialog.close();
-          goto(
-            resolve("/(app)/planner/[timetable_id]", {
-              timetable_id: timetable_info.value.id,
-            }),
-          );
-        }
-      }
-    }
-
-    if (parsed_result.isOk()) {
+    // The first click only previews what was detected; the second one saves
+    if (!second_click) {
       second_click = true;
-
-      sucess_text = `Managed to detect ${parsed_result.value.no_mods_detected} mods for ${format_semester_name(parsed_result.value.semester_no)} (${format_AY_name(academic_year)})`;
+      sucess_text = `Managed to detect ${no_mods_detected} mods for ${format_semester_name(semester_no)} (${format_AY_name(academic_year)})`;
+      return;
     }
 
-    // if (timetable_info.isOk()) {
-    // 	dialog.close();
-    // 	goto(resolve('/(app)/planner/[timetable_id]', { timetable_id: timetable_info.value.id }));
-    // }
+    const created = await create_empty_timetable(
+      timetable_name,
+      semester_no,
+      academic_year,
+    );
+    if (created.isErr()) {
+      save_error = created.error;
+      return;
+    }
+
+    const timetable = created.value;
+    const imported = await put_timetable_by_id(timetable.id, {
+      academicYear: academic_year,
+      createdAt: timetable.createdAt,
+      id: timetable.id,
+      name: timetable.name,
+      metaData: mods_info,
+      semester: semester_no,
+    });
+    if (imported.isErr()) {
+      // The empty timetable exists already, so show it in the list
+      timetable_list_should_be_refreshed.set(true);
+      save_error = `The timetable was created, but its modules couldn't be added: ${imported.error}`;
+      return;
+    }
+
+    reset();
+    dialog.close();
+    goto(
+      resolve("/(app)/planner/[timetable_id]", { timetable_id: timetable.id }),
+    );
   }
 
   function reset() {
-    error = sucess_text = "";
+    error = save_error = sucess_text = "";
     second_click = false;
   }
 </script>
@@ -128,6 +127,10 @@
         have issues reading certain NUSMods Share links.
       </p>
     </div>
+  {/if}
+
+  {#if save_error}
+    <p class="text-error">{save_error}</p>
   {/if}
 
   {#if sucess_text}

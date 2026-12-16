@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { notify } from "$lib/stores/toasts";
   import { Check, Pencil } from "@lucide/svelte";
   import { debounce } from "es-toolkit/function";
   import { onMount } from "svelte";
@@ -39,6 +40,8 @@
 
     if (user_info.isOk()) {
       current_user_info = user_info.value;
+    } else {
+      notify.error(user_info.error);
     }
   });
 
@@ -71,28 +74,25 @@
   async function update_account() {
     handle_error = "";
     loading = true;
-    const change = await update_user_profile(
-      current_user_info,
-    );
-
-    const change_preferences = await update_user_preferences(
-      current_user_info,
-    );
-
-    if (!change_preferences.isOk()) {
-      handle_error = change_preferences.error;
-      loading = false;
-      return;
-    }
-
-    if (!change.isOk()) {
+    const change = await update_user_profile(current_user_info);
+    if (change.isErr()) {
       handle_error = change.error;
       loading = false;
       return;
     }
 
-    window.location.reload();
+    const change_preferences = await update_user_preferences(current_user_info);
+    // Refetch either way so the header shows whatever was actually saved
+    await get_user_info();
     loading = false;
+
+    if (change_preferences.isErr()) {
+      notify.error(
+        `Your profile was saved, but your colour and theme weren't: ${change_preferences.error}`,
+      );
+      return;
+    }
+    notify.success("Profile saved.");
   }
 
   const handleConfirmed = $derived(

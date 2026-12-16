@@ -16,6 +16,7 @@
   } from "$lib/utils/formatting_utils";
   import { Pencil, Trash2, SquareArrowOutUpRight } from "@lucide/svelte";
   import GenericDialog from "../GenericDialog.svelte";
+  import { notify } from "$lib/stores/toasts";
   import type {
     TimetableSummaryResponse,
     SharedTimetableSummaryResponse,
@@ -143,11 +144,14 @@
     <button
       class="btn btn-primary"
       onclick={async () => {
-        await delete_timetable_by_id(
-          selected_timetable_id,
-        );
-        timetable_list_should_be_refreshed.set(true);
+        const deleted = await delete_timetable_by_id(selected_timetable_id);
         deletion_dialog?.close();
+        if (deleted.isErr()) {
+          notify.error(deleted.error);
+          return;
+        }
+        notify.success(`Deleted '${selected_timetable_name}'.`);
+        timetable_list_should_be_refreshed.set(true);
       }}>Delete!</button
     >
     <button class="btn btn-error" onclick={() => deletion_dialog?.close()}
@@ -174,17 +178,13 @@
       class="btn btn-primary"
       onclick={async () => {
         edit_error = "";
-        const edit = await rename_tt_by_id(
-          selected_timetable_id,
-          new_tt_name,
-        );
-        timetable_list_should_be_refreshed.set(true);
-
+        const edit = await rename_tt_by_id(selected_timetable_id, new_tt_name);
         if (edit.isErr()) {
-          edit_error = "Error renaming. Please try again.";
+          edit_error = edit.error;
           return;
         }
         editing_dialog?.close();
+        timetable_list_should_be_refreshed.set(true);
       }}>Rename!</button
     >
     <button class="btn btn-error" onclick={() => editing_dialog?.close()}

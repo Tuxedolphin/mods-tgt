@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { notify } from "$lib/stores/toasts";
   import { onDestroy, onMount } from "svelte";
   import type { PageProps } from "./$types";
   import {
@@ -32,6 +33,8 @@
     if (user_info.isOk()) {
       current_user_info = user_info.value;
       previous_user_info = user_info.value;
+    } else {
+      notify.error(user_info.error);
     }
   });
 
@@ -42,16 +45,14 @@
       current_user_info!,
     );
 
-    if (!change_preferences.isOk()) {
-      //handle_error = change_preferences.error;
-      loading = false;
+    loading = false;
+    if (change_preferences.isErr()) {
+      notify.error(change_preferences.error);
       return;
     }
 
     previous_user_info = current_user_info;
-
-    // window.location.reload();
-    loading = false;
+    notify.success("Settings saved.");
   }
 
   onDestroy(() => {

@@ -12,22 +12,27 @@
   let timetable_name = $state("");
   let semester_number = $state(1);
   let academic_year = $state("2026-2027");
+  let error = $state("");
 
   async function create_new_empty_timetable() {
+    error = "";
     const timetable_info = await create_empty_timetable(
       timetable_name,
       semester_number,
       academic_year,
     );
 
-    if (timetable_info.isOk()) {
-      dialog.close();
-      goto(
-        resolve("/(app)/planner/[timetable_id]", {
-          timetable_id: timetable_info.value.id,
-        }),
-      );
+    if (timetable_info.isErr()) {
+      error = timetable_info.error;
+      return;
     }
+
+    dialog.close();
+    goto(
+      resolve("/(app)/planner/[timetable_id]", {
+        timetable_id: timetable_info.value.id,
+      }),
+    );
   }
 
   let { children } = $props();
@@ -66,8 +71,11 @@
     {/each}
   </select>
 
+  {#if error}
+    <p class="text-error pt-4">{error}</p>
+  {/if}
+
   <div class="modal-action">
-    <!-- if there is a button in form, it will close the modal -->
     <button class="btn btn-primary" onclick={() => create_new_empty_timetable()}
       >Create timetable</button
     >

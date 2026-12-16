@@ -1,8 +1,6 @@
 <script lang="ts">
+  import { notify } from "$lib/stores/toasts";
   import Cropper, { type CropArea } from "svelte-easy-crop";
-  import {
-    currentUserInformation,
-  } from "$lib/shared/shared.svelte";
   import {
     delete_user_profile_photo,
     get_user_info,
@@ -154,11 +152,7 @@
           error = "";
           loading = true;
           const cropped_image = await getCroppedImg(image as string, crop_area);
-          const result = await update_user_profile_photo(
-            cropped_image!,
-          );
-
-          const new_user_info = await get_user_info();
+          const result = await update_user_profile_photo(cropped_image!);
 
           if (result.isOk()) {
             image = "";
@@ -175,11 +169,11 @@
             return;
           }
 
-          if (new_user_info.isOk()) {
-            currentUserInformation.set(new_user_info.value);
-          }
+          // get_user_info also updates the cached profile used by the header
+          await get_user_info();
           loading = false;
           parentDialog.close();
+          notify.success("Profile picture updated.");
         }}>Upload Image</button
       >
     {/if}
@@ -202,17 +196,10 @@
         return;
       }
 
-      const new_user_info = await get_user_info();
-
-      if (new_user_info.isErr()) {
-        loading = false;
-        error = new_user_info.error;
-        return;
-      }
-
-      currentUserInformation.set(new_user_info.value);
+      await get_user_info();
       loading = false;
       parentDialog.close();
+      notify.success("Profile picture removed.");
     }}>Remove Profile Picture</button
   >
 </div>

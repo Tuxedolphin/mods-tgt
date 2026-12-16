@@ -6,6 +6,7 @@
   import favicon96 from "$lib/assets/favicons/favicon-96x96.png";
 
   import { ModeWatcher } from "mode-watcher";
+  import Toasts from "$lib/components/UtilityComponents/Toasts.svelte";
   import { onDestroy, onMount } from "svelte";
   import { currentUserInformation } from "$lib/shared/shared.svelte";
   import type { Unsubscriber } from "svelte/store";
@@ -36,3 +37,4 @@
 </svelte:head>
 <ModeWatcher defaultTheme="winter"></ModeWatcher>
 {@render children()}
+<Toasts />

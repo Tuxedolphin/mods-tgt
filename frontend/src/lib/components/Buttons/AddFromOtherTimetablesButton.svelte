@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { notify } from "$lib/stores/toasts";
     import { roomHub } from "$lib/stores/roomHub";
   import type {
     TimetablePostTemplate,
@@ -45,7 +46,8 @@
     }
 
     if (available_timetables_req.isErr()) {
-      timetable_infos = undefined;
+      notify.error(available_timetables_req.error);
+      return;
     }
     dialog.show();
   }}>Copy From Existing Timetable</button
