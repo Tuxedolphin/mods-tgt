@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isHTTPError } from "ky";
   import { onMount, type Snippet } from "svelte";
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
@@ -7,11 +8,11 @@
   import { get_user_info } from "$lib/utils/db_operations";
 
   let { children }: { children: Snippet } = $props();
-  let unreachable = $state(false);
+  let problem = $state("");
   let profileLoaded = false;
 
   async function check() {
-    unreachable = false;
+    problem = "";
     try {
       if ($session === "signed-in" || (await restoreSession())) {
         // The stored profile may be from another device's edits; refresh it once per visit
@@ -25,8 +26,11 @@
       await goto(
         `${resolve("/login")}#info_message=${encodeURIComponent("Please log in to continue.")}`,
       );
-    } catch {
-      unreachable = true;
+    } catch (error) {
+      problem =
+        isHTTPError(error) && error.response.status === 429
+          ? "The server is busy right now. Please try again in a minute."
+          : "Can't reach the server. Check your connection.";
     }
   }
 
@@ -35,9 +39,9 @@
 
 {#if $session === "signed-in"}
   {@render children()}
-{:else if unreachable}
+{:else if problem}
   <div role="alert" class="m-4 alert alert-warning">
-    <span>Can't reach the server. Check your connection.</span>
+    <span>{problem}</span>
     <button class="btn btn-sm" onclick={check}>Try again</button>
   </div>
 {:else}

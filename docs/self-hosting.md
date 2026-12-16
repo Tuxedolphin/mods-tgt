@@ -26,7 +26,7 @@ Set these as environment variables on the server (double underscore = nesting).
 | `Smtp__Port` | default 587 (STARTTLS required; 465 uses implicit TLS) | |
 | `Smtp__Username` / `Smtp__Password` | provider credentials | |
 | `Smtp__FromAddress` | yes in prod | `noreply@mods-tgt.com` |
-| `App__AuthRequestsPerMinute` | default 20 per IP | |
+| `App__AuthRequestsPerMinute` | default 20 per IP for sign-in, register and reset; session refresh allows 30 times as many, since many students can share one IP | |
 | `App__AuthEmailCooldownSeconds` | default 60 per address and email type | |
 
 `App__DataDirectory` **must not** be inside the deploy path. `deploy.yml` uses `rsync --delete`, which would wipe it.

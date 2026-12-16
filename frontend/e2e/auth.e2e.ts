@@ -1,3 +1,4 @@
+import { API_URL } from "../playwright.config";
 import { expect, logIn, state, test } from "./support";
 
 test("asks you to log in, as a notice rather than an error", async ({
@@ -43,4 +44,16 @@ test("wrong password says so", async ({ page }) => {
   await page.getByRole("button", { name: "Login" }).click();
   await expect(page.getByRole("alert").filter({ hasText: /./ })).toBeVisible();
   await expect(page).toHaveURL(/\/login/);
+});
+
+test("says the server is busy, not offline, when refresh is rate limited", async ({
+  page,
+}) => {
+  await page.route(`${API_URL}/auth/refresh`, (route) =>
+    route.fulfill({ status: 429, body: "" }),
+  );
+  await page.goto("/home");
+  await expect(
+    page.getByRole("alert").filter({ hasText: "The server is busy" }),
+  ).toBeVisible();
 });

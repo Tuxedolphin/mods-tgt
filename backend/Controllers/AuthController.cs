@@ -60,7 +60,7 @@ public class AuthController(IAuthService authService, IOptions<AppSettings> appS
     }
 
     [HttpPost("refresh")]
-    [EnableRateLimiting("token")]
+    [EnableRateLimiting("refresh")]
     public async Task<ActionResult<AuthResponse>> RefreshTokenAsync()
     {
         var refreshToken = Request.Cookies[RefreshCookieName];

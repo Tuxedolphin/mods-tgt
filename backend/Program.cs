@@ -147,7 +147,7 @@ builder.Services.AddRateLimiter(options =>
             )
     );
 
-    // Every open tab refreshes on its own schedule, so this gets a larger budget than sign-in
+    // Links opened from emails; a larger budget than sign-in because mail scanners open them too
     options.AddPolicy(
         "token",
         httpContext =>
@@ -156,6 +156,22 @@ builder.Services.AddRateLimiter(options =>
                 _ => new FixedWindowRateLimiterOptions
                 {
                     PermitLimit = appSettings.AuthRequestsPerMinute * 3,
+                    Window = TimeSpan.FromMinutes(1),
+                    QueueLimit = 0,
+                }
+            )
+    );
+
+    // Every page load refreshes, and a campus or dorm network puts many students behind one IP,
+    // so this budget is far larger than sign-in's. The cookie can't be the key: it changes on every refresh.
+    options.AddPolicy(
+        "refresh",
+        httpContext =>
+            RateLimitPartition.GetFixedWindowLimiter(
+                httpContext.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = appSettings.AuthRequestsPerMinute * 30,
                     Window = TimeSpan.FromMinutes(1),
                     QueueLimit = 0,
                 }
