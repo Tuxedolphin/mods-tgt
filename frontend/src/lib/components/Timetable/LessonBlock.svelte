@@ -1,16 +1,13 @@
 <script lang="ts">
-  import { get } from "svelte/store";
   import {
     chooseModState,
     NO_CHOICE,
-    currentlySelectedMods,
     currentUserInformation,
   } from "$lib/shared/shared.svelte";
-  import { roomHub } from "$lib/stores/roomHub";
   import type { Placement } from "$lib/timetable/layout";
   import { SHARED_LESSON_COLOUR, type GridLesson } from "$lib/timetable/week";
   import type { Profile } from "$lib/types/db_raw_types";
-  import { modifyModEntry } from "$lib/utils/format_db_information";
+  import { saveModules, withClass } from "$lib/timetable/modules";
   import { LESSON_TYPE_ABBREV } from "$lib/utils/nusmods_parser";
   import { default_colour_fallback } from "$lib/utils/formatting_utils";
 
@@ -19,8 +16,6 @@
     hours: { start: number; end: number };
     canEdit: boolean;
     showOwner: boolean;
-    acadYear: string;
-    semester: number;
     timetable_name: string;
   }
   const {
@@ -28,8 +23,6 @@
     hours,
     canEdit,
     showOwner,
-    acadYear,
-    semester,
     timetable_name,
   }: LessonBlockProps = $props();
 
@@ -90,27 +83,15 @@
       return;
     }
 
-    currentlySelectedMods.set(
-      modifyModEntry(
-        $currentlySelectedMods,
-        acadYear,
-        semester,
-        lesson.timetableId,
+    resetChoice();
+    await saveModules(lesson.timetableId, timetable_name, (metaData) =>
+      withClass(
+        metaData,
         lesson.moduleCode,
         lesson.lesson.lessonType,
         lesson.lesson.classNo,
-        choosing,
       ),
     );
-    resetChoice();
-
-    const metaData = get(currentlySelectedMods).find(
-      (t) => t.id === lesson.timetableId,
-    )?.metaData;
-    await roomHub.edit("UpdateTimetable", lesson.timetableId, {
-      Name: timetable_name,
-      MetaData: metaData,
-    });
   }
 </script>
 

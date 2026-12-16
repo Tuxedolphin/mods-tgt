@@ -297,3 +297,18 @@ test("previews a NUSMods link before importing, and refuses the wrong semester",
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toBeHidden();
 });
+
+test("removing a module can be undone", async ({ page }) => {
+  await resetSpare();
+  await logIn(page);
+  await page.goto(`/planner/${state().spareId}`);
+  await expect(lessons(page)).toHaveCount(2);
+
+  await page.getByRole("button", { name: "Remove MA1521" }).click();
+  await expect(lessons(page)).toHaveCount(0);
+  await page
+    .getByRole("region", { name: "Notifications" })
+    .getByRole("button", { name: "Undo" })
+    .click();
+  await expect(lessons(page)).toHaveCount(2);
+});

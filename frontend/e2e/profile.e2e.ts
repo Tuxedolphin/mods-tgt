@@ -28,7 +28,7 @@ test("a large photo uploads as a small square avatar", async ({ page }) => {
   const upload = page.waitForRequest(
     (r) => r.url().endsWith("/profile/avatar") && r.method() === "PUT",
   );
-  await dialog.getByRole("button", { name: "Upload image" }).click();
+  await dialog.getByRole("button", { name: "Save photo" }).click();
   await expect(page.getByText("Profile picture updated.")).toBeVisible();
   const { requestBodySize } = await (await upload).sizes();
   expect(requestBodySize).toBeGreaterThan(0);

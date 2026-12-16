@@ -1,4 +1,5 @@
 import { writable } from "svelte/store";
+import { SYSTEM_THEME } from "$lib/theme/theme.svelte";
 import { goto } from "$app/navigation";
 import { resolve } from "$app/paths";
 import { persisted } from "svelte-persisted-store";
@@ -30,7 +31,7 @@ export const currentUserInformation = persisted("clrsnus", {
   avatarUrl: null,
   handle: null,
   colour: null,
-  defaultTheme: "winter",
+  defaultTheme: SYSTEM_THEME,
 } as Profile);
 
 export const currentWorkingTimetable = persisted(

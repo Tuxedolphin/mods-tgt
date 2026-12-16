@@ -11,19 +11,17 @@
   import GenericDialog from "$lib/components/GenericDialog.svelte";
   import ProfilePictureChangeComponent from "./ProfilePictureChangeComponent.svelte";
 
-  // svelte-ignore non_reactive_update
-  let dialog: HTMLDialogElement;
+  let dialog: HTMLDialogElement | undefined = $state();
 
   let { size = 40 } = $props();
 
-  // svelte-ignore non_reactive_update
-  let change_image_dialog: HTMLDialogElement;
+  let change_image_dialog: HTMLDialogElement | undefined = $state();
 </script>
 
 <button
   class="cursor-pointer rounded-full"
   aria-label="Account menu"
-  onclick={() => dialog.showModal()}
+  onclick={() => dialog?.showModal()}
 >
   <UserAvatarComponent {size}></UserAvatarComponent>
 </button>
@@ -35,7 +33,7 @@
       <button
         class="absolute right-1 bottom-0 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-primary"
         aria-label="Change profile picture"
-        onclick={() => change_image_dialog.showModal()}
+        onclick={() => change_image_dialog?.showModal()}
       >
         <Pencil class="h-4 w-4" />
       </button>
@@ -52,7 +50,7 @@
         class="btn w-1/2 btn-accent"
         onclick={async () => {
           goto(resolve("/(app)/me"));
-          dialog.close();
+          dialog?.close();
         }}>Manage account</button
       >
       <button
@@ -67,6 +65,5 @@
 </GenericDialog>
 
 <GenericDialog bind:dialog={change_image_dialog} label="Change profile picture">
-  <ProfilePictureChangeComponent parentDialog={change_image_dialog}
-  ></ProfilePictureChangeComponent>
+  <ProfilePictureChangeComponent ondone={() => change_image_dialog?.close()} />
 </GenericDialog>

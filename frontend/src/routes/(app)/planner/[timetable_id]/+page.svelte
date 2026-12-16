@@ -19,7 +19,6 @@
     TimetableDetailedResponse,
     TimetableResponse,
   } from "$lib/types/db_raw_types";
-  import { getTimetable } from "$lib/utils/format_db_information";
   import {
     format_AY_name,
     format_semester_name,
@@ -40,13 +39,12 @@
     name: "",
     semester: 0,
   });
-  // svelte-ignore non_reactive_update
-  let share_tt_dialog: HTMLDialogElement;
+  let share_tt_dialog: HTMLDialogElement | undefined = $state();
   let currentTimetableDisplay = $derived(
-    getTimetable(
-      timetable_metadata.academicYear,
-      timetable_metadata.semester,
-      $currentlySelectedMods,
+    $currentlySelectedMods.filter(
+      (t) =>
+        t.academicYear === timetable_metadata.academicYear &&
+        t.semester === timetable_metadata.semester,
     ),
   );
 
@@ -157,7 +155,7 @@
       ></CurrentlyViewingDocumentComponent>
       <button
         class="btn btn-accent"
-        onclick={() => share_tt_dialog.showModal()}
+        onclick={() => share_tt_dialog?.showModal()}
       >
         Share
       </button>

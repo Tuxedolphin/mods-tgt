@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { get } from "svelte/store";
   import { currentlySelectedMods } from "$lib/shared/shared.svelte";
   import { roomHub } from "$lib/stores/roomHub";
   import { notify } from "$lib/stores/toasts";
@@ -9,10 +8,7 @@
     getFullModInfo,
     getListOfModsSummary,
   } from "$lib/utils/fetch_from_cache";
-  import {
-    checkModAlreadyAdded,
-    createModEntry,
-  } from "$lib/utils/format_db_information";
+  import { saveModules, withModule } from "$lib/timetable/modules";
   import { searchModules } from "$lib/utils/module_search";
 
   interface SearchBarProps {
@@ -119,15 +115,7 @@
       if (!timetableId) return;
     }
 
-    if (
-      checkModAlreadyAdded(
-        $currentlySelectedMods,
-        acadYear,
-        semester,
-        timetableId,
-        mod.moduleCode,
-      )
-    ) {
+    if (addedCodes.has(mod.moduleCode)) {
       notify.info(`${mod.moduleCode} is already in your timetable.`);
       return;
     }
@@ -146,24 +134,9 @@
     }
     if (!lessons) return;
 
-    currentlySelectedMods.set(
-      await createModEntry(
-        $currentlySelectedMods,
-        acadYear,
-        semester,
-        timetableId,
-        mod.moduleCode,
-        lessons,
-        user_favourite_color,
-      ),
+    await saveModules(timetableId, timetable_name, (metaData) =>
+      withModule(metaData, mod.moduleCode, lessons, user_favourite_color),
     );
-    const metaData = get(currentlySelectedMods).find(
-      (t) => t.id === timetableId,
-    )?.metaData;
-    await roomHub.edit("UpdateTimetable", timetableId, {
-      Name: timetable_name,
-      MetaData: metaData,
-    });
 
     query = "";
     open = false;

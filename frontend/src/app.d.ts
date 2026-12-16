@@ -8,16 +8,12 @@ declare global {
       ctx: ExecutionContext;
       caches: CacheStorage;
       cf?: IncomingRequestCfProperties;
-      env: Env;
-      ctx: ExecutionContext;
-      caches: CacheStorage;
-      cf?: IncomingRequestCfProperties;
     }
 
-    // interface Error {}
-    // interface Locals {}
-    // interface PageData {}
-    // interface PageState {}
+    interface PageState {
+      /** The deleted account's name, for the goodbye page. */
+      farewellName?: string;
+    }
   }
 }
 

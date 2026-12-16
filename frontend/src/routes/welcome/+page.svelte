@@ -15,6 +15,7 @@
   } from "$lib/utils/formatting_utils";
   import HandleField from "$lib/components/Profile/HandleField.svelte";
   import { daisy_ui_themes } from "$lib/utils/frontend_utils";
+  import { SYSTEM_THEME } from "$lib/theme/theme.svelte";
   import RequireSession from "$lib/components/UtilityComponents/RequireSession.svelte";
   import { session } from "$lib/auth/session";
   import { Check } from "@lucide/svelte";
@@ -47,12 +48,12 @@
         current_user_info.colour = default_colour_fallback;
       }
 
-      if (!current_user_info.defaultTheme) {
-        current_user_info.defaultTheme = "winter";
-      } else {
-        if (!daisy_ui_themes.includes(current_user_info.defaultTheme)) {
-          current_user_info.defaultTheme = "winter";
-        }
+      const theme = current_user_info.defaultTheme;
+      if (
+        !theme ||
+        !(theme === SYSTEM_THEME || daisy_ui_themes.includes(theme))
+      ) {
+        current_user_info.defaultTheme = SYSTEM_THEME;
       }
     } else {
       notify.error(user_info.error);

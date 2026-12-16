@@ -3,25 +3,11 @@
 
   import { ModeWatcher } from "mode-watcher";
   import Toasts from "$lib/components/UtilityComponents/Toasts.svelte";
-  import { onDestroy, onMount } from "svelte";
   import { currentUserInformation } from "$lib/shared/shared.svelte";
-  import type { Unsubscriber } from "svelte/store";
-  import { setTheme } from "mode-watcher";
+  import { applyTheme, DEFAULT_THEME } from "$lib/theme/theme.svelte";
   let { children } = $props();
 
-  let theme_watcher: Unsubscriber;
-  onMount(() => {
-    theme_watcher = currentUserInformation.subscribe((val) => {
-      if (val.defaultTheme) {
-        setTheme(val.defaultTheme);
-      }
-    });
-  });
-  onDestroy(() => {
-    if (theme_watcher) {
-      theme_watcher();
-    }
-  });
+  $effect(() => applyTheme($currentUserInformation.defaultTheme));
 </script>
 
 <svelte:head>
@@ -35,6 +21,6 @@
     content="Plan your NUS timetable with friends, live. Import from NUSMods and see everyone's lessons side by side."
   />
 </svelte:head>
-<ModeWatcher defaultTheme="winter"></ModeWatcher>
+<ModeWatcher defaultTheme={DEFAULT_THEME}></ModeWatcher>
 {@render children()}
 <Toasts />

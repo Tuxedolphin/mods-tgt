@@ -8,12 +8,11 @@
     UserRound,
   } from "@lucide/svelte";
   import mods_tgt_header from "$lib/assets/mods_tgt_header.png?enhanced";
-  import type { LayoutProps } from "../$types";
+  import type { Snippet } from "svelte";
   import NavItemLargeScreen from "./NavItemLargeScreen.svelte";
   import UserAvatar from "./UserAvatar.svelte";
 
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  let { children }: LayoutProps = $props();
+  let { children }: { children: Snippet } = $props();
 
   import { resolve } from "$app/paths";
   import {
@@ -29,21 +28,28 @@
   // There is no planner index page, so go back to the last timetable opened
   const planner_path = $derived(
     $currentWorkingTimetable.timetable_id
-      ? `/planner/${$currentWorkingTimetable.timetable_id}`
-      : "/home",
+      ? resolve("/(app)/planner/[timetable_id]", {
+          timetable_id: $currentWorkingTimetable.timetable_id,
+        })
+      : resolve("/(app)/home"),
   );
   const navigation_items: NavigationItemProp[] = $derived([
-    { icon: House, title: "Home", path: "/home" },
+    { icon: House, title: "Home", path: resolve("/(app)/home") },
     {
       icon: Calendar1,
       title: "Planner",
       path: planner_path,
-      match: "/planner",
+      match: resolve("/(app)/planner"),
     },
-    { icon: Share2, title: "Shared with me", short: "Shared", path: "/shared" },
-    { icon: UserRound, title: "Profile", path: "/me" },
-    { icon: Settings2, title: "Settings", path: "/settings" },
-    { icon: Heart, title: "Support", path: "/support" },
+    {
+      icon: Share2,
+      title: "Shared with me",
+      short: "Shared",
+      path: resolve("/(app)/shared"),
+    },
+    { icon: UserRound, title: "Profile", path: resolve("/(app)/me") },
+    { icon: Settings2, title: "Settings", path: resolve("/(app)/settings") },
+    { icon: Heart, title: "Support", path: resolve("/(app)/support") },
   ]);
 </script>
 

@@ -1,17 +1,16 @@
 <script lang="ts">
   import { X } from "@lucide/svelte";
-  import { get } from "svelte/store";
   import {
     currentlySelectedMods,
     currentUserInformation,
     grid_colour_mode,
   } from "$lib/shared/shared.svelte";
-  import { roomHub } from "$lib/stores/roomHub";
   import { canEditRoom } from "$lib/timetable/permissions";
   import { moduleColours } from "$lib/timetable/week";
   import type { RoomProfile, RoomVisibility } from "$lib/types/db_raw_types";
   import { getFullModInfo } from "$lib/utils/fetch_from_cache";
-  import { removeModEntry } from "$lib/utils/format_db_information";
+  import { saveModules, withoutModule } from "$lib/timetable/modules";
+  import { notify } from "$lib/stores/toasts";
 
   interface SelectedModuleListProps {
     acadYear: string;
@@ -52,23 +51,30 @@
     canEditRoom(visibility, room_profiles, $currentUserInformation.userId),
   );
 
+  // One tap removes a module, possibly from a friend's timetable, so it can be taken back
   async function remove(moduleCode: string) {
-    if (!timetable_id) return;
-    currentlySelectedMods.set(
-      removeModEntry(
-        $currentlySelectedMods,
-        acadYear,
-        semester,
-        timetable_id,
-        moduleCode,
-      ),
+    const id = timetable_id;
+    if (!id || !timetable) return;
+    // Put back only this module's classes, so edits made since aren't overwritten
+    const removed = timetable.metaData.filter(
+      (m) => m.moduleCode === moduleCode,
     );
-    const metaData = get(currentlySelectedMods).find(
-      (x) => x.id === timetable_id,
-    )?.metaData;
-    await roomHub.edit("UpdateTimetable", timetable_id, {
-      Name: timetable_name,
-      MetaData: metaData,
+    const owner =
+      timetable.profile.userId === $currentUserInformation.userId
+        ? "your"
+        : `${timetable.profile.username ?? timetable.profile.handle ?? "their"}'s`;
+    const saved = await saveModules(id, timetable_name, (metaData) =>
+      withoutModule(metaData, moduleCode),
+    );
+    if (!saved) return;
+    notify.info(`Removed ${moduleCode} from ${owner} timetable.`, {
+      label: "Undo",
+      run: () =>
+        void saveModules(id, timetable_name, (metaData) =>
+          metaData.some((m) => m.moduleCode === moduleCode)
+            ? [...metaData]
+            : [...metaData, ...removed],
+        ),
     });
   }
 </script>

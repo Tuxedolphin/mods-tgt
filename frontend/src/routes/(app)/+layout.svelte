@@ -3,9 +3,9 @@
   import type { LayoutProps } from "./$types";
   import NavigationBar from "./NavigationBar.svelte";
 
-  let { data, children, params }: LayoutProps = $props();
+  let { children }: LayoutProps = $props();
 </script>
 
 <RequireSession>
-  <NavigationBar {children} {data} {params}></NavigationBar>
+  <NavigationBar {children}></NavigationBar>
 </RequireSession>

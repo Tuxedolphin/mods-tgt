@@ -45,21 +45,22 @@
 <svelte:head><title>Home · Mods Together</title></svelte:head>
 
 {#if loaded}
-  <div class="mt-2 flex items-center justify-between">
-    <GreetingComponent></GreetingComponent>
-    <div class="flex gap-2">
-      <CreateNewTimetableButton>
-        <button class="btn btn-ghost" aria-label="New timetable">
-          <CirclePlus size={24} />
-          <span class="hidden sm:inline">New timetable</span>
-        </button>
-      </CreateNewTimetableButton>
+  <div class="mt-2 flex items-center justify-between gap-2">
+    <div class="min-w-0"><GreetingComponent></GreetingComponent></div>
+    <!-- Short visible labels on phones; the hidden words keep the full name for screen readers -->
+    <div class="flex shrink-0 gap-2">
       <ImportFromNUSMods>
-        <button class="btn btn-ghost" aria-label="Import from NUSMods">
-          <Import size={24} />
-          <span class="hidden sm:inline">Import</span>
+        <button class="btn btn-ghost btn-sm sm:btn-md">
+          <Import size={20} aria-hidden="true" />
+          Import<span class="sr-only sm:not-sr-only">&nbsp;from NUSMods</span>
         </button>
       </ImportFromNUSMods>
+      <CreateNewTimetableButton>
+        <button class="btn btn-primary btn-sm sm:btn-md">
+          <CirclePlus size={20} aria-hidden="true" />
+          New<span class="sr-only sm:not-sr-only">&nbsp;timetable</span>
+        </button>
+      </CreateNewTimetableButton>
     </div>
   </div>
 
@@ -80,7 +81,7 @@
         </CreateNewTimetableButton>
         <div class="divider">OR</div>
         <ImportFromNUSMods>
-          <button class="btn btn-primary">Import from NUSMods</button>
+          <button class="btn btn-outline">Import from NUSMods</button>
         </ImportFromNUSMods>
       </div>
     </div>

@@ -342,8 +342,6 @@
               {hours}
               {canEdit}
               showOwner={sharedView}
-              {acadYear}
-              {semester}
               {timetable_name}
             />
           {/each}
