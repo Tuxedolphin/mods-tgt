@@ -1,7 +1,13 @@
 import type { LessonInfo } from "$lib/shared/shared.svelte";
-import type { Profile, TimetableDetailedResponse } from "$lib/types/db_raw_types";
+import type {
+  Profile,
+  TimetableDetailedResponse,
+} from "$lib/types/db_raw_types";
 import type { Module, RawLesson } from "$lib/types/modules";
-import { default_colour_fallback, module_palette } from "$lib/utils/formatting_utils";
+import {
+  default_colour_fallback,
+  module_palette,
+} from "$lib/utils/formatting_utils";
 
 export const WEEKDAYS = [
   "Monday",
@@ -75,7 +81,15 @@ export function buildLessons({
     const day = WEEKDAYS.indexOf(lesson.day as (typeof WEEKDAYS)[number]);
     if (day === -1) return;
     lessons.push({
-      key: [timetable.id, moduleCode, lesson.lessonType, lesson.classNo, lesson.day, lesson.startTime, isChoice].join("|"),
+      key: [
+        timetable.id,
+        moduleCode,
+        lesson.lessonType,
+        lesson.classNo,
+        lesson.day,
+        lesson.startTime,
+        isChoice,
+      ].join("|"),
       day,
       start: toMinutes(lesson.startTime),
       end: toMinutes(lesson.endTime),
@@ -98,7 +112,10 @@ export function buildLessons({
     for (const selected of timetable.metaData) {
       const slots = semesterLessons(modules.get(selected.moduleCode), semester);
       for (const lesson of slots) {
-        if (lesson.lessonType === selected.lessonType && lesson.classNo === selected.lessonNo) {
+        if (
+          lesson.lessonType === selected.lessonType &&
+          lesson.classNo === selected.lessonNo
+        ) {
           add(timetable, selected.moduleCode, lesson, false);
         }
       }
@@ -107,7 +124,10 @@ export function buildLessons({
     if (choice?.moduleCode && choice.selectedTimetableId === timetable.id) {
       const slots = semesterLessons(modules.get(choice.moduleCode), semester);
       for (const lesson of slots) {
-        if (lesson.lessonType === choice.lessonType && lesson.classNo !== choice.classNo) {
+        if (
+          lesson.lessonType === choice.lessonType &&
+          lesson.classNo !== choice.classNo
+        ) {
           add(timetable, choice.moduleCode, lesson, true);
         }
       }
@@ -117,15 +137,23 @@ export function buildLessons({
   return lessons;
 }
 
-function semesterLessons(module: Module | undefined, semester: number): readonly RawLesson[] {
-  return module?.semesterData.find((s) => s.semester === semester)?.timetable ?? [];
+function semesterLessons(
+  module: Module | undefined,
+  semester: number,
+): readonly RawLesson[] {
+  return (
+    module?.semesterData.find((s) => s.semester === semester)?.timetable ?? []
+  );
 }
 
 const DEFAULT_START_HOUR = 8;
 const DEFAULT_END_HOUR = 18;
 
 /** Hours to draw: a normal school day, stretched to fit any earlier or later lesson. */
-export function visibleHours(lessons: readonly GridLesson[]): { start: number; end: number } {
+export function visibleHours(lessons: readonly GridLesson[]): {
+  start: number;
+  end: number;
+} {
   let start = DEFAULT_START_HOUR;
   let end = DEFAULT_END_HOUR;
   for (const lesson of lessons) {

@@ -28,7 +28,10 @@ async function errorFor(status: number, body?: unknown): Promise<unknown> {
   const fetch = async () =>
     new Response(body === undefined ? null : JSON.stringify(body), {
       status,
-      headers: body === undefined ? {} : { "content-type": "application/problem+json" },
+      headers:
+        body === undefined
+          ? {}
+          : { "content-type": "application/problem+json" },
     });
   return ky
     .get("https://api.example.test/x", { fetch, retry: 0 })

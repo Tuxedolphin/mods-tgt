@@ -14,9 +14,7 @@
   import TimetableList from "../shared/TimetableList.svelte";
   import mods_tgt_thinking from "$lib/assets/mods_tgt_thinking.png?enhanced";
   import { CirclePlus, Import } from "@lucide/svelte";
-  import type {
-    SharedTimetableSummaryResponse,
-  } from "$lib/types/db_raw_types";
+  import type { SharedTimetableSummaryResponse } from "$lib/types/db_raw_types";
   let availableTimetables: SharedTimetableSummaryResponse[] = $state([]);
   let loading = $state(false);
   let load_error = $state("");
@@ -64,60 +62,58 @@
 <svelte:head><title>Home · Mods Together</title></svelte:head>
 
 {#if !loading}
-    <div class="flex items-center justify-between mt-2">
-      <GreetingComponent></GreetingComponent>
-      <div class="flex gap-2">
+  <div class="mt-2 flex items-center justify-between">
+    <GreetingComponent></GreetingComponent>
+    <div class="flex gap-2">
+      <CreateNewTimetableButton>
+        <button class="btn btn-ghost" aria-label="New timetable">
+          <CirclePlus size={24} />
+          <span class="hidden sm:inline">New timetable</span>
+        </button>
+      </CreateNewTimetableButton>
+      <ImportFromNUSMods>
+        <button class="btn btn-ghost" aria-label="Import from NUSMods">
+          <Import size={24} />
+          <span class="hidden sm:inline">Import</span>
+        </button>
+      </ImportFromNUSMods>
+    </div>
+  </div>
+
+  <hr class="my-2 h-px border-0 bg-gray-200" />
+
+  {#if load_error}
+    <LoadError
+      message={load_error}
+      onretry={() => timetable_list_should_be_refreshed.set(true)}
+    />
+  {:else if availableTimetables.length === 0}
+    <div class="flex flex-col items-center">
+      <enhanced:img class="w-64" src={mods_tgt_thinking} alt="" />
+      <div>Seems a little lonely here, create a timetable?</div>
+
+      <div class="flex flex-col py-4">
         <CreateNewTimetableButton>
-          <button class="btn btn-ghost" aria-label="New timetable">
-            <CirclePlus size={24} />
-            <span class="hidden sm:inline">New timetable</span>
-          </button>
+          <button class="btn w-full btn-primary">Create a timetable!</button>
         </CreateNewTimetableButton>
+        <div class="divider">OR</div>
         <ImportFromNUSMods>
-          <button class="btn btn-ghost" aria-label="Import from NUSMods">
-            <Import size={24} />
-            <span class="hidden sm:inline">Import</span>
-          </button>
+          <button class="btn btn-primary">Import from NUS Mods! (Beta)</button>
         </ImportFromNUSMods>
       </div>
     </div>
-
-    <hr class="my-2 h-px border-0 bg-gray-200" />
-
-    {#if load_error}
-      <LoadError
-        message={load_error}
-        onretry={() => timetable_list_should_be_refreshed.set(true)}
-      />
-    {:else if availableTimetables.length === 0}
-      <div class="flex items-center flex-col">
-        <enhanced:img
-          class="w-64"
-          src={mods_tgt_thinking}
-          alt=""
-        />
-        <div>Seems a little lonely here, create a timetable?</div>
-
-        <div class="flex flex-col py-4">
-          <CreateNewTimetableButton>
-            <button class="btn btn-primary w-full">Create a timetable!</button>
-          </CreateNewTimetableButton>
-          <div class="divider">OR</div>
-          <ImportFromNUSMods>
-            <button class="btn btn-primary">Import from NUS Mods! (Beta)</button
-            >
-          </ImportFromNUSMods>
-        </div>
-      </div>
-    {:else}
-      <TimetableList
-        deletion_allowed={true}
-        editing_allowed={true}
-        {availableTimetables}
-      ></TimetableList>
-    {/if}
+  {:else}
+    <TimetableList
+      deletion_allowed={true}
+      editing_allowed={true}
+      {availableTimetables}
+    ></TimetableList>
+  {/if}
 {:else}
   <div class="flex justify-center p-8">
-    <span class="loading loading-spinner loading-lg" aria-label="Loading timetables"></span>
+    <span
+      class="loading loading-lg loading-spinner"
+      aria-label="Loading timetables"
+    ></span>
   </div>
 {/if}

@@ -1,9 +1,7 @@
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
   import type { Unsubscriber } from "svelte/store";
-  import {
-    timetable_list_should_be_refreshed,
-  } from "$lib/shared/shared.svelte";
+  import { timetable_list_should_be_refreshed } from "$lib/shared/shared.svelte";
   import { get_shared_timetables } from "$lib/utils/db_operations";
   import LoadError from "$lib/components/UtilityComponents/LoadError.svelte";
 
@@ -53,7 +51,7 @@
       onretry={() => timetable_list_should_be_refreshed.set(true)}
     />
   {:else if availableTimetables.length === 0}
-    <div class="flex items-center flex-col">
+    <div class="flex flex-col items-center">
       <enhanced:img class="w-64" src={mods_tgt_peek} alt="Mods Together Logo" />
       <div>Timetables shared with you will appear here!</div>
     </div>
@@ -66,6 +64,9 @@
   {/if}
 {:else}
   <div class="flex justify-center p-8">
-    <span class="loading loading-spinner loading-lg" aria-label="Loading timetables"></span>
+    <span
+      class="loading loading-lg loading-spinner"
+      aria-label="Loading timetables"
+    ></span>
   </div>
 {/if}

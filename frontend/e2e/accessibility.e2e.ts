@@ -1,20 +1,26 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, logIn, state, test } from "./support";
 
-test("dialogs are modal, closable and start on the safe choice", async ({ page }) => {
+test("dialogs are modal, closable and start on the safe choice", async ({
+  page,
+}) => {
   await logIn(page);
 
   await page.getByRole("button", { name: "New timetable" }).click();
   const dialog = page.locator("dialog[open]");
   expect(await dialog.evaluate((d) => d.matches(":modal"))).toBe(true);
-  await expect(dialog.getByRole("button", { name: "Close", exact: true })).toBeVisible();
+  await expect(
+    dialog.getByRole("button", { name: "Close", exact: true }),
+  ).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.locator("dialog[open]")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Delete Spare" }).first().click();
   const confirm = page.getByRole("alertdialog");
   await expect(confirm.getByRole("button", { name: "Cancel" })).toBeFocused();
-  await expect(confirm.getByRole("button", { name: "Delete", exact: true })).toHaveClass(/btn-error/);
+  await expect(
+    confirm.getByRole("button", { name: "Delete", exact: true }),
+  ).toHaveClass(/btn-error/);
   await page.keyboard.press("Escape");
 });
 
@@ -33,18 +39,34 @@ for (const path of ["/login", "/register", "/forgot-password"]) {
   test(`${path} has no serious accessibility issues`, async ({ page }) => {
     await page.goto(path);
     await page.waitForLoadState("networkidle");
-    const { violations } = await new AxeBuilder({ page }).withTags(WCAG).disableRules(["color-contrast"]).analyze();
-    expect(violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
+    const { violations } = await new AxeBuilder({ page })
+      .withTags(WCAG)
+      .disableRules(["color-contrast"])
+      .analyze();
+    expect(
+      violations.filter(
+        (v) => v.impact === "serious" || v.impact === "critical",
+      ),
+    ).toEqual([]);
   });
 }
 
 for (const path of ["/home", "/shared", "/me", "/settings", "planner"]) {
   test(`${path} has no serious accessibility issues`, async ({ page }) => {
     await logIn(page);
-    await page.goto(path === "planner" ? `/planner/${state().crowdedId}` : path);
+    await page.goto(
+      path === "planner" ? `/planner/${state().crowdedId}` : path,
+    );
     await page.waitForLoadState("networkidle");
     // Contrast belongs to the redesign; everything else should already pass
-    const { violations } = await new AxeBuilder({ page }).withTags(WCAG).disableRules(["color-contrast"]).analyze();
-    expect(violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
+    const { violations } = await new AxeBuilder({ page })
+      .withTags(WCAG)
+      .disableRules(["color-contrast"])
+      .analyze();
+    expect(
+      violations.filter(
+        (v) => v.impact === "serious" || v.impact === "critical",
+      ),
+    ).toEqual([]);
   });
 }

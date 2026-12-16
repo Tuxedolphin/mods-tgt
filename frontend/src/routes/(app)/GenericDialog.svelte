@@ -31,7 +31,7 @@
   <div class="modal-box">
     <form method="dialog">
       <button
-        class="btn btn-circle btn-ghost btn-sm absolute top-2 right-2"
+        class="btn absolute top-2 right-2 btn-circle btn-ghost btn-sm"
         aria-label="Close"><X size={18} /></button
       >
     </form>

@@ -27,7 +27,7 @@
 </script>
 
 <button
-  class="btn btn-primary w-full"
+  class="btn w-full btn-primary"
   onclick={async () => {
     const available_timetables_req = await get_timetables();
 
@@ -53,9 +53,7 @@
   }}>Copy From Existing Timetable</button
 >
 
-<GenericDialog
-  bind:dialog
->
+<GenericDialog bind:dialog>
   <h3 class="text-lg font-bold">Copy from existing timetables! (Beta)</h3>
   <p class="text-error">
     Copying from timetables is a feature that is work in progress. It currently
@@ -65,7 +63,7 @@
   {#if timetable_infos}
     {#if timetable_infos.length !== 0}
       <p class="text">Select the timetable:</p>
-      <div class="w-full flex gap-1">
+      <div class="flex w-full gap-1">
         <select class="select w-full" bind:value={selected_tt_id}>
           {#each timetable_infos as info}
             <option value={info.id}
@@ -85,7 +83,8 @@
                 name: timetable_name,
                 semester: semester,
               };
-              if (!(await roomHub.edit("CreateTimetable", info_to_post))) return;
+              if (!(await roomHub.edit("CreateTimetable", info_to_post)))
+                return;
             }
 
             const copied = await roomHub.edit(

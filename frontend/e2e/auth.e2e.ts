@@ -1,19 +1,27 @@
 import { expect, logIn, state, test } from "./support";
 
-test("asks you to log in, as a notice rather than an error", async ({ page }) => {
+test("asks you to log in, as a notice rather than an error", async ({
+  page,
+}) => {
   await page.goto("/home");
   await expect(page).toHaveURL(/\/login/);
-  await expect(page.getByText("Please log in to continue.")).toHaveClass(/text-info/);
+  await expect(page.getByText("Please log in to continue.")).toHaveClass(
+    /text-info/,
+  );
   await expect(page).toHaveURL(/\/login$/);
 });
 
-test("keeps you signed in across reloads without storing tokens in the page", async ({ page }) => {
+test("keeps you signed in across reloads without storing tokens in the page", async ({
+  page,
+}) => {
   await logIn(page);
   await page.reload();
   await expect(page.getByRole("heading", { name: /Welcome/ })).toBeVisible();
 
   // The refresh token lives in an HttpOnly cookie; nothing readable by scripts holds a token
-  expect(await page.evaluate(() => document.cookie)).not.toContain("mt_refresh");
+  expect(await page.evaluate(() => document.cookie)).not.toContain(
+    "mt_refresh",
+  );
   const stored = await page.evaluate(() => JSON.stringify({ ...localStorage }));
   expect(stored).not.toMatch(/eyJ[\w-]+\.[\w-]+/);
 });

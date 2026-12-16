@@ -13,7 +13,7 @@
   databases and various hosting services requires some money.
 </div>
 
-<div class="text-wrap py-2">
+<div class="py-2 text-wrap">
   If you think ModsTogether has helped you in any way and you would like to
   <a
     href="https://buymeacoffee.com/modstgt"
@@ -25,7 +25,7 @@
   means. ❤️
 </div>
 
-<div class="flex align-middle w-full justify-center">
+<div class="flex w-full justify-center align-middle">
   <a href="https://www.buymeacoffee.com/modstgt" target="_blank" rel="noopener"
     ><img
       alt="Buy us a coffee"

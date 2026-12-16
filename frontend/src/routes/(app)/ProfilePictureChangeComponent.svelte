@@ -33,7 +33,10 @@
 
   async function getCroppedImg(imageSrc: string, pixelCrop: CropArea) {
     const image = await createImage(imageSrc);
-    const side = Math.max(1, Math.round(Math.min(pixelCrop.width, pixelCrop.height)));
+    const side = Math.max(
+      1,
+      Math.round(Math.min(pixelCrop.width, pixelCrop.height)),
+    );
     const size = Math.min(side, UPLOAD_SIZE);
 
     const canvas = document.createElement("canvas");
@@ -42,7 +45,17 @@
     if (!ctx) return null;
 
     ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(image, pixelCrop.x, pixelCrop.y, side, side, 0, 0, size, size);
+    ctx.drawImage(
+      image,
+      pixelCrop.x,
+      pixelCrop.y,
+      side,
+      side,
+      0,
+      0,
+      size,
+      size,
+    );
 
     return new Promise<Blob | null>((resolve) => {
       canvas.toBlob(resolve, "image/jpeg", 0.9);
@@ -61,7 +74,7 @@
 </script>
 
 <div class="flex flex-col">
-  <p class="text-lg font-bold mb-1">Change your Photo!</p>
+  <p class="mb-1 text-lg font-bold">Change your Photo!</p>
 
   <p class="text-error">{error}</p>
   <div>
@@ -76,7 +89,7 @@
       }}
     />
     {#if image}
-      <div class="relative w-full h-80 my-1">
+      <div class="relative my-1 h-80 w-full">
         <Cropper
           image={image as string}
           oncropcomplete={(e) => {
@@ -89,7 +102,7 @@
       </div>
 
       <button
-        class="btn btn-accent my-1 w-full"
+        class="btn my-1 w-full btn-accent"
         disabled={loading}
         onclick={async () => {
           error = "";

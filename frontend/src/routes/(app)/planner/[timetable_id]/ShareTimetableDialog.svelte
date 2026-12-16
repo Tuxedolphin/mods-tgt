@@ -64,7 +64,11 @@
     on_success: () => void,
   ) {
     try {
-      await roomHub.invoke("UpdateRoomVisibility", base_timetable_id, visibility);
+      await roomHub.invoke(
+        "UpdateRoomVisibility",
+        base_timetable_id,
+        visibility,
+      );
       on_success();
     } catch (error) {
       notify.error((error as Error).message);
@@ -125,7 +129,7 @@
       Handle can be found at the top right corner. Your handle is @{$currentUserInformation.handle}
     </p>
 
-    <ul class="list bg-base-100 rounded-box shadow-md overflow-auto max-h-28">
+    <ul class="list max-h-28 overflow-auto rounded-box bg-base-100 shadow-md">
       {#each user_handle_results as profile}
         <li class="list-row">
           <div>
@@ -166,7 +170,7 @@
     </ul>
   </fieldset>
   <h1 class=" font-bold">People with Access:</h1>
-  <ul class="list bg-base-100 rounded-box shadow-md overflow-auto max-h-48">
+  <ul class="list max-h-48 overflow-auto rounded-box bg-base-100 shadow-md">
     {#each profiles as profile, i}
       <li class="list-row">
         <div>
@@ -182,7 +186,7 @@
 
         <div>
           <ul
-            class="dropdown menu w-52 rounded-box bg-base-100 shadow-sm"
+            class="menu dropdown w-52 rounded-box bg-base-100 shadow-sm"
             popover
             id="popover-{profile.handle}"
             style="position-anchor:--anchor-{profile.handle}"
@@ -246,7 +250,7 @@
           </ul>
           <div class="join">
             <button
-              class="btn btn-secondary join-item {profile.role === 'owner'
+              class="btn join-item btn-secondary {profile.role === 'owner'
                 ? 'rounded-full'
                 : 'rounded-l-full'}"
             >
@@ -255,7 +259,7 @@
 
             {#if profile.role !== "owner"}
               <button
-                class="btn btn-secondary join-item rounded-r-full"
+                class="btn join-item rounded-r-full btn-secondary"
                 popovertarget="popover-{profile.handle}"
                 style="anchor-name:--anchor-{profile.handle}"
               >
@@ -268,10 +272,10 @@
     {/each}
   </ul>
   <h1 class=" font-bold">General Access Settings (Beta):</h1>
-  <ul class="list bg-base-100 rounded-box shadow-md overflow-auto max-h-28">
+  <ul class="list max-h-28 overflow-auto rounded-box bg-base-100 shadow-md">
     <li class="list-row">
       <ul
-        class="dropdown menu w-52 rounded-box bg-base-100 shadow-sm"
+        class="menu dropdown w-52 rounded-box bg-base-100 shadow-sm"
         popover
         id="p-visibility"
         style="position-anchor:--a-visibility"

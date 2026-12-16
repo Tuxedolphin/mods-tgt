@@ -6,7 +6,9 @@
     information: NavigationItemProp;
   }
   let { information }: NavigationLargeItemInfo = $props();
-  let selected = $derived(page.url.pathname.startsWith(information.match ?? information.path));
+  let selected = $derived(
+    page.url.pathname.startsWith(information.match ?? information.path),
+  );
   const Icon = $derived(information.icon);
 </script>
 
@@ -15,9 +17,9 @@
   aria-label={information.title}
   aria-current={selected ? "page" : undefined}
   title={information.title}
-  class="flex items-center justify-center md:justify-normal gap-1 {selected
+  class="flex items-center justify-center gap-1 md:justify-normal {selected
     ? 'bg-base-300'
-    : 'hover:bg-base-300/50'} rounded-4xl h-12 md:pl-4 md:mr-2 md:w-auto w-full"
+    : 'hover:bg-base-300/50'} h-12 w-full rounded-4xl md:mr-2 md:w-auto md:pl-4"
 >
   <Icon aria-hidden="true" />
   <span class="hidden xl:block">{information.title}</span>

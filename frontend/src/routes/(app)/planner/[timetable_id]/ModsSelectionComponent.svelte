@@ -58,7 +58,7 @@
     <div
       class="flex items-center gap-2 {user_info?.profile.colour
         ? user_info?.profile.colour
-        : default_colour_fallback} p-1 pr-3 rounded-full"
+        : default_colour_fallback} rounded-full p-1 pr-3"
     >
       <UserAvatarComponent user_info={user_info?.profile}></UserAvatarComponent>
       <p>@{user_info?.profile.handle}'s Mod List</p>
@@ -69,7 +69,7 @@
 {:else}
   <div class="divider">
     <div
-      class="flex items-center gap-2 {$currentUserInformation.colour} p-1 pr-3 rounded-full"
+      class="flex items-center gap-2 {$currentUserInformation.colour} rounded-full p-1 pr-3"
     >
       <UserAvatarComponent></UserAvatarComponent>
       <div>Your Mod List</div>
@@ -101,7 +101,7 @@
   <div class="text-center">List is empty.</div>
   {#if !is_friend}
     {#if visibility === "publicEdit" || user_current_perms === "owner" || user_current_perms === "editor"}
-      <div class="flex text-center flex-col">
+      <div class="flex flex-col text-center">
         <ImportFromNusModsButton
           user_favourite_colour={user_favourite_color}
           acad_year={acadYear}
@@ -124,7 +124,7 @@
 {/if}
 
 {#if !is_friend}
-  <div class="text-xs text-center py-2 italic">
+  <div class="py-2 text-center text-xs italic">
     Your modules each get their own colour. In a shared room, you can colour
     lessons by person instead.
   </div>

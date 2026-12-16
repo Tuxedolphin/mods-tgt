@@ -18,7 +18,7 @@
   let max_users_shown = 2;
 </script>
 
-<div class="flex join">
+<div class="join flex">
   {#each currently_online as profile, i}
     {#if i < max_users_shown}
       {#if profile.userId !== $currentUserInformation.userId && profile.isInRoom}

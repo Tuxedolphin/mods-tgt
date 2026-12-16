@@ -107,13 +107,13 @@
     <legend class="fieldset-legend">What's your favorite colour?</legend>
     <div class="grid grid-cols-8 gap-1">
       {#each colours as colour (colour)}
-                <button
+        <button
           aria-label={colour.slice(3, colour.lastIndexOf("-"))}
           aria-pressed={current_user_info.colour === colour}
           onclick={() => {
             current_user_info.colour = colour;
           }}
-          class="flex items-center justify-around {colour} w-8 h-8 rounded-4xl text-black"
+          class="flex items-center justify-around {colour} h-8 w-8 rounded-4xl text-black"
         >
           {#if current_user_info.colour === colour}
             <Check></Check>
@@ -128,9 +128,8 @@
       onclick={async () => {
         await update_account();
       }}
-      class="btn btn-primary max-w-xs"
-      disabled={loading || handle_invalid}
-      >Save Changes</button
+      class="btn max-w-xs btn-primary"
+      disabled={loading || handle_invalid}>Save Changes</button
     >
   </fieldset>
 </ModTogetherHero>

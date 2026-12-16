@@ -43,7 +43,7 @@
 {#snippet actions(timetable: SharedTimetableSummaryResponse)}
   {#if editing_allowed}
     <button
-      class="btn btn-ghost btn-square"
+      class="btn btn-square btn-ghost"
       aria-label="Rename {timetable.name}"
       title="Rename"
       onclick={(e) => {
@@ -60,7 +60,7 @@
   {/if}
   {#if deletion_allowed}
     <button
-      class="btn btn-ghost btn-square text-error"
+      class="btn btn-square btn-ghost text-error"
       aria-label="Delete {timetable.name}"
       title="Delete"
       onclick={(e) => {
@@ -84,7 +84,7 @@
 <!-- Phones: one card per timetable -->
 <ul class="flex flex-col gap-2 md:hidden">
   {#each availableTimetables as timetable (timetable.id)}
-    <li class="card card-border bg-base-100">
+    <li class="card bg-base-100 card-border">
       <div class="card-body flex-row items-center gap-2 p-3">
         <a class="min-w-0 flex-1" href={plannerLink(timetable.id)}>
           <p class="truncate font-semibold">{timetable.name}</p>
@@ -102,40 +102,53 @@
 
 <!-- Larger screens: a table -->
 <div class="hidden md:block">
-<table class="table">
-  <thead>
-    <tr>
-      <th>Name</th>
-      <th>Academic Year</th>
-      <th>Semester</th>
-      <th class="hidden lg:table-cell">Created</th>
-      <th>Owner</th>
-      {#if editing_allowed || deletion_allowed}<th><span class="sr-only">Actions</span></th>{/if}
-    </tr>
-  </thead>
-  <tbody>
-    {#each availableTimetables as timetable (timetable.id)}
-      <!-- The name is the keyboard-accessible link; the row click is a mouse shortcut -->
-      <tr
-        class="hover:bg-base-300 cursor-pointer"
-        onclick={(e) => {
-          if (!(e.target as Element).closest("a, button")) goto(plannerLink(timetable.id));
-        }}
-      >
-        <td><a class="link-hover font-medium" href={plannerLink(timetable.id)}>{timetable.name}</a></td>
-        <td>{format_AY_name(timetable.academicYear)}</td>
-        <td>{format_semester_name(timetable.semester)}</td>
-        <td class="hidden lg:table-cell">
-          {new Date(timetable.createdAt).toLocaleDateString(undefined, { dateStyle: "medium" })}
-        </td>
-        <td>{@render owner(timetable)}</td>
-        {#if editing_allowed || deletion_allowed}
-          <td><div class="flex justify-end gap-1">{@render actions(timetable)}</div></td>
-        {/if}
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Name</th>
+        <th>Academic Year</th>
+        <th>Semester</th>
+        <th class="hidden lg:table-cell">Created</th>
+        <th>Owner</th>
+        {#if editing_allowed || deletion_allowed}<th
+            ><span class="sr-only">Actions</span></th
+          >{/if}
       </tr>
-    {/each}
-  </tbody>
-</table>
+    </thead>
+    <tbody>
+      {#each availableTimetables as timetable (timetable.id)}
+        <!-- The name is the keyboard-accessible link; the row click is a mouse shortcut -->
+        <tr
+          class="cursor-pointer hover:bg-base-300"
+          onclick={(e) => {
+            if (!(e.target as Element).closest("a, button"))
+              goto(plannerLink(timetable.id));
+          }}
+        >
+          <td
+            ><a class="font-medium link-hover" href={plannerLink(timetable.id)}
+              >{timetable.name}</a
+            ></td
+          >
+          <td>{format_AY_name(timetable.academicYear)}</td>
+          <td>{format_semester_name(timetable.semester)}</td>
+          <td class="hidden lg:table-cell">
+            {new Date(timetable.createdAt).toLocaleDateString(undefined, {
+              dateStyle: "medium",
+            })}
+          </td>
+          <td>{@render owner(timetable)}</td>
+          {#if editing_allowed || deletion_allowed}
+            <td
+              ><div class="flex justify-end gap-1">
+                {@render actions(timetable)}
+              </div></td
+            >
+          {/if}
+        </tr>
+      {/each}
+    </tbody>
+  </table>
 </div>
 
 <!-- Deletion -->
@@ -185,18 +198,18 @@
       timetable_list_should_be_refreshed.set(true);
     }}
   >
-  <h3 class="text-lg font-bold">Rename '{selected_timetable_name}'</h3>
-  <!-- svelte-ignore a11y_autofocus -->
-  <label class="floating-label mt-4">
-    <span>New name</span>
-    <input class="input w-full" bind:value={new_tt_name} autofocus required />
-  </label>
-  <p class="text-error" role="alert">{edit_error}</p>
-  <div class="modal-action">
-    <button type="button" class="btn" onclick={() => editing_dialog?.close()}
-      >Cancel</button
-    >
-    <button class="btn btn-primary">Rename</button>
-  </div>
+    <h3 class="text-lg font-bold">Rename '{selected_timetable_name}'</h3>
+    <!-- svelte-ignore a11y_autofocus -->
+    <label class="floating-label mt-4">
+      <span>New name</span>
+      <input class="input w-full" bind:value={new_tt_name} autofocus required />
+    </label>
+    <p class="text-error" role="alert">{edit_error}</p>
+    <div class="modal-action">
+      <button type="button" class="btn" onclick={() => editing_dialog?.close()}
+        >Cancel</button
+      >
+      <button class="btn btn-primary">Rename</button>
+    </div>
   </form>
 </GenericDialog>

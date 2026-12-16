@@ -11,10 +11,10 @@
   following methods:
 </p>
 
-<ul class="list list-disc m-2">
+<ul class="list m-2 list-disc">
   <li>
     Open an issue on <a
-      class="link link-hover link-primary"
+      class="link link-primary link-hover"
       target="_blank"
       href="https://github.com/Tuxedolphin/mods-tgt/issues">Github</a
     >
@@ -22,13 +22,13 @@
   <li>
     Report it using <a
       href="https://forms.gle/xe9v1qxjZo28kgT66"
-      class="link link-hover link-primary">Google Forms</a
+      class="link link-primary link-hover">Google Forms</a
     >
   </li>
   <li>
     Send us an email: <a
       href="mailto:help@mods-tgt.com"
-      class="link link-hover link-primary">help@mods-tgt.com</a
+      class="link link-primary link-hover">help@mods-tgt.com</a
     >
   </li>
 </ul>

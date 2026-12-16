@@ -80,7 +80,8 @@
                 name: timetable_name,
                 semester: semester,
               };
-              if (!(await roomHub.edit("CreateTimetable", info_to_post))) return;
+              if (!(await roomHub.edit("CreateTimetable", info_to_post)))
+                return;
             }
 
             await roomHub.edit("UpdateTimetable", current_timetable_id, {

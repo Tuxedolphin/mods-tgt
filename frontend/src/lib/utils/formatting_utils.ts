@@ -1,4 +1,3 @@
-
 export const default_colour_fallback = "bg-emerald-400";
 
 /** Distinct colours for modules, chosen to keep dark text readable on every one. */

@@ -49,7 +49,9 @@
     try {
       modFullInfo = await getFullModInfo(mod.moduleCode, acadYear);
     } catch {
-      notify.error(`Couldn't load ${mod.moduleCode} from NUSMods. Please try again.`);
+      notify.error(
+        `Couldn't load ${mod.moduleCode} from NUSMods. Please try again.`,
+      );
       return;
     }
 

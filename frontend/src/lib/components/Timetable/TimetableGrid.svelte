@@ -51,7 +51,10 @@
   );
 
   async function load(codes: string) {
-    const result = await loadModules(codes.split(",").filter(Boolean), acadYear);
+    const result = await loadModules(
+      codes.split(",").filter(Boolean),
+      acadYear,
+    );
     if (codes !== moduleCodes) return;
     modules = result.modules;
     failedModules = result.failed;
@@ -113,13 +116,16 @@
   );
 
   const role = $derived(
-    room_profiles.find((p) => p.userId === $currentUserInformation.userId)?.role,
+    room_profiles.find((p) => p.userId === $currentUserInformation.userId)
+      ?.role,
   );
   const canEdit = $derived(
     visibility === "publicEdit" || role === "editor" || role === "owner",
   );
 
-  const weekdayFormat = new Intl.DateTimeFormat(undefined, { weekday: "short" });
+  const weekdayFormat = new Intl.DateTimeFormat(undefined, {
+    weekday: "short",
+  });
   // 26 Jan 2026 was a Monday; only the localised weekday name is used
   const dayName = (day: number) =>
     weekdayFormat.format(new Date(2026, 0, 26 + day));
@@ -140,12 +146,14 @@
 <svelte:window onkeydown={(e) => e.key === "Escape" && stopChoosing()} />
 
 {#if failedModules.length > 0}
-  <div role="alert" class="alert alert-warning alert-soft mb-2 text-sm">
+  <div role="alert" class="mb-2 alert alert-soft text-sm alert-warning">
     <span>
       Couldn't load {failedModules.join(", ")} from NUSMods, so
       {failedModules.length === 1 ? "it isn't" : "they aren't"} shown.
     </span>
-    <button class="btn btn-sm" onclick={() => load(moduleCodes)}>Try again</button>
+    <button class="btn btn-sm" onclick={() => load(moduleCodes)}
+      >Try again</button
+    >
   </div>
 {/if}
 
@@ -174,64 +182,64 @@
 {/if}
 
 <div class="overflow-x-auto overscroll-x-contain">
-<div
-  class="grid text-xs"
-  style:grid-template-columns="2.5rem {dayColumns.join(' ')}"
->
-  <div class="sticky left-0 z-10 bg-base-100"></div>
-  {#each { length: dayCount }, day (day)}
-    <div class="flex h-6 items-center justify-center bg-base-200">
-      {dayName(day)}
-    </div>
-  {/each}
-
   <div
-    class="sticky left-0 z-10 bg-base-100"
-    style:height="{(hours.end - hours.start) * HOUR_HEIGHT_REM}rem"
-    aria-hidden="true"
+    class="grid text-xs"
+    style:grid-template-columns="2.5rem {dayColumns.join(' ')}"
   >
-    {#each { length: hours.end - hours.start }, i (i)}
-      <span
-        class="absolute right-1 -translate-y-1/2 opacity-70"
-        style:top="{(i / (hours.end - hours.start)) * 100}%"
-        >{i === 0 ? "" : hourLabel(hours.start + i)}</span
-      >
+    <div class="sticky left-0 z-10 bg-base-100"></div>
+    {#each { length: dayCount }, day (day)}
+      <div class="flex h-6 items-center justify-center bg-base-200">
+        {dayName(day)}
+      </div>
     {/each}
-  </div>
 
-  {#each days as placements, day (day)}
-    <!-- Clicking empty space cancels a lesson change; Esc does the same from the keyboard -->
-    <!-- svelte-ignore a11y_click_events_have_key_events -->
-    <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div
-      class="relative border-l border-base-300 {day === dayCount - 1
-        ? 'border-r'
-        : ''} border-b"
-      onclick={(e) => e.target === e.currentTarget && stopChoosing()}
+      class="sticky left-0 z-10 bg-base-100"
+      style:height="{(hours.end - hours.start) * HOUR_HEIGHT_REM}rem"
+      aria-hidden="true"
     >
       {#each { length: hours.end - hours.start }, i (i)}
-        <div
-          class="pointer-events-none absolute inset-x-0 border-t border-base-300 {i %
-            2 ===
-          0
-            ? 'bg-base-100'
-            : 'bg-base-200'}"
+        <span
+          class="absolute right-1 -translate-y-1/2 opacity-70"
           style:top="{(i / (hours.end - hours.start)) * 100}%"
-          style:height="{100 / (hours.end - hours.start)}%"
-        ></div>
-      {/each}
-      {#each placements as placement (placement.item.key)}
-        <LessonBlock
-          {placement}
-          {hours}
-          {canEdit}
-          showOwner={sharedView}
-          {acadYear}
-          {semester}
-          {timetable_name}
-        />
+          >{i === 0 ? "" : hourLabel(hours.start + i)}</span
+        >
       {/each}
     </div>
-  {/each}
-</div>
+
+    {#each days as placements, day (day)}
+      <!-- Clicking empty space cancels a lesson change; Esc does the same from the keyboard -->
+      <!-- svelte-ignore a11y_click_events_have_key_events -->
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <div
+        class="relative border-l border-base-300 {day === dayCount - 1
+          ? 'border-r'
+          : ''} border-b"
+        onclick={(e) => e.target === e.currentTarget && stopChoosing()}
+      >
+        {#each { length: hours.end - hours.start }, i (i)}
+          <div
+            class="pointer-events-none absolute inset-x-0 border-t border-base-300 {i %
+              2 ===
+            0
+              ? 'bg-base-100'
+              : 'bg-base-200'}"
+            style:top="{(i / (hours.end - hours.start)) * 100}%"
+            style:height="{100 / (hours.end - hours.start)}%"
+          ></div>
+        {/each}
+        {#each placements as placement (placement.item.key)}
+          <LessonBlock
+            {placement}
+            {hours}
+            {canEdit}
+            showOwner={sharedView}
+            {acadYear}
+            {semester}
+            {timetable_name}
+          />
+        {/each}
+      </div>
+    {/each}
+  </div>
 </div>

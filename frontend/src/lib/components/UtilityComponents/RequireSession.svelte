@@ -36,12 +36,13 @@
 {#if $session === "signed-in"}
   {@render children()}
 {:else if unreachable}
-  <div role="alert" class="alert alert-warning m-4">
+  <div role="alert" class="m-4 alert alert-warning">
     <span>Can't reach the server. Check your connection.</span>
     <button class="btn btn-sm" onclick={check}>Try again</button>
   </div>
 {:else}
   <div class="flex justify-center p-8">
-    <span class="loading loading-spinner loading-lg" aria-label="Loading"></span>
+    <span class="loading loading-lg loading-spinner" aria-label="Loading"
+    ></span>
   </div>
 {/if}

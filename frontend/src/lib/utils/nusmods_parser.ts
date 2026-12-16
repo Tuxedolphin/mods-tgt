@@ -70,7 +70,12 @@ export function parse_mods_link(
     )) {
       const lesson_type = ABBREV_TO_LESSON_TYPE[abbrev];
       if (!lesson_type) continue;
-      if (timetable_modules.some((m) => m.moduleCode === module_code && m.lessonType === lesson_type)) continue;
+      if (
+        timetable_modules.some(
+          (m) => m.moduleCode === module_code && m.lessonType === lesson_type,
+        )
+      )
+        continue;
 
       timetable_modules.push({
         colour: user_favourite_colour,

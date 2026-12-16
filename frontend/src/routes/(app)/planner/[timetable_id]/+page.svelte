@@ -122,12 +122,12 @@
 </svelte:head>
 
 {#if is_timetable_loaded && $hubStatus === "reconnecting"}
-  <div role="status" class="alert alert-warning alert-soft mt-2">
-    <span class="loading loading-spinner loading-sm"></span>
+  <div role="status" class="mt-2 alert alert-soft alert-warning">
+    <span class="loading loading-sm loading-spinner"></span>
     <span>Connection lost. Reconnecting… Changes made now won't be saved.</span>
   </div>
 {:else if is_timetable_loaded && $hubStatus === "disconnected"}
-  <div role="alert" class="alert alert-error alert-soft mt-2">
+  <div role="alert" class="mt-2 alert alert-soft alert-error">
     <span>You're offline. Changes can't be saved until you reconnect.</span>
     <button class="btn btn-sm" onclick={() => roomHub.reconnect()}
       >Reconnect</button
@@ -151,7 +151,10 @@
     <div class="flex h-8 items-center gap-1">
       <CurrentlyViewingDocumentComponent {profiles}
       ></CurrentlyViewingDocumentComponent>
-      <button class="btn btn-accent" onclick={() => share_tt_dialog.showModal()}>
+      <button
+        class="btn btn-accent"
+        onclick={() => share_tt_dialog.showModal()}
+      >
         Share Timetable
       </button>
       <CircleX
@@ -163,9 +166,9 @@
       ></CircleX>
     </div>
   </div>
-  <div class="flex-col flex py-1">
+  <div class="flex flex-col py-1">
     <!-- This is the main timetable view -->
-    <div class="flex-col lg:flex-row flex">
+    <div class="flex flex-col lg:flex-row">
       <div class="min-w-0 flex-1 lg:w-[75%]">
         <TimetableGrid
           room_profiles={profiles}
@@ -205,7 +208,7 @@
 {#if error}
   <div
     role="alert"
-    class="w-full min-h-full text-center flex flex-col items-center gap-2 pt-8"
+    class="flex min-h-full w-full flex-col items-center gap-2 pt-8 text-center"
   >
     <TriangleAlert />
     <p>Couldn't open this timetable: {error}</p>
@@ -213,14 +216,16 @@
       <button class="btn btn-sm" onclick={() => openRoom(params.timetable_id)}
         >Try again</button
       >
-      <a class="btn btn-sm btn-ghost" href={resolve("/(app)/home")}
+      <a class="btn btn-ghost btn-sm" href={resolve("/(app)/home")}
         >Back to your timetables</a
       >
     </div>
   </div>
 {:else if !is_timetable_loaded}
   <div class="flex justify-center p-8">
-    <span class="loading loading-spinner loading-lg" aria-label="Loading timetable"
+    <span
+      class="loading loading-lg loading-spinner"
+      aria-label="Loading timetable"
     ></span>
   </div>
 {/if}

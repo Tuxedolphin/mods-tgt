@@ -61,11 +61,11 @@
 <ModTogetherHero>
   <form onsubmit={submit}>
     <fieldset
-      class="fieldset bg-base-200 border-base-300 rounded-box w-xs border p-4"
+      class="fieldset w-xs rounded-box border border-base-300 bg-base-200 p-4"
     >
       <legend class="fieldset-legend">Choose a new password</legend>
-      <p class="text-error text-wrap" role="alert">{error}</p>
-      <p class="text-success text-wrap" role="status">{success}</p>
+      <p class="text-wrap text-error" role="alert">{error}</p>
+      <p class="text-wrap text-success" role="status">{success}</p>
 
       <label class="label" for="reset-password">New password</label>
       <input
@@ -90,7 +90,7 @@
         placeholder="Confirm password"
       />
 
-      <button class="btn btn-primary mt-4" disabled={loading}>
+      <button class="btn mt-4 btn-primary" disabled={loading}>
         {loading ? "Saving…" : "Change password"}
       </button>
       <a class="btn btn-ghost" href={resolve("/login")}>Back to login</a>

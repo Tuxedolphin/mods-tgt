@@ -139,12 +139,19 @@ describe("layoutDay", () => {
 
   it("never overlaps lessons in random days", () => {
     let seed = 7;
-    const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     for (let day = 0; day < 200; day++) {
-      const lessons = Array.from({ length: 1 + Math.floor(random() * 12) }, (_, i) => {
-        const start = 480 + Math.floor(random() * 24) * 30;
-        return { name: `L${i}`, start, end: start + 30 * (1 + Math.floor(random() * 6)) };
-      });
+      const lessons = Array.from(
+        { length: 1 + Math.floor(random() * 12) },
+        (_, i) => {
+          const start = 480 + Math.floor(random() * 24) * 30;
+          return {
+            name: `L${i}`,
+            start,
+            end: start + 30 * (1 + Math.floor(random() * 6)),
+          };
+        },
+      );
       expectNoVisualOverlap(layoutDay(lessons, (l) => l));
     }
   });

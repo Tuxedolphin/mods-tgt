@@ -14,11 +14,7 @@ import type {
 } from "$lib/types/db_raw_types";
 
 export type HubStatus =
-  | "idle"
-  | "connecting"
-  | "connected"
-  | "reconnecting"
-  | "disconnected";
+  "idle" | "connecting" | "connected" | "reconnecting" | "disconnected";
 
 /** Callbacks for the room that is open in the planner. */
 export interface RoomHandlers {
@@ -127,7 +123,10 @@ const createRoomHub = function () {
       await hub.start();
     } catch (error) {
       // The server can reject a token that hasn't expired yet, e.g. after a signing key change
-      if (!/401|unauthorized/i.test(String(error)) || !(await refreshSession())) {
+      if (
+        !/401|unauthorized/i.test(String(error)) ||
+        !(await refreshSession())
+      ) {
         throw error;
       }
       await hub.start();

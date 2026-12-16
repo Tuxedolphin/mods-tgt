@@ -12,7 +12,8 @@ export interface E2EState {
   spareId: string;
 }
 
-export const state = (): E2EState => JSON.parse(readFileSync(STATE_FILE, "utf8"));
+export const state = (): E2EState =>
+  JSON.parse(readFileSync(STATE_FILE, "utf8"));
 
 const FIXTURES = "e2e/fixtures/nusmods";
 
@@ -21,7 +22,9 @@ async function useSavedNusmods(page: Page) {
   await page.route("https://api.nusmods.com/**", async (route) => {
     const file = new URL(route.request().url()).pathname.split("/").pop()!;
     try {
-      await route.fulfill({ json: JSON.parse(readFileSync(`${FIXTURES}/${file}`, "utf8")) });
+      await route.fulfill({
+        json: JSON.parse(readFileSync(`${FIXTURES}/${file}`, "utf8")),
+      });
     } catch {
       await route.fulfill({ status: 404, body: "Not in the e2e fixtures" });
     }

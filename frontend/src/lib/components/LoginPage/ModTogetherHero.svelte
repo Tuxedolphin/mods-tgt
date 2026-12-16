@@ -12,12 +12,8 @@
 <div class="hero min-h-screen bg-base-200">
   <div class="hero-content text-center">
     <div class="max-w-xs">
-      <div class="flex items-center justify-center w-full">
-        <enhanced:img
-          class="w-56"
-          src={mods_tgt_logo}
-          alt="Mods Together"
-        />
+      <div class="flex w-full items-center justify-center">
+        <enhanced:img class="w-56" src={mods_tgt_logo} alt="Mods Together" />
       </div>
 
       <h1 class="text-3xl font-bold">Mods Together!</h1>

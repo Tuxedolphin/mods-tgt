@@ -1,7 +1,7 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
-    import { create_empty_timetable } from "$lib/utils/db_operations";
+  import { create_empty_timetable } from "$lib/utils/db_operations";
   import { format_semester_name } from "$lib/utils/formatting_utils";
   import GenericDialog from "../../routes/(app)/GenericDialog.svelte";
 
@@ -44,10 +44,7 @@
   {@render children()}
 </div>
 
-
-<GenericDialog
-  bind:dialog
->
+<GenericDialog bind:dialog>
   <h3 class="text-lg font-bold">Create new timetable</h3>
   <p class="py-4">Name your timetable:</p>
   <input class="input" bind:value={timetable_name} />
@@ -67,7 +64,7 @@
   </select>
 
   {#if error}
-    <p class="text-error pt-4">{error}</p>
+    <p class="pt-4 text-error">{error}</p>
   {/if}
 
   <div class="modal-action">

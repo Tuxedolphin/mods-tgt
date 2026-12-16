@@ -14,7 +14,7 @@
 <p class="mt-2 font-semibold">About</p>
 <hr class="my-2 h-px border-0 bg-gray-200" />
 
-<div class="text-wrap wrap-break-word text-justify">
+<div class="text-justify text-wrap wrap-break-word">
   <div class="flex flex-col gap-2">
     <p class="text-justify">
       ModsTogether is a project created by Zhuzhen and Jordan, under the team
@@ -36,7 +36,7 @@
   <div class="flex p-4">
     <div>
       <enhanced:img
-        class="object-contain min-w-36 max-w-36 rounded-full"
+        class="max-w-36 min-w-36 rounded-full object-contain"
         alt=""
         src={zhu_zhen}
       />
@@ -44,7 +44,7 @@
 
     <div class="flex flex-col px-6">
       <div class=" text-2xl font-semibold">Zhuzhen</div>
-      <div class="uppercase text-sm font-semibold opacity-60">
+      <div class="text-sm font-semibold uppercase opacity-60">
         Backend & Database Development
       </div>
       <div class="italic opacity-80">
@@ -58,7 +58,7 @@
   <div class="flex p-4">
     <div>
       <enhanced:img
-        class="object-contain min-w-36 max-w-36 rounded-full"
+        class="max-w-36 min-w-36 rounded-full object-contain"
         alt=""
         src={jordan}
       />
@@ -66,7 +66,7 @@
 
     <div class="flex flex-col px-6">
       <div class=" text-2xl font-semibold">Jordan</div>
-      <div class="uppercase text-sm font-semibold opacity-60">
+      <div class="text-sm font-semibold uppercase opacity-60">
         Frontend Development & CI/CD
       </div>
       <div class="italic opacity-80">
@@ -80,13 +80,13 @@
         them happy, hope ModsTogether has done that for you. 😊 You can find me
         on my <a
           href="https://jyodann.com/"
-          class="link link-hover link-primary"
+          class="link link-primary link-hover"
           target="_blank">website</a
         >
         or
         <a
           href="https://github.com/jyodann"
-          class="link link-hover link-primary"
+          class="link link-primary link-hover"
           target="_blank">GitHub!</a
         >
       </div>
@@ -99,7 +99,7 @@
   <div class="flex p-4">
     <div>
       <enhanced:img
-        class="object-contain min-w-36 max-w-36 rounded-full"
+        class="max-w-36 min-w-36 rounded-full object-contain"
         alt=""
         src={xin_jie}
       />
@@ -107,7 +107,7 @@
 
     <div class="flex flex-col px-6">
       <div class=" text-2xl font-semibold">Xin Jie</div>
-      <div class="uppercase font-semibold opacity-60 text-sm">Artist</div>
+      <div class="text-sm font-semibold uppercase opacity-60">Artist</div>
       <div class="italic">
         The mighty mind behind all the cute characters you see in ModsTogether,
         as well as the logo too!
@@ -116,7 +116,7 @@
         digital art is my favourite hobby and it's been a pleasure to draw all
         the cute and chubby characters around the website! you can find more of
         my art at <a
-          class="link link-hover link-primary"
+          class="link link-primary link-hover"
           href="https://www.instagram.com/footlongburger"
           target="_blank">@footlongburger</a
         > on instagram!
@@ -127,7 +127,7 @@
   <div class="flex p-4">
     <div>
       <enhanced:img
-        class="object-contain min-w-36 max-w-36 rounded-full"
+        class="max-w-36 min-w-36 rounded-full object-contain"
         alt=""
         src={nus_mods_logo}
       />
@@ -137,14 +137,14 @@
       <div class=" text-2xl font-semibold text-wrap break-all">
         Team @nusmodifications
       </div>
-      <div class="uppercase font-semibold opacity-60 text-sm">
+      <div class="text-sm font-semibold uppercase opacity-60">
         Creators of NUSMods & NUSMods API
       </div>
       <div class="italic">The team that started it all</div>
       <div>
         ModsTogether uses data that is painstakingly maintained and gathered by
         the core team <a
-          class="link link-hover link-primary"
+          class="link link-primary link-hover"
           href="https://github.com/nusmodifications"
           target="_blank">@nusmodifications</a
         > and this project would not be possible without the countless hours they
@@ -156,14 +156,14 @@
 
   <div class="flex p-4">
     <div
-      class="bg-base-300 rounded-full min-w-36 min-h-36 max-h-36 flex items-center justify-center"
+      class="flex max-h-36 min-h-36 min-w-36 items-center justify-center rounded-full bg-base-300"
     >
       <HandHeart size={120} />
     </div>
 
     <div class="flex flex-col px-6">
       <div class=" text-2xl font-semibold">Friends, Community & You. ❤️</div>
-      <div class="uppercase font-semibold opacity-60 text-sm">
+      <div class="text-sm font-semibold uppercase opacity-60">
         Testing and Encouraging
       </div>
       <div class="italic">The ones that made it all possible.</div>

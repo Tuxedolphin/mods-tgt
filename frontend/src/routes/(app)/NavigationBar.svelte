@@ -34,7 +34,12 @@
   );
   const navigation_items: NavigationItemProp[] = $derived([
     { icon: House, title: "Home", path: "/home" },
-    { icon: Calendar1, title: "Planner", path: planner_path, match: "/planner" },
+    {
+      icon: Calendar1,
+      title: "Planner",
+      path: planner_path,
+      match: "/planner",
+    },
     { icon: Share2, title: "Shared with me", path: "/shared" },
     { icon: UserRound, title: "Profile", path: "/me" },
     { icon: Settings2, title: "Settings", path: "/settings" },
@@ -42,9 +47,9 @@
   ]);
 </script>
 
-<div class="flex flex-col min-h-screen">
-  <div class="px-2 md:px-0 bg-base-200 shadow-sm grow-0">
-    <div class="container flex justify-between mx-auto">
+<div class="flex min-h-screen flex-col">
+  <div class="grow-0 bg-base-200 px-2 shadow-sm md:px-0">
+    <div class="container mx-auto flex justify-between">
       <div class="flex items-center">
         <a href={resolve("/(app)/home")} aria-label="Mods Together home">
           <enhanced:img
@@ -64,7 +69,7 @@
     <div>
       <nav
         aria-label="Main"
-        class="flex items-center justify-between w-full md:hidden px-2 pt-1"
+        class="flex w-full items-center justify-between px-2 pt-1 md:hidden"
       >
         {#each navigation_items as item}
           <NavItemLargeScreen information={item}></NavItemLargeScreen>
@@ -73,12 +78,12 @@
     </div>
   </div>
 
-  <div class="container mx-auto px-2 md:px-0 grow">
-    <div class="flex flex-col w-full">
+  <div class="container mx-auto grow px-2 md:px-0">
+    <div class="flex w-full flex-col">
       <div class="flex grow">
         <nav
           aria-label="Main"
-          class="md:flex flex-col gap-1 hidden md:min-w-16 xl:min-w-48 w-4 mt-4"
+          class="mt-4 hidden w-4 flex-col gap-1 md:flex md:min-w-16 xl:min-w-48"
         >
           {#each navigation_items as item}
             <NavItemLargeScreen information={item}></NavItemLargeScreen>
@@ -92,7 +97,7 @@
   </div>
 
   <div class="bg-base-200">
-    <footer class="grow-0 p-8 container mx-auto text-center">
+    <footer class="container mx-auto grow-0 p-8 text-center">
       <div class="p-2">
         <a href={resolve("/(app)/report-issue")} class="link link-primary"
           >Report an Issue</a
@@ -101,7 +106,8 @@
         <a
           href="https://github.com/Tuxedolphin/mods-tgt"
           class="link link-primary"
-          target="_blank" rel="noopener">Github</a
+          target="_blank"
+          rel="noopener">Github</a
         >
         •
         <a href={resolve("/(app)/credits")} class="link link-primary"
@@ -112,32 +118,37 @@
         Module Data provided by the amazing team behind <a
           class="link link-primary"
           href="https://nusmods.com/"
-          target="_blank" rel="noopener">NUSMods</a
+          target="_blank"
+          rel="noopener">NUSMods</a
         >
         through the
         <a
           href="https://api.nusmods.com/v2/"
           class="link link-primary"
-          target="_blank" rel="noopener">NUSMods API</a
+          target="_blank"
+          rel="noopener">NUSMods API</a
         >
       </div>
       <div>
         Built with much ❤️ by <a
           href="https://github.com/Tuxedolphin"
           class="link link-primary"
-          target="_blank" rel="noopener">Zhuzhen</a
+          target="_blank"
+          rel="noopener">Zhuzhen</a
         >
         and
         <a
           href="https://github.com/Jyodann"
           class="link link-primary"
-          target="_blank" rel="noopener">Jordan</a
+          target="_blank"
+          rel="noopener">Jordan</a
         >
         for
         <a
           href="https://nusskylab-v2-dev.comp.nus.edu.sg/projects"
           class="link link-primary"
-          target="_blank" rel="noopener">Orbital 2026</a
+          target="_blank"
+          rel="noopener">Orbital 2026</a
         >
       </div>
 
@@ -145,7 +156,8 @@
         Copyright © 2026, Zhun • ModsTogether v{PUBLIC_VERSION_NUMBER}
         (<a
           class="link link-primary"
-          target="_blank" rel="noopener"
+          target="_blank"
+          rel="noopener"
           href="https://github.com/Tuxedolphin/mods-tgt/commit/{PUBLIC_GITHUB_SHA_VALUE}"
         >
           {PUBLIC_GITHUB_SHA_VALUE.slice(0, 7)}

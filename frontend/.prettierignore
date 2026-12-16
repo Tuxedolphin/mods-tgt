@@ -13,3 +13,4 @@ bun.lockb
 /test-results/
 /playwright-report/
 worker-configuration.d.ts
+/e2e/fixtures/

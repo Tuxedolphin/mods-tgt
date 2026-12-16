@@ -10,12 +10,7 @@ export interface AuthResponse {
 export interface HandleAvailabilityResponse {
   available: boolean;
   reason:
-    | null
-    | "taken"
-    | "reserved"
-    | "invalidFormat"
-    | "tooShort"
-    | "tooLong";
+    null | "taken" | "reserved" | "invalidFormat" | "tooShort" | "tooLong";
 }
 
 export interface Profile {

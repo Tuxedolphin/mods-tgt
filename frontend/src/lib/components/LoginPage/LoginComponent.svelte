@@ -37,7 +37,7 @@
   }}
 >
   <fieldset
-    class="fieldset bg-base-200 border-base-300 rounded-box w-xs border p-4"
+    class="fieldset w-xs rounded-box border border-base-300 bg-base-200 p-4"
   >
     <legend class="fieldset-legend">Login</legend>
 
@@ -48,7 +48,7 @@
       autocomplete="email"
       required
       bind:value={emailInput}
-      class="input validator"
+      class="validator input"
       placeholder="Email"
     />
 

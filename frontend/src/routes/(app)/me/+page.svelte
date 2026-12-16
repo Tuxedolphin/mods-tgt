@@ -53,10 +53,7 @@
   async function update_password() {
     password_error = password_success = "";
     loading = true;
-    const result = await update_user_password(
-      old_password,
-      new_password,
-    );
+    const result = await update_user_password(old_password, new_password);
 
     if (result.isOk()) {
       password_success = "Password updated!";
@@ -122,11 +119,11 @@
   <div class="relative">
     <UserAvatarComponent size={128}></UserAvatarComponent>
     <button
-      class="absolute bottom-0 right-1 w-10 h-10 bg-primary rounded-full flex items-center justify-center cursor-pointer"
+      class="absolute right-1 bottom-0 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-primary"
       aria-label="Change profile picture"
       onclick={() => change_image_dialog.showModal()}
     >
-      <Pencil class="w-4 h-4" />
+      <Pencil class="h-4 w-4" />
     </button>
   </div>
 </fieldset>
@@ -147,20 +144,20 @@
   bind:invalid={handle_invalid}
 />
 {#if save_error}
-  <p class="text-error text-sm">{save_error}</p>
+  <p class="text-sm text-error">{save_error}</p>
 {/if}
 
 <fieldset class="fieldset">
   <legend class="fieldset-legend">What's your favorite colour?</legend>
-  <div class="grid grid-cols-8 gap-1 max-w-xs">
+  <div class="grid max-w-xs grid-cols-8 gap-1">
     {#each colours as colour (colour)}
-            <button
+      <button
         aria-label={colour.slice(3, colour.lastIndexOf("-"))}
         aria-pressed={current_user_info.colour === colour}
         onclick={() => {
           current_user_info.colour = colour;
         }}
-        class="flex items-center justify-around {colour} w-8 h-8 rounded-4xl text-black"
+        class="flex items-center justify-around {colour} h-8 w-8 rounded-4xl text-black"
       >
         {#if current_user_info.colour === colour}
           <Check></Check>
@@ -174,9 +171,8 @@
     onclick={async () => {
       await update_account();
     }}
-    class="btn btn-primary max-w-xs"
-    disabled={loading || handle_invalid}
-    >Save Changes</button
+    class="btn max-w-xs btn-primary"
+    disabled={loading || handle_invalid}>Save Changes</button
   >
 </fieldset>
 
@@ -215,9 +211,8 @@
     onclick={async () => {
       await update_password();
     }}
-    class="btn btn-primary max-w-xs"
-      disabled={loading}
-    >Change Password</button
+    class="btn max-w-xs btn-primary"
+    disabled={loading}>Change Password</button
   >
 </fieldset>
 
@@ -244,14 +239,12 @@
     onclick={async () => {
       await delete_account();
     }}
-    class="btn btn-error max-w-xs"
+    class="btn max-w-xs btn-error"
     disabled={loading || !handleConfirmed}>Delete my account</button
   >
 </fieldset>
 
-<GenericDialog
-  bind:dialog={change_image_dialog}
->
+<GenericDialog bind:dialog={change_image_dialog}>
   <ProfilePictureChangeComponent parentDialog={change_image_dialog}
   ></ProfilePictureChangeComponent>
 </GenericDialog>

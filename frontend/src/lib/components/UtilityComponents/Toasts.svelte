@@ -27,7 +27,7 @@
   <div class="alert {alertClass[toast.kind]} max-w-sm shadow">
     <span class="text-wrap">{toast.message}</span>
     <button
-      class="btn btn-ghost btn-xs btn-circle"
+      class="btn btn-circle btn-ghost btn-xs"
       aria-label="Dismiss"
       onclick={() => dismissToast(toast.id)}
     >

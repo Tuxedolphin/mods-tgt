@@ -28,18 +28,16 @@
   <UserAvatarComponent {size}></UserAvatarComponent>
 </button>
 
-<GenericDialog
-  bind:dialog
->
-  <div class="flex flex-col items-center align-middle w-full">
+<GenericDialog bind:dialog>
+  <div class="flex w-full flex-col items-center align-middle">
     <div class="relative">
       <UserAvatarComponent size={128}></UserAvatarComponent>
       <button
-        class="absolute bottom-0 right-1 w-10 h-10 bg-primary rounded-full flex items-center justify-center cursor-pointer"
+        class="absolute right-1 bottom-0 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-primary"
         aria-label="Change profile picture"
         onclick={() => change_image_dialog.showModal()}
       >
-        <Pencil class="w-4 h-4" />
+        <Pencil class="h-4 w-4" />
       </button>
     </div>
 
@@ -49,16 +47,16 @@
     <h3 class="italic">
       @{$currentUserInformation.handle}
     </h3>
-    <div class="flex gap-1 w-full pt-2">
+    <div class="flex w-full gap-1 pt-2">
       <button
-        class="btn btn-accent w-1/2"
+        class="btn w-1/2 btn-accent"
         onclick={async () => {
           goto(resolve("/(app)/me"));
           dialog.close();
         }}>Manage Account</button
       >
       <button
-        class="btn btn-error w-1/2"
+        class="btn w-1/2 btn-error"
         onclick={async () => {
           await logout_db();
           clearUserData();
@@ -71,9 +69,7 @@
   </div>
 </GenericDialog>
 
-<GenericDialog
-  bind:dialog={change_image_dialog}
->
+<GenericDialog bind:dialog={change_image_dialog}>
   <ProfilePictureChangeComponent parentDialog={change_image_dialog}
   ></ProfilePictureChangeComponent>
 </GenericDialog>

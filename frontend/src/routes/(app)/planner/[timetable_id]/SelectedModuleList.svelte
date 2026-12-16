@@ -31,10 +31,7 @@
     $currentlySelectedMods.find((x) => x.id === timetable_id),
   );
   let mods_list = $derived(
-    groupBy(
-      timetable?.metaData || [],
-      (moduleCode) => moduleCode.moduleCode,
-    ),
+    groupBy(timetable?.metaData || [], (moduleCode) => moduleCode.moduleCode),
   );
 
   let {
@@ -57,11 +54,11 @@
 <ul
   class="{is_friend
     ? 'lg:grid-cols-3'
-    : 'lg:grid-cols-1'} grid bg-base-100 rounded-box shadow-md"
+    : 'lg:grid-cols-1'} grid rounded-box bg-base-100 shadow-md"
 >
   {#each Object.entries(mods_list) as mods (mods[0])}
-    <li class="flex justify-between items-center p-4">
-      <div class="flex gap-2 items-center">
+    <li class="flex items-center justify-between p-4">
+      <div class="flex items-center gap-2">
         {#if timetable && $grid_colour_mode === "module"}
           <span
             class="size-4 shrink-0 rounded {moduleColour(timetable, mods[0])}"
@@ -71,7 +68,7 @@
         <div>
           <div>{mods[0]}</div>
           {#await getFullModInfo(mods[0], acadYear) then mod_info}
-            <div class="text-xs uppercase font-semibold opacity-60">
+            <div class="text-xs font-semibold uppercase opacity-60">
               {mod_info.title}
             </div>
           {:catch}
@@ -82,7 +79,7 @@
 
       {#if visibility === "publicEdit" || user_current_perms === "owner" || user_current_perms === "editor"}
         <button
-          class="btn btn-ghost btn-square btn-sm"
+          class="btn btn-square btn-ghost btn-sm"
           aria-label="Remove {mods[0]}"
           title="Remove {mods[0]}"
           onclick={async () => {
