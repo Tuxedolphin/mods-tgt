@@ -10,12 +10,17 @@ public enum AuthEmailKind
     PasswordReset,
 }
 
+/// <summary>
+/// Limits each account to one auth email of each kind per cooldown so the sign-up and reset
+/// endpoints cannot be used to flood someone's inbox. State is in memory and resets on restart.
+/// </summary>
 public class EmailThrottle(TimeProvider time, IOptions<AppSettings> settings)
 {
     private readonly TimeProvider _time = time;
     private readonly TimeSpan _cooldown = TimeSpan.FromSeconds(settings.Value.AuthEmailCooldownSeconds);
     private readonly ConcurrentDictionary<(Guid, AuthEmailKind), DateTimeOffset> _lastSent = new();
 
+    /// <returns>True if an email may be sent now, in which case the cooldown starts.</returns>
     public bool TryAcquire(Guid userId, AuthEmailKind kind)
     {
         var now = _time.GetUtcNow();

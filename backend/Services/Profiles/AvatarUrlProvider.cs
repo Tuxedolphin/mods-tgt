@@ -5,8 +5,13 @@ using Microsoft.Extensions.Options;
 
 namespace Backend.Services.Profiles;
 
+/// <summary>
+/// Builds public avatar URLs. The upload time is added as a version so browsers and Cloudflare
+/// can cache each image indefinitely and still pick up a new one at once.
+/// </summary>
 public interface IAvatarUrlProvider
 {
+    /// <returns>The URL, or null when the user has no avatar.</returns>
     string? GetAvatarUrl(Profile profile);
 }
 

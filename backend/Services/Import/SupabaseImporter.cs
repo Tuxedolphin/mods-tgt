@@ -15,6 +15,10 @@ namespace Backend.Services.Import;
 public record ImportSummary(int Users, int Profiles, int Rooms, int Timetables, int RoomMembers, int Avatars);
 
 // Reads the CSVs produced by docs/self-hosting.md "Export from Supabase"
+/// <summary>
+/// One-off import of the CSV and avatar export made by <c>scripts/export-supabase.sh</c> into an
+/// empty database. Supabase password hashes are kept and upgraded on each user's next sign-in.
+/// </summary>
 public class SupabaseImporter(
     AppDbContext context,
     ILookupNormalizer normalizer,

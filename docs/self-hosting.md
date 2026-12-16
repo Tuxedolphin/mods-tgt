@@ -37,37 +37,42 @@ Changing `Jwt__SigningKey` logs everyone out. Deleting `keys/` invalidates every
 
 ## systemd
 
-`/etc/mod-tgt.env` (owned by root, `chmod 600`):
+Secrets go in `/etc/mod-tgt.env`, outside the deploy path (root-owned, `chmod 600`). Keep whatever `ASPNETCORE_URLS` the service already uses, because the reverse proxy points at it.
 
 ```
 ASPNETCORE_ENVIRONMENT=Production
-ASPNETCORE_URLS=http://127.0.0.1:5000
 App__DataDirectory=/var/lib/mod-tgt
-App__PublicApiUrl=https://api.example.com
-Jwt__SigningKey=...
-Smtp__Host=...
-Smtp__Username=...
-Smtp__Password=...
+App__PublicApiUrl=https://<backend host>
+Jwt__SigningKey=<openssl rand -base64 48>
+Smtp__Host=smtp.resend.com
+Smtp__Port=587
+Smtp__Username=resend
+Smtp__Password=<Resend API key>
 Smtp__FromAddress=noreply@mods-tgt.com
 ```
 
-Add to the existing `mod-tgt.service`:
+Attach it with a drop-in (`sudo systemctl edit mod-tgt`) instead of editing the unit:
 
 ```ini
 [Service]
-User=<service user>
 EnvironmentFile=/etc/mod-tgt.env
 StateDirectory=mod-tgt
 StateDirectoryMode=0700
-NoNewPrivileges=yes
-ProtectSystem=strict
-ProtectHome=read-only
-PrivateTmp=yes
 ```
 
-`StateDirectory=mod-tgt` creates `/var/lib/mod-tgt` owned by the service user. With `ProtectSystem=strict` it is the only writable path, which is all the app needs.
+`StateDirectory=mod-tgt` makes systemd create `/var/lib/mod-tgt`, owned by the service's `User=`, whenever the service starts.
 
-Then run `sudo systemctl daemon-reload && sudo systemctl restart mod-tgt`.
+The unit must also have `WorkingDirectory=` set to the deploy path. `appsettings.json` is read from the working directory, and without it the app stops at startup with `App:FrontendUrl must be set`. If `systemctl cat mod-tgt` shows no `WorkingDirectory=`, add one to the drop-in.
+
+Optional hardening, once everything works. Add these lines one restart at a time and check the logs after each:
+
+```ini
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+```
+
+With `ProtectSystem=strict` the state directory is the only writable path, which is all the app needs.
 
 ## Reverse proxy and client IPs
 
@@ -90,28 +95,91 @@ To restore: stop the service, copy a snapshot over `mod-together.db`, delete any
 
 ## Moving off Supabase (one-off)
 
-Do this in a quiet window. Anything written to Supabase after the export is lost.
+`deploy.yml` deploys and restarts the backend on every push to `prod/**`. The new build refuses to start without its configuration, so **the server has to be ready before anything is pushed to a prod branch**. Users who sign up on Supabase after the export are lost, so the service is stopped while data moves (about 15 to 20 minutes).
 
-1. Deploy this backend version to the server with the env file above, but don't point the frontend at anything new. The API URL stays the same.
-2. Stop the service: `sudo systemctl stop mod-tgt`.
-3. Export from any machine with `psql` and `curl`. Use the pooler host on port 6543, because the direct DB host is IPv6-only and port 5432 is blocked on some networks:
+### 1. Before the day
+
+1. **Look at the current service.** On the server, run `systemctl cat mod-tgt` and note:
+   - `User=` (the service user; root if missing);
+   - the deploy path (`WorkingDirectory=` / `ExecStart=`);
+   - where the `Supabase__*` and `ConnectionStrings__*` values are set;
+   - `ASPNETCORE_URLS`.
+
+   Also run `dotnet --list-runtimes`. It should list `Microsoft.AspNetCore.App 10.0.x`; if the patch number is old, update the runtime through the package manager, since it carries security fixes.
+2. **Make sure Supabase is running.** If the project has been paused, click *Restore project* in the Supabase dashboard; the export needs it.
+3. **Set up email.** Create a [Resend](https://resend.com) account and add the domain `mods-tgt.com`. Add the DNS records it lists in Cloudflare, plus a `_dmarc` TXT record `v=DMARC1; p=none;`, and wait until Resend shows the domain as verified. Then create an API key with sending access.
+4. **Merge the branch.** Merge `feat/self-host-sqlite` into `main` through a PR so CI runs. Don't push to `prod/**` yet.
+
+### 2. Prepare the server (no downtime)
+
+The old backend keeps running throughout this phase.
+
+1. Write `/etc/mod-tgt.env` as shown under [systemd](#systemd):
    ```
-   PGHOST=aws-1-ap-southeast-2.pooler.supabase.com PGPORT=6543 PGUSER=postgres.<ref> PGPASSWORD=... \
+   sudo install -m 600 -o root -g root /dev/null /etc/mod-tgt.env
+   sudoedit /etc/mod-tgt.env
+   ```
+2. Create the data directory now, because the import runs before systemd would create it:
+   ```
+   sudo install -d -m 700 -o <service user> -g <service user> /var/lib/mod-tgt
+   ```
+3. Add the drop-in with `sudo systemctl edit mod-tgt`, then run `sudo systemctl daemon-reload`. Don't restart yet: the running process is unaffected.
+
+### 3. Switch (downtime starts)
+
+1. Stop the old backend:
+   ```
+   sudo systemctl stop mod-tgt
+   ```
+2. On your laptop, export from Supabase and build the new backend. Run this from the repo root. Credentials are under Supabase dashboard, *Connect*, *Transaction pooler*. Port 6543 is used because 5432 is blocked on some networks and the direct host is IPv6-only.
+   ```
+   PGHOST=<pooler host> PGPORT=6543 PGUSER=postgres.<ref> PGPASSWORD=<db password> \
    SUPABASE_URL=https://<ref>.supabase.co backend/scripts/export-supabase.sh ./supabase-export
+   dotnet publish -c Release backend/Backend.csproj -o ./mod-tgt-build
+   scp -r ./supabase-export ./mod-tgt-build <user>@<server>:~/
    ```
-   The export contains password hashes. Keep it private and delete it once the move is verified.
-4. Copy `supabase-export/` to the server and import **as the service user** so file ownership is right:
+   The script prints row counts. They should be at least the last known numbers (48 users, 76 rooms, 87 timetables). The export contains password hashes, so keep it private.
+3. On the server, move both folders somewhere the service user can read (your home directory usually isn't), then import as that user. Only these variables are needed; the signing key is a throwaway because nothing is signed.
    ```
-   sudo -u <service user> env $(sudo cat /etc/mod-tgt.env | xargs) dotnet <deploy path>/Backend.dll import-supabase /path/to/supabase-export
+   sudo install -d -m 700 -o <service user> /tmp/mod-tgt-migration
+   sudo mv ~/supabase-export ~/mod-tgt-build /tmp/mod-tgt-migration/
+   sudo chown -R <service user> /tmp/mod-tgt-migration
+   cd /tmp && sudo -u <service user> env ASPNETCORE_ENVIRONMENT=Production \
+     App__DataDirectory=/var/lib/mod-tgt App__PublicApiUrl=https://<backend host> \
+     App__FrontendUrl=https://mods-tgt.com \
+     Jwt__SigningKey=import-only-placeholder-key-0123456789 \
+     dotnet /tmp/mod-tgt-migration/mod-tgt-build/Backend.dll \
+     import-supabase /tmp/mod-tgt-migration/supabase-export
    ```
-   It prints the imported counts and refuses to run if the database already has users.
-5. Start the service: `sudo systemctl start mod-tgt`.
-6. Check:
-   - log in with an existing account (old passwords work, and are re-hashed on first login);
-   - an existing avatar loads;
-   - register a new account and receive the confirmation email;
-   - forgot password works end to end.
-7. Everyone is logged out once, because old Supabase tokens are no longer accepted.
-8. Leave the Supabase project paused, not deleted, for a few weeks as a fallback. Rolling back after new signups loses those users.
+   It prints `Imported ImportSummary { Users = …, Profiles = …, … }`; the numbers must match the export. If it fails, nothing was written; fix the problem and run it again.
+4. Deploy: push `main` to a new `prod/...` branch. CI tests, deploys and restarts `mod-tgt`.
+5. Watch it come up:
+   ```
+   journalctl -u mod-tgt -f
+   ```
+   Then check `curl https://<backend host>/health`.
 
-Password reset links sent by Supabase before the move stop working. Users can request a new one.
+### 4. Verify (downtime ends)
+
+- Log in with an existing account. Old passwords work and are re-hashed on first login.
+- An existing avatar shows.
+- Join a room, and edits sync between two browsers.
+- Register a new account, and the confirmation email arrives and works.
+- *Forgot password* works end to end.
+
+Everyone is logged out once, because Supabase tokens are no longer accepted. Reset links Supabase sent earlier no longer work.
+
+### 5. Afterwards
+
+- Delete `/tmp/mod-tgt-migration` on the server (`sudo rm -r /tmp/mod-tgt-migration`), and `./supabase-export` and `./mod-tgt-build` on your laptop.
+- Remove the old `Supabase__*` and `ConnectionStrings__*` values from the unit, then run `daemon-reload` and restart.
+- Set up [off-site backups](#off-site-backups).
+- Keep the Supabase project for a few weeks as a fallback, then delete it.
+
+**Rollback**, only before real users have signed up on the new backend:
+
+1. Push the previous commit (`96e067e`) to a `prod/...` branch.
+2. Remove the drop-in (`sudo systemctl revert mod-tgt`).
+3. Restart the service.
+
+Supabase still has the old data.

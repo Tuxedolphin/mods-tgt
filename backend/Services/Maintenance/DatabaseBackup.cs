@@ -5,6 +5,10 @@ using Microsoft.Extensions.Options;
 
 namespace Backend.Services.Maintenance;
 
+/// <summary>
+/// Writes consistent snapshots of the live database with <c>VACUUM INTO</c> and keeps the newest
+/// <see cref="Keep"/> per label.
+/// </summary>
 public class DatabaseBackup(IOptions<AppSettings> settings, TimeProvider time)
 {
     public const int Keep = 14;
