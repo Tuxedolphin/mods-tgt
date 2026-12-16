@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { notify } from "$lib/stores/toasts";
   import { currentlySelectedMods } from "$lib/shared/shared.svelte";
   import { roomHub } from "$lib/stores/roomHub";
   import type { TimetablePostTemplate } from "$lib/types/db_raw_types";
@@ -44,7 +45,13 @@
       if (!(await roomHub.edit("CreateTimetable", info_to_post))) return;
     }
 
-    const modFullInfo = await getFullModInfo(mod.moduleCode, acadYear);
+    let modFullInfo;
+    try {
+      modFullInfo = await getFullModInfo(mod.moduleCode, acadYear);
+    } catch {
+      notify.error(`Couldn't load ${mod.moduleCode} from NUSMods. Please try again.`);
+      return;
+    }
 
     const timeTable = modFullInfo.semesterData.find(
       (sem) => sem.semester == semester,

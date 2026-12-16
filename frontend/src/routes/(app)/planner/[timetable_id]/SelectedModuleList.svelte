@@ -59,7 +59,7 @@
     ? 'lg:grid-cols-3'
     : 'lg:grid-cols-1'} grid bg-base-100 rounded-box shadow-md"
 >
-  {#each Object.entries(mods_list) as mods, i}
+  {#each Object.entries(mods_list) as mods (mods[0])}
     <li class="flex justify-between items-center p-4">
       <div class="flex gap-2 items-center">
         {#if timetable && $grid_colour_mode === "module"}
@@ -69,11 +69,13 @@
           ></span>
         {/if}
         <div>
+          <div>{mods[0]}</div>
           {#await getFullModInfo(mods[0], acadYear) then mod_info}
-            <div>{mod_info.moduleCode}</div>
             <div class="text-xs uppercase font-semibold opacity-60">
               {mod_info.title}
             </div>
+          {:catch}
+            <!-- The grid already reports modules NUSMods couldn't load -->
           {/await}
         </div>
       </div>

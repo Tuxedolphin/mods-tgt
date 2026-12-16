@@ -60,7 +60,7 @@ const createRoomHub = function () {
 
   function build() {
     const built = new signalR.HubConnectionBuilder()
-      .withUrl(`${PUBLIC_DB_LINK}hubs/room`, {
+      .withUrl(`${PUBLIC_DB_LINK.replace(/\/?$/, "/")}hubs/room`, {
         // Called before every connection attempt, including reconnects, so it never goes stale
         accessTokenFactory: async () => (await getAccessToken()) ?? "",
       })
@@ -68,16 +68,17 @@ const createRoomHub = function () {
       .withAutomaticReconnect()
       .build();
 
-    // Registered before joining so updates sent during the join aren't lost
-    built.on("ReceiveTimetableUpdate", (t: TimetableDetailedResponse[]) =>
-      handlers?.onTimetables(t),
-    );
-    built.on("ReceiveRoomMembersUpdate", (m: RoomProfile[]) =>
-      handlers?.onMembers(m),
-    );
-    built.on("ReceiveRoomVisibilityUpdate", (v: RoomVisibility) =>
-      handlers?.onVisibility(v),
-    );
+    // Registered before joining so updates sent during the join aren't lost.
+    // Bodies return nothing: SignalR treats a returned value as a reply the server never asked for.
+    built.on("ReceiveTimetableUpdate", (t: TimetableDetailedResponse[]) => {
+      handlers?.onTimetables(t);
+    });
+    built.on("ReceiveRoomMembersUpdate", (m: RoomProfile[]) => {
+      handlers?.onMembers(m);
+    });
+    built.on("ReceiveRoomVisibilityUpdate", (v: RoomVisibility) => {
+      handlers?.onVisibility(v);
+    });
     built.on("RemovedFromRoom", (removedFrom: string) => {
       if (removedFrom !== roomId) return;
       const removed = handlers;

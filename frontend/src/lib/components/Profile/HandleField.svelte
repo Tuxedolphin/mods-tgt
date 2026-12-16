@@ -61,6 +61,7 @@
   <label class="input">
     <span class="opacity-60">@</span>
     <input
+      aria-label="Your handle"
       type="text"
       autocomplete="username"
       autocapitalize="none"

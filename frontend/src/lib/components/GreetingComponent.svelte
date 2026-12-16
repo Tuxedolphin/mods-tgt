@@ -8,4 +8,4 @@
   });
 </script>
 
-<div class="text-xl font-semibold text-ellipsis">Welcome, {handle}</div>
+<h1 class="text-xl font-semibold text-ellipsis">Welcome, {handle}</h1>

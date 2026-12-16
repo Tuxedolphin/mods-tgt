@@ -9,6 +9,7 @@
   import type { Placement } from "$lib/timetable/layout";
   import type { GridLesson } from "$lib/timetable/week";
   import { modifyModEntry } from "$lib/utils/format_db_information";
+  import { LESSON_TYPE_ABBREV } from "$lib/utils/nusmods_parser";
   import { default_colour_fallback } from "$lib/utils/formatting_utils";
 
   interface LessonBlockProps {
@@ -56,23 +57,6 @@
       .filter(Boolean)
       .join(" · "),
   );
-
-  // NUSMods' short forms, so lesson types fit in narrow columns
-  const SHORT_TYPES: Record<string, string> = {
-    Lecture: "LEC",
-    Tutorial: "TUT",
-    Laboratory: "LAB",
-    Recitation: "REC",
-    "Sectional Teaching": "SEC",
-    "Seminar-Style Module Class": "SEM",
-    "Design Lecture": "DLEC",
-    "Packaged Lecture": "PLEC",
-    "Packaged Tutorial": "PTUT",
-    "Tutorial Type 2": "TUT2",
-    "Tutorial Type 3": "TUT3",
-    Workshop: "WS",
-    "Mini-Project": "PROJ",
-  };
 
   function resetChoice() {
     $chooseModState = {
@@ -160,7 +144,7 @@
       {/if}
     </div>
     <div class="truncate text-[10px]">
-      {SHORT_TYPES[lesson.lesson.lessonType] ?? lesson.lesson.lessonType}
+      {LESSON_TYPE_ABBREV[lesson.lesson.lessonType] ?? lesson.lesson.lessonType}
       {lesson.lesson.classNo}
     </div>
     <div class="hidden truncate text-[10px] opacity-70 @[5rem]:block">
