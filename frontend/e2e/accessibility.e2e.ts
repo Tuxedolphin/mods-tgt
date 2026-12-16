@@ -41,7 +41,6 @@ for (const path of ["/login", "/register", "/forgot-password"]) {
     await page.waitForLoadState("networkidle");
     const { violations } = await new AxeBuilder({ page })
       .withTags(WCAG)
-
       .analyze();
     expect(
       violations.filter(
@@ -60,7 +59,6 @@ for (const path of ["/home", "/shared", "/me", "/settings", "planner"]) {
     await page.waitForLoadState("networkidle");
     const { violations } = await new AxeBuilder({ page })
       .withTags(WCAG)
-
       .analyze();
     expect(
       violations.filter(
@@ -69,6 +67,21 @@ for (const path of ["/home", "/shared", "/me", "/settings", "planner"]) {
     ).toEqual([]);
   });
 }
+
+test("a shared planner with the module search open has no serious accessibility issues", async ({
+  page,
+}) => {
+  await logIn(page);
+  await page.goto(`/planner/${state().sharedId}`);
+  await page.getByRole("combobox", { name: "Add a module" }).fill("cs");
+  await expect(page.getByRole("option").first()).toBeVisible();
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(WCAG)
+    .analyze();
+  expect(
+    violations.filter((v) => v.impact === "serious" || v.impact === "critical"),
+  ).toEqual([]);
+});
 
 test("dark mode keeps text readable", async ({ page }) => {
   await logIn(page);

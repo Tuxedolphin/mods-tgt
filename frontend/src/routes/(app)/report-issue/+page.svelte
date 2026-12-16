@@ -3,7 +3,7 @@
 </script>
 
 <PageHeading title="Report an issue" />
-<hr class="my-2 h-px border-0 bg-gray-200" />
+<hr class="my-2 border-base-300" />
 
 <p class="">
   We're sorry to hear that you've faced an issue. You may report it using the

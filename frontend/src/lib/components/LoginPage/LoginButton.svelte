@@ -1,7 +1,7 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
-  import { currentWorkingTimetable } from "$lib/shared/shared.svelte";
+  import { safeReturnPath } from "$lib/utils/redirect";
   import { get_user_info, login_to_db } from "$lib/utils/db_operations";
 
   interface LoginButtonProps {
@@ -42,19 +42,7 @@
         }
       }
 
-      if (urlParams.get("action") === "redirect") {
-        currentWorkingTimetable.reset();
-        const tt_id = urlParams.get("tt_id")!;
-        goto(
-          resolve("/(app)/planner/[timetable_id]", {
-            timetable_id: tt_id,
-          }),
-        );
-
-        return;
-      }
-
-      goto(resolve("/home"));
+      await goto(safeReturnPath(urlParams.get("next")) ?? resolve("/home"));
     } else {
       errorMessage = result.error;
     }
@@ -62,6 +50,6 @@
   }
 </script>
 
-<button class="btn mt-4 btn-neutral" type="submit" disabled={loading}>
-  {loading ? "Logging in…" : "Login"}
+<button class="btn mt-4 btn-primary" type="submit" disabled={loading}>
+  {loading ? "Logging in…" : "Log in"}
 </button>

@@ -11,6 +11,8 @@ export interface E2EState {
   crowdedId: string;
   /** An empty timetable the tests may change freely. */
   spareId: string;
+  /** A public-edit room where the owner and a friend both take MA1521 Lecture 1. */
+  sharedId: string;
 }
 
 export const state = (): E2EState =>

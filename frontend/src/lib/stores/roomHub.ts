@@ -72,6 +72,9 @@ export function createRoomHub() {
       .withUrl(`${PUBLIC_DB_LINK.replace(/\/?$/, "/")}hubs/room`, {
         // Called before every connection attempt, including reconnects, so it never goes stale
         accessTokenFactory: async () => (await getAccessToken()) ?? "",
+        // The server and tunnel both speak WebSockets, so the negotiate round trip only adds latency
+        transport: signalR.HttpTransportType.WebSockets,
+        skipNegotiation: true,
       })
       .configureLogging(signalR.LogLevel.Error)
       .withAutomaticReconnect()

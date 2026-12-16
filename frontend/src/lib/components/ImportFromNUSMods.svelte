@@ -1,158 +1,143 @@
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
+  import GenericDialog from "$lib/components/GenericDialog.svelte";
+  import NusModsLinkField from "$lib/components/NusModsLinkField.svelte";
   import {
     currentUserInformation,
-    timetable_list_should_be_refreshed,
+    refreshTimetableLists,
   } from "$lib/shared/shared.svelte";
   import {
     create_empty_timetable,
     put_timetable_by_id,
   } from "$lib/utils/db_operations";
   import {
+    default_colour_fallback,
     format_AY_name,
-    format_semester_name,
+    planningDefaults,
   } from "$lib/utils/formatting_utils";
-  import { parse_mods_link } from "$lib/utils/nusmods_parser";
-  import GenericDialog from "../../routes/(app)/GenericDialog.svelte";
+  import { readShareLink } from "$lib/utils/nusmods_parser";
 
-  // svelte-ignore non_reactive_update
-  // oxlint-disable-next-line no-unassigned-vars
-  let dialog: HTMLDialogElement;
-  let timetable_name = $state("");
+  const { children }: { children: Snippet } = $props();
+
+  const id = $props.id();
+  const defaults = planningDefaults();
+  let dialog: HTMLDialogElement | undefined = $state();
+  let name = $state("");
+  let academicYear = $state(defaults.academicYear);
+  let link = $state("");
   let error = $state("");
-  let save_error = $state("");
-  let sucess_text = $state("");
-  let second_click = $state(false);
-  let academic_year = $state("2026-2027");
-  let share_link = $state("");
-  let { children } = $props();
-  async function create_new_empty_timetable() {
-    error = save_error = "";
-    const parsed_result = parse_mods_link(
-      share_link,
-      $currentUserInformation.colour!,
-    );
+  let busy = $state(false);
 
-    if (parsed_result.isErr()) {
-      error = parsed_result.error;
-      return;
-    }
+  const result = $derived(
+    link.trim()
+      ? readShareLink(
+          link,
+          $currentUserInformation.colour ?? default_colour_fallback,
+        )
+      : undefined,
+  );
 
-    const { mods_info, semester_no, no_mods_detected } = parsed_result.value;
-
-    // The first click only previews what was detected; the second one saves
-    if (!second_click) {
-      second_click = true;
-      sucess_text = `Managed to detect ${no_mods_detected} mods for ${format_semester_name(semester_no)} (${format_AY_name(academic_year)})`;
-      return;
-    }
-
-    const created = await create_empty_timetable(
-      timetable_name,
-      semester_no,
-      academic_year,
-    );
-    if (created.isErr()) {
-      save_error = created.error;
-      return;
-    }
-
-    const timetable = created.value;
-    const imported = await put_timetable_by_id(timetable.id, {
-      academicYear: academic_year,
-      createdAt: timetable.createdAt,
-      id: timetable.id,
-      name: timetable.name,
-      metaData: mods_info,
-      semester: semester_no,
-    });
-    if (imported.isErr()) {
-      // The empty timetable exists already, so show it in the list
-      timetable_list_should_be_refreshed.set(true);
-      save_error = `The timetable was created, but its modules couldn't be added: ${imported.error}`;
-      return;
-    }
-
-    reset();
-    dialog.close();
-    goto(
-      resolve("/(app)/planner/[timetable_id]", { timetable_id: timetable.id }),
-    );
+  function open() {
+    name = link = error = "";
+    dialog?.showModal();
   }
 
-  function reset() {
-    error = save_error = sucess_text = "";
-    second_click = false;
+  async function importTimetable(event: SubmitEvent) {
+    event.preventDefault();
+    if (busy || !result?.isOk()) return;
+    const { semester, modules } = result.value;
+    busy = true;
+    error = "";
+    try {
+      const created = await create_empty_timetable(
+        name.trim(),
+        semester,
+        academicYear,
+      );
+      if (created.isErr()) {
+        error = created.error;
+        return;
+      }
+      const timetable = created.value;
+      const imported = await put_timetable_by_id(timetable.id, {
+        academicYear,
+        createdAt: timetable.createdAt,
+        id: timetable.id,
+        name: timetable.name,
+        metaData: modules,
+        semester,
+      });
+      if (imported.isErr()) {
+        // The empty timetable exists already, so show it in the list
+        refreshTimetableLists();
+        error = `The timetable was created, but its modules couldn't be added: ${imported.error}`;
+        return;
+      }
+      dialog?.close();
+      await goto(
+        resolve("/(app)/planner/[timetable_id]", {
+          timetable_id: timetable.id,
+        }),
+      );
+    } finally {
+      busy = false;
+    }
   }
 </script>
 
 <!-- Callers pass a real button; this only catches its click -->
 <!-- svelte-ignore a11y_click_events_have_key_events -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="contents" onclick={() => dialog.showModal()}>
+<div class="contents" onclick={open}>
   {@render children()}
 </div>
 
-<GenericDialog
-  bind:dialog
-  closeHandler={() => {
-    reset();
-  }}
->
+<GenericDialog bind:dialog label="Import from NUSMods">
   <h3 class="text-lg font-bold">Import from NUSMods</h3>
-
-  <h3 class="text-error-text">
-    Importing from NUSMods Share Link is currently work in progress, please
-    check any errors after the import is complete!
-  </h3>
-  <p class="py-4">Timetable name</p>
-  <input class="input" bind:value={timetable_name} />
-
-  <p class="py-4">Academic year (must match the one in NUSMods)</p>
-  <select class="select" bind:value={academic_year}>
-    <option>2026-2027</option>
-    <option>2025-2026</option>
-    <option>2024-2025</option>
-  </select>
-
-  <p class="py-4">NUSMods share link</p>
-  <input class="input" bind:value={share_link} />
-  {#if error}
-    <div class="text-error-text">
-      <p>Couldn't read the share link:</p>
-      <p>Problem: {error}</p>
-      <p>
-        Do also note that this feature is currently work in progress. It may
-        have issues reading certain NUSMods Share links.
-      </p>
+  <form class="mt-4 flex flex-col gap-4" onsubmit={importTimetable}>
+    <NusModsLinkField bind:link {result} />
+    <div class="grid gap-3 sm:grid-cols-2">
+      <div class="flex flex-col gap-1">
+        <label for="{id}-name" class="text-sm font-medium">Name</label>
+        <input
+          id="{id}-name"
+          class="input w-full"
+          placeholder="e.g. Year 2, semester 1"
+          maxlength="100"
+          required
+          bind:value={name}
+        />
+      </div>
+      <div class="flex flex-col gap-1">
+        <label for="{id}-year" class="text-sm font-medium">Academic year</label>
+        <select id="{id}-year" class="select w-full" bind:value={academicYear}>
+          {#each defaults.academicYears as year (year)}
+            <option value={year}>{format_AY_name(year)}</option>
+          {/each}
+        </select>
+      </div>
     </div>
-  {/if}
 
-  {#if save_error}
-    <p class="text-error-text">{save_error}</p>
-  {/if}
+    {#if error}
+      <p role="alert" class="text-sm text-error-text">{error}</p>
+    {/if}
 
-  {#if sucess_text}
-    <div class="text-success-text">
-      <p>The share link looks good.</p>
-      <p>{sucess_text}</p>
-      <p>Press Create timetable again to confirm.</p>
+    <div class="modal-action mt-0">
+      <button
+        type="button"
+        class="btn btn-ghost"
+        onclick={() => dialog?.close()}>Cancel</button
+      >
+      <button
+        type="submit"
+        class="btn btn-primary"
+        disabled={busy || !result?.isOk()}
+      >
+        {#if busy}<span class="loading loading-xs loading-spinner"></span>{/if}
+        Import
+      </button>
     </div>
-  {/if}
-
-  <div class="modal-action">
-    <!-- if there is a button in form, it will close the modal -->
-    <button class="btn btn-primary" onclick={() => create_new_empty_timetable()}
-      >Create timetable</button
-    >
-    <button
-      class="btn btn-error"
-      onclick={() => {
-        reset();
-
-        dialog.close();
-      }}>Cancel</button
-    >
-  </div>
+  </form>
 </GenericDialog>

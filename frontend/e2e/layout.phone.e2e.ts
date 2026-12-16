@@ -14,13 +14,17 @@ test("home lists timetables as cards without sideways scrolling", async ({
   expect(await fitsScreen(page)).toBe(true);
 });
 
-test("a crowded day stays readable and only the grid scrolls", async ({
-  page,
-}) => {
+test("a phone shows one crowded day at a time, readably", async ({ page }) => {
   await logIn(page);
   await page.goto(`/planner/${state().crowdedId}`);
+  const monday = page
+    .getByRole("group", { name: "Day" })
+    .getByRole("button", { name: /^Mon/ });
+  await monday.click();
+  await expect(monday).toHaveAttribute("aria-pressed", "true");
   const lessons = page.locator("button[title*='·']");
-  await expect(lessons).toHaveCount(20);
+  // Every class in the fixture meets on Monday; some also meet later in the week
+  await expect(lessons).toHaveCount(15);
   const widths = await lessons.evaluateAll((els) =>
     els.map((e) => e.getBoundingClientRect().width),
   );

@@ -58,7 +58,8 @@
 
 <svelte:head><title>Choose a new password · Mods Together</title></svelte:head>
 
-<ModTogetherHero>
+<!-- Someone resetting a password may still be signed in here; staying put lets them finish -->
+<ModTogetherHero attempt_redirect={false}>
   <form onsubmit={submit}>
     <fieldset
       class="fieldset w-xs rounded-box border border-base-300 bg-base-200 p-4"

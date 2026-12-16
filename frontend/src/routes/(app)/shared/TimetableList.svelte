@@ -2,7 +2,8 @@
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
   import {
-    timetable_list_should_be_refreshed,
+    currentWorkingTimetable,
+    refreshTimetableLists,
     currentUserInformation,
   } from "$lib/shared/shared.svelte";
   import {
@@ -14,7 +15,7 @@
     format_semester_name,
   } from "$lib/utils/formatting_utils";
   import { Pencil, Trash2 } from "@lucide/svelte";
-  import GenericDialog from "../GenericDialog.svelte";
+  import GenericDialog from "$lib/components/GenericDialog.svelte";
   import { notify } from "$lib/stores/toasts";
   import type { SharedTimetableSummaryResponse } from "$lib/types/db_raw_types";
 
@@ -23,6 +24,7 @@
   let new_tt_name = $state("");
   let edit_error = $state("");
   let deletion_dialog: HTMLDialogElement | undefined = $state();
+  let busy = $state(false);
   let editing_dialog: HTMLDialogElement | undefined = $state();
   interface TimetableListProps {
     editing_allowed: boolean;
@@ -157,8 +159,11 @@
   role="alertdialog"
   label="Delete timetable"
 >
-  <h3 class="text-lg font-bold">Delete '{selected_timetable_name}'?</h3>
-  <p class="py-4">This can't be undone.</p>
+  <h3 class="text-lg font-bold">Delete “{selected_timetable_name}”?</h3>
+  <p class="py-4">
+    Anyone you shared it with loses access too, along with the classes they
+    added to it. This can't be undone.
+  </p>
 
   <div class="modal-action">
     <!-- In a modal, focus should start on the safe choice (MDN <dialog>) -->
@@ -168,16 +173,25 @@
     >
     <button
       class="btn btn-error"
+      disabled={busy}
       onclick={async () => {
+        busy = true;
         const deleted = await delete_timetable_by_id(selected_timetable_id);
+        busy = false;
         deletion_dialog?.close();
         if (deleted.isErr()) {
           notify.error(deleted.error);
           return;
         }
-        notify.success(`Deleted '${selected_timetable_name}'.`);
-        timetable_list_should_be_refreshed.set(true);
-      }}>Delete</button
+        // The Planner tab reopens the last timetable, which no longer exists
+        if ($currentWorkingTimetable.timetable_id === selected_timetable_id) {
+          currentWorkingTimetable.reset();
+        }
+        notify.success(`Deleted “${selected_timetable_name}”.`);
+        refreshTimetableLists();
+      }}
+      >{#if busy}<span class="loading loading-xs loading-spinner"></span>{/if}
+      Delete</button
     >
   </div>
 </GenericDialog>
@@ -188,28 +202,40 @@
     method="dialog"
     onsubmit={async (e) => {
       e.preventDefault();
+      if (busy) return;
       edit_error = "";
-      const edit = await rename_tt_by_id(selected_timetable_id, new_tt_name);
+      busy = true;
+      const edit = await rename_tt_by_id(
+        selected_timetable_id,
+        new_tt_name.trim(),
+      );
+      busy = false;
       if (edit.isErr()) {
         edit_error = edit.error;
         return;
       }
       editing_dialog?.close();
-      timetable_list_should_be_refreshed.set(true);
+      refreshTimetableLists();
     }}
   >
-    <h3 class="text-lg font-bold">Rename '{selected_timetable_name}'</h3>
+    <h3 class="text-lg font-bold">Rename “{selected_timetable_name}”</h3>
     <!-- svelte-ignore a11y_autofocus -->
     <label class="floating-label mt-4">
       <span>New name</span>
-      <input class="input w-full" bind:value={new_tt_name} autofocus required />
+      <input
+        class="input w-full"
+        bind:value={new_tt_name}
+        maxlength="100"
+        autofocus
+        required
+      />
     </label>
     <p class="text-error-text" role="alert">{edit_error}</p>
     <div class="modal-action">
       <button type="button" class="btn" onclick={() => editing_dialog?.close()}
         >Cancel</button
       >
-      <button class="btn btn-primary">Rename</button>
+      <button class="btn btn-primary" disabled={busy}>Rename</button>
     </div>
   </form>
 </GenericDialog>

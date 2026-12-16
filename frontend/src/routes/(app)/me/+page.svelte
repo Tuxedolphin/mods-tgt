@@ -19,17 +19,19 @@
     update_user_preferences,
     update_user_profile,
   } from "$lib/utils/db_operations";
-  import GenericDialog from "../GenericDialog.svelte";
+  import GenericDialog from "$lib/components/GenericDialog.svelte";
   import ProfilePictureChangeComponent from "../ProfilePictureChangeComponent.svelte";
   import HandleField from "$lib/components/Profile/HandleField.svelte";
   import { colours } from "$lib/utils/formatting_utils";
 
-  let current_user_info = $state({} as Profile);
+  let current_user_info: Profile | undefined = $state();
 
-  let loading = $state(false);
+  // Each form has its own busy flag, so saving a name doesn't lock the password form
+  let saving = $state(false);
+  let changing_password = $state(false);
+  let deleting = $state(false);
   let confirm_delete = $state("");
-  // svelte-ignore non_reactive_update
-  let change_image_dialog: HTMLDialogElement;
+  let change_image_dialog: HTMLDialogElement | undefined = $state();
 
   let delete_error = $state("");
 
@@ -52,8 +54,9 @@
   let old_password = $state("");
   let new_password = $state("");
   async function update_password() {
+    if (changing_password) return;
     password_error = password_success = "";
-    loading = true;
+    changing_password = true;
     const result = await update_user_password(old_password, new_password);
 
     if (result.isOk()) {
@@ -62,23 +65,24 @@
     } else {
       password_error = result.error;
     }
-    loading = false;
+    changing_password = false;
   }
 
   async function update_account() {
+    if (!current_user_info || saving || handle_invalid) return;
     save_error = "";
-    loading = true;
+    saving = true;
     const change = await update_user_profile(current_user_info);
     if (change.isErr()) {
       save_error = change.error;
-      loading = false;
+      saving = false;
       return;
     }
 
     const change_preferences = await update_user_preferences(current_user_info);
     // Refetch either way so the header shows whatever was actually saved
     await get_user_info();
-    loading = false;
+    saving = false;
 
     if (change_preferences.isErr()) {
       notify.error(
@@ -95,157 +99,204 @@
   );
 
   async function delete_account() {
-    if (!handleConfirmed) return;
+    if (!handleConfirmed || deleting) return;
     delete_error = "";
-    loading = true;
+    deleting = true;
     const result = await delete_user();
 
     if (result.isOk()) {
       const username = get(currentUserInformation).username;
       clearUserData();
-      goto(resolve(`/forget-me-not?user=${username}`));
+      // Passed as navigation state, not in the URL, so nobody can link to a fake goodbye
+      goto(resolve("/forget-me-not"), {
+        state: { farewellName: username ?? "" },
+      });
     } else {
       delete_error = result.error;
     }
-    loading = false;
+    deleting = false;
   }
+
+  const submit = (action: () => Promise<void>) => (e: SubmitEvent) => {
+    e.preventDefault();
+    void action();
+  };
 </script>
 
+<svelte:head><title>Profile · Mods Together</title></svelte:head>
+
 <PageHeading title="Profile" />
-<hr class="my-2 h-px border-0 bg-gray-200" />
+<hr class="my-2 border-base-300" />
 
-<fieldset class="fieldset flex">
-  <div class="relative">
-    <UserAvatarComponent size={128}></UserAvatarComponent>
+<div class="relative w-fit">
+  <UserAvatarComponent size={128}></UserAvatarComponent>
+  <button
+    type="button"
+    class="btn absolute right-1 bottom-0 btn-circle btn-primary"
+    aria-label="Change profile picture"
+    title="Change profile picture"
+    onclick={() => change_image_dialog?.showModal()}
+  >
+    <Pencil class="size-4" aria-hidden="true" />
+  </button>
+</div>
+
+{#if current_user_info}
+  <form class="flex flex-col" onsubmit={submit(update_account)}>
+    <fieldset class="fieldset">
+      <label class="fieldset-legend" for="me-name">Your name</label>
+      <input
+        id="me-name"
+        type="text"
+        class="input"
+        autocomplete="name"
+        required
+        maxlength="50"
+        bind:value={current_user_info.username}
+      />
+    </fieldset>
+
+    <HandleField
+      bind:value={current_user_info.handle!}
+      bind:invalid={handle_invalid}
+    />
+
+    <fieldset class="fieldset">
+      <legend class="fieldset-legend">Favourite colour</legend>
+      <div class="grid max-w-xs grid-cols-8 gap-1">
+        {#each colours as colour (colour)}
+          <button
+            type="button"
+            aria-label={colour.slice(3, colour.lastIndexOf("-"))}
+            aria-pressed={current_user_info.colour === colour}
+            onclick={() => {
+              current_user_info!.colour = colour;
+            }}
+            class="flex items-center justify-around {colour} h-8 w-8 rounded-4xl text-black"
+          >
+            {#if current_user_info.colour === colour}
+              <Check aria-hidden="true"></Check>
+            {/if}
+          </button>
+        {/each}
+      </div>
+    </fieldset>
+
+    <div role="alert">
+      {#if save_error}<p class="text-sm text-error-text">{save_error}</p>{/if}
+    </div>
     <button
-      class="absolute right-1 bottom-0 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-primary"
-      aria-label="Change profile picture"
-      onclick={() => change_image_dialog.showModal()}
+      type="submit"
+      class="btn mt-2 max-w-xs btn-primary"
+      disabled={saving || handle_invalid}
     >
-      <Pencil class="h-4 w-4" />
+      {#if saving}<span class="loading loading-xs loading-spinner"></span>{/if}
+      Save changes
     </button>
-  </div>
-</fieldset>
-
-<fieldset class="fieldset">
-  <legend class="fieldset-legend">Your name</legend>
-  <input
-    type="text"
-    class="input"
-    aria-label="Your name"
-    autocomplete="name"
-    bind:value={current_user_info.username}
-  />
-</fieldset>
-
-<HandleField
-  bind:value={current_user_info.handle!}
-  bind:invalid={handle_invalid}
-/>
-{#if save_error}
-  <p class="text-sm text-error-text">{save_error}</p>
-{/if}
-
-<fieldset class="fieldset">
-  <legend class="fieldset-legend">Favourite colour</legend>
-  <div class="grid max-w-xs grid-cols-8 gap-1">
-    {#each colours as colour (colour)}
-      <button
-        aria-label={colour.slice(3, colour.lastIndexOf("-"))}
-        aria-pressed={current_user_info.colour === colour}
-        onclick={() => {
-          current_user_info.colour = colour;
-        }}
-        class="flex items-center justify-around {colour} h-8 w-8 rounded-4xl text-black"
-      >
-        {#if current_user_info.colour === colour}
-          <Check></Check>
-        {/if}
-      </button>
+  </form>
+{:else}
+  <div
+    role="status"
+    aria-label="Loading your profile"
+    class="mt-4 flex flex-col gap-3"
+  >
+    {#each { length: 3 }, i (i)}
+      <div class="h-4 w-24 skeleton"></div>
+      <div class="h-10 w-xs max-w-full skeleton"></div>
     {/each}
   </div>
-</fieldset>
-<fieldset class="fieldset">
-  <button
-    onclick={async () => {
-      await update_account();
-    }}
-    class="btn max-w-xs btn-primary"
-    disabled={loading || handle_invalid}>Save changes</button
-  >
-</fieldset>
+{/if}
 
 <h2 class="mt-10 text-xl font-semibold">Account security</h2>
-<hr class="my-2 h-px border-0 bg-gray-200" />
+<hr class="my-2 border-base-300" />
 
-<fieldset class="fieldset">
-  <legend class="fieldset-legend">Change password</legend>
-  <label class="label" for="current-password">Current password</label>
-  <input
-    id="current-password"
-    type="password"
-    class="input"
-    autocomplete="current-password"
-    bind:value={old_password}
-  />
+<form class="flex flex-col" onsubmit={submit(update_password)}>
+  <fieldset class="fieldset">
+    <legend class="fieldset-legend">Change password</legend>
+    <label class="label" for="current-password">Current password</label>
+    <input
+      id="current-password"
+      type="password"
+      class="input"
+      autocomplete="current-password"
+      required
+      bind:value={old_password}
+    />
 
-  <label class="label" for="new-password">New password</label>
-  <input
-    id="new-password"
-    type="password"
-    class="input"
-    autocomplete="new-password"
-    minlength="6"
-    bind:value={new_password}
-  />
+    <label class="label" for="new-password">New password</label>
+    <input
+      id="new-password"
+      type="password"
+      class="input"
+      autocomplete="new-password"
+      required
+      minlength="6"
+      aria-describedby="new-password-help"
+      bind:value={new_password}
+    />
+    <p id="new-password-help" class="text-xs text-base-content/80">
+      At least 6 characters.
+    </p>
+  </fieldset>
 
-  {#if password_error}
-    <p class="text-error-text">{password_error}</p>
-  {/if}
-
-  {#if password_success}
-    <p class="text-success-text">{password_success}</p>
-  {/if}
+  <div role="alert">
+    {#if password_error}<p class="text-sm text-error-text">
+        {password_error}
+      </p>{/if}
+  </div>
+  <div role="status">
+    {#if password_success}<p class="text-sm text-success-text">
+        {password_success}
+      </p>{/if}
+  </div>
   <button
-    onclick={async () => {
-      await update_password();
-    }}
-    class="btn max-w-xs btn-primary"
-    disabled={loading}>Change password</button
+    type="submit"
+    class="btn mt-2 max-w-xs btn-primary"
+    disabled={changing_password}
   >
-</fieldset>
+    {#if changing_password}<span class="loading loading-xs loading-spinner"
+      ></span>{/if}
+    Change password
+  </button>
+</form>
 
 <h2 class="mt-10 border-l-4 border-error pl-2 text-xl font-semibold">
-  Danger zone
+  Delete account
 </h2>
-<hr class="my-2 h-px border-0 bg-gray-200" />
+<hr class="my-2 border-base-300" />
 
-<fieldset class="fieldset">
-  <legend class="fieldset-legend">Confirm your handle</legend>
-  <input
-    aria-label="Type your handle to confirm"
-    type="text"
-    class="input"
-    placeholder="Type your handle"
-    bind:value={confirm_delete}
-  />
-  <p class="text-error-text">{delete_error}</p>
-  <p class="label text-wrap">
-    We're sorry to see you go. To delete your account, type your handle ({$currentUserInformation.handle})
-    and press the delete button
+<form class="flex flex-col" onsubmit={submit(delete_account)}>
+  <p class="max-w-prose text-sm">
+    This deletes your profile and every timetable you own, including shared
+    ones. It can't be undone.
   </p>
-</fieldset>
-<fieldset class="fieldset">
+  <fieldset class="fieldset">
+    <label class="fieldset-legend" for="confirm-delete"
+      >Type your handle, {$currentUserInformation.handle}, to confirm</label
+    >
+    <input
+      id="confirm-delete"
+      type="text"
+      class="input"
+      autocomplete="off"
+      autocapitalize="none"
+      spellcheck="false"
+      bind:value={confirm_delete}
+    />
+  </fieldset>
+  <div role="alert">
+    {#if delete_error}<p class="text-sm text-error-text">{delete_error}</p>{/if}
+  </div>
   <button
-    onclick={async () => {
-      await delete_account();
-    }}
-    class="btn max-w-xs btn-error"
-    disabled={loading || !handleConfirmed}>Delete my account</button
+    type="submit"
+    class="btn mt-2 max-w-xs btn-error"
+    disabled={deleting || !handleConfirmed}
   >
-</fieldset>
+    {#if deleting}<span class="loading loading-xs loading-spinner"></span>{/if}
+    Delete my account
+  </button>
+</form>
 
-<GenericDialog bind:dialog={change_image_dialog}>
-  <ProfilePictureChangeComponent parentDialog={change_image_dialog}
-  ></ProfilePictureChangeComponent>
+<GenericDialog bind:dialog={change_image_dialog} label="Change profile picture">
+  <ProfilePictureChangeComponent ondone={() => change_image_dialog?.close()} />
 </GenericDialog>

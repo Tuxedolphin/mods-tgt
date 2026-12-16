@@ -30,9 +30,7 @@ describe("HandleField", () => {
   it("says nothing until the user types", async () => {
     render(HandleField, { value: "taken-by-me" });
     await new Promise((r) => setTimeout(r, 600));
-    expect(document.querySelector("#handle-status")?.textContent?.trim()).toBe(
-      "",
-    );
+    expect(document.querySelector("[aria-live]")?.textContent?.trim()).toBe("");
   });
 
   it("explains why a handle can't be used", async () => {

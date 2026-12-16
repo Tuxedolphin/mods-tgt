@@ -1,4 +1,5 @@
 import { writable } from "svelte/store";
+import { SYSTEM_THEME } from "$lib/theme/theme.svelte";
 import { goto } from "$app/navigation";
 import { resolve } from "$app/paths";
 import { persisted } from "svelte-persisted-store";
@@ -16,9 +17,10 @@ export const currentlySelectedMods = persisted(
   },
 );
 
-export const timetable_list_should_be_refreshed = writable(false);
-
-export const users_to_hide = writable([] as string[]);
+/** Bumped to make the timetable lists on Home and Shared with me load again. */
+export const timetableListVersion = writable(0);
+export const refreshTimetableLists = () =>
+  timetableListVersion.update((n) => n + 1);
 
 /** How the planner grid is colouring lessons, so module lists can show matching swatches. */
 export const grid_colour_mode = writable<"module" | "person">("module");
@@ -29,7 +31,7 @@ export const currentUserInformation = persisted("clrsnus", {
   avatarUrl: null,
   handle: null,
   colour: null,
-  defaultTheme: "winter",
+  defaultTheme: SYSTEM_THEME,
 } as Profile);
 
 export const currentWorkingTimetable = persisted(
@@ -69,9 +71,15 @@ export function clearUserData() {
 }
 
 /** Forgets the user and opens the login page with a notice. */
-export async function sendToLogin(message: string) {
+/** Signs out locally and opens the login page, which brings the user back here afterwards. */
+export async function sendToLogin(
+  message: string,
+  { returnHere = true }: { returnHere?: boolean } = {},
+) {
   clearUserData();
+  const here = window.location.pathname + window.location.search;
+  const next = returnHere ? `?next=${encodeURIComponent(here)}` : "";
   await goto(
-    `${resolve("/login")}#info_message=${encodeURIComponent(message)}`,
+    `${resolve("/login")}${next}#info_message=${encodeURIComponent(message)}`,
   );
 }

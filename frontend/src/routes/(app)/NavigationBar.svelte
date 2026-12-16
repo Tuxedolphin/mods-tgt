@@ -8,12 +8,11 @@
     UserRound,
   } from "@lucide/svelte";
   import mods_tgt_header from "$lib/assets/mods_tgt_header.png?enhanced";
-  import type { LayoutProps } from "../$types";
+  import type { Snippet } from "svelte";
   import NavItemLargeScreen from "./NavItemLargeScreen.svelte";
   import UserAvatar from "./UserAvatar.svelte";
 
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  let { children }: LayoutProps = $props();
+  let { children }: { children: Snippet } = $props();
 
   import { resolve } from "$app/paths";
   import {
@@ -29,26 +28,33 @@
   // There is no planner index page, so go back to the last timetable opened
   const planner_path = $derived(
     $currentWorkingTimetable.timetable_id
-      ? `/planner/${$currentWorkingTimetable.timetable_id}`
-      : "/home",
+      ? resolve("/(app)/planner/[timetable_id]", {
+          timetable_id: $currentWorkingTimetable.timetable_id,
+        })
+      : resolve("/(app)/home"),
   );
   const navigation_items: NavigationItemProp[] = $derived([
-    { icon: House, title: "Home", path: "/home" },
+    { icon: House, title: "Home", path: resolve("/(app)/home") },
     {
       icon: Calendar1,
       title: "Planner",
       path: planner_path,
-      match: "/planner",
+      match: resolve("/(app)/planner"),
     },
-    { icon: Share2, title: "Shared with me", path: "/shared" },
-    { icon: UserRound, title: "Profile", path: "/me" },
-    { icon: Settings2, title: "Settings", path: "/settings" },
-    { icon: Heart, title: "Support", path: "/support" },
+    {
+      icon: Share2,
+      title: "Shared with me",
+      short: "Shared",
+      path: resolve("/(app)/shared"),
+    },
+    { icon: UserRound, title: "Profile", path: resolve("/(app)/me") },
+    { icon: Settings2, title: "Settings", path: resolve("/(app)/settings") },
+    { icon: Heart, title: "Support", path: resolve("/(app)/support") },
   ]);
 </script>
 
 <div class="flex min-h-screen flex-col">
-  <div class="grow-0 bg-base-200 px-2 shadow-sm md:px-0">
+  <div class="grow-0 bg-base-200 px-4 shadow-sm">
     <div class="container mx-auto flex justify-between">
       <div class="flex items-center">
         <a href={resolve("/(app)/home")} aria-label="Mods Together home">
@@ -69,23 +75,23 @@
     <div>
       <nav
         aria-label="Main"
-        class="flex w-full items-center justify-between px-2 pt-1 md:hidden"
+        class="flex w-full items-center justify-between pt-1 md:hidden"
       >
-        {#each navigation_items as item}
+        {#each navigation_items as item (item.title)}
           <NavItemLargeScreen information={item}></NavItemLargeScreen>
         {/each}
       </nav>
     </div>
   </div>
 
-  <div class="container mx-auto grow px-2 md:px-0">
+  <div class="container mx-auto grow px-4">
     <div class="flex w-full flex-col">
       <div class="flex grow">
         <nav
           aria-label="Main"
-          class="mt-4 hidden w-4 flex-col gap-1 md:flex md:min-w-16 xl:min-w-48"
+          class="mt-4 hidden w-4 flex-col gap-1 md:flex md:min-w-16 lg:min-w-48"
         >
-          {#each navigation_items as item}
+          {#each navigation_items as item (item.title)}
             <NavItemLargeScreen information={item}></NavItemLargeScreen>
           {/each}
         </nav>

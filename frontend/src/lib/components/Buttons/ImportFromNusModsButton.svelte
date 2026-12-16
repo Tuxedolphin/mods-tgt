@@ -1,125 +1,89 @@
 <script lang="ts">
+  import GenericDialog from "$lib/components/GenericDialog.svelte";
+  import NusModsLinkField from "$lib/components/NusModsLinkField.svelte";
   import { roomHub } from "$lib/stores/roomHub";
   import type { TimetablePostTemplate } from "$lib/types/db_raw_types";
-  import {
-    format_AY_name,
-    format_semester_name,
-  } from "$lib/utils/formatting_utils";
-  import { parse_mods_link } from "$lib/utils/nusmods_parser";
-  import GenericDialog from "../../../routes/(app)/GenericDialog.svelte";
+  import { readShareLink } from "$lib/utils/nusmods_parser";
 
-  interface AddFromOtherTimetablesButtonProps {
+  interface ImportFromNusModsButtonProps {
     acad_year: string;
     semester: number;
     current_timetable_id: string | undefined;
     timetable_name: string;
     user_favourite_colour: string;
   }
-
-  // svelte-ignore non_reactive_update
-  let dialog: HTMLDialogElement;
-  let share_link = $state("");
-  let error = $state("");
-  let sucess_text = $state("");
-  let second_click = $state(false);
-
-  let {
+  const {
     acad_year,
     current_timetable_id,
     timetable_name,
     semester,
     user_favourite_colour,
-  }: AddFromOtherTimetablesButtonProps = $props();
+  }: ImportFromNusModsButtonProps = $props();
 
-  function reset() {
-    error = sucess_text = share_link = "";
-    second_click = false;
+  let dialog: HTMLDialogElement | undefined = $state();
+  let link = $state("");
+  let busy = $state(false);
+
+  const result = $derived(
+    link.trim()
+      ? readShareLink(link, user_favourite_colour, semester)
+      : undefined,
+  );
+
+  async function importModules(event: SubmitEvent) {
+    event.preventDefault();
+    if (busy || !result?.isOk()) return;
+    busy = true;
+    try {
+      // Someone new to the room has no timetable in it until they add something
+      if (!current_timetable_id) {
+        const info_to_post: TimetablePostTemplate = {
+          academicYear: acad_year,
+          metaData: [],
+          name: timetable_name,
+          semester,
+        };
+        if (!(await roomHub.edit("CreateTimetable", info_to_post))) return;
+      }
+      // By now the prop holds the new timetable: the room sends it before CreateTimetable returns
+      const imported = await roomHub.edit(
+        "UpdateTimetable",
+        current_timetable_id,
+        { Name: timetable_name, MetaData: result.value.modules },
+      );
+      if (imported) dialog?.close();
+    } finally {
+      busy = false;
+    }
   }
 </script>
 
 <button
   class="btn btn-primary"
-  onclick={async () => {
-    reset();
-    dialog.showModal();
+  onclick={() => {
+    link = "";
+    dialog?.showModal();
   }}>Import from NUSMods</button
 >
 
-<GenericDialog
-  bind:dialog
-  closeHandler={() => {
-    reset();
-  }}
->
-  <div class="text-left">
-    <h3 class="text-lg font-bold">Import from NUSMods</h3>
-
-    <h3 class="text-error-text">
-      Importing from NUSMods Share Link is currently work in progress, please
-      check any errors after the import is complete!
-    </h3>
-
-    <p class="py-4">NUSMods share link</p>
-    <div class="flex w-full gap-1">
-      <input class="input w-full" bind:value={share_link} />
+<GenericDialog bind:dialog label="Import from NUSMods">
+  <h3 class="text-lg font-bold">Import from NUSMods</h3>
+  <form class="mt-4 flex flex-col gap-4 text-left" onsubmit={importModules}>
+    <NusModsLinkField bind:link {result} />
+    <div class="modal-action mt-0">
       <button
-        class="btn btn-primary"
-        onclick={async () => {
-          const parsed_result = parse_mods_link(
-            share_link,
-            user_favourite_colour,
-          );
-
-          if (second_click && parsed_result.isOk()) {
-            const { mods_info } = parsed_result.value;
-
-            if (!current_timetable_id) {
-              const info_to_post: TimetablePostTemplate = {
-                academicYear: acad_year,
-                metaData: [],
-                name: timetable_name,
-                semester: semester,
-              };
-              if (!(await roomHub.edit("CreateTimetable", info_to_post)))
-                return;
-            }
-
-            await roomHub.edit("UpdateTimetable", current_timetable_id, {
-              Name: timetable_name,
-              MetaData: mods_info,
-            });
-            reset();
-          }
-
-          if (parsed_result.isOk()) {
-            second_click = true;
-
-            sucess_text = `Managed to detect ${parsed_result.value.no_mods_detected} mods for ${format_semester_name(parsed_result.value.semester_no)} (${format_AY_name(acad_year)})`;
-          }
-
-          if (parsed_result.isErr()) {
-            error = parsed_result.error;
-          }
-        }}>Import</button
+        type="button"
+        class="btn btn-ghost"
+        onclick={() => dialog?.close()}>Cancel</button
       >
+      <button
+        type="submit"
+        class="btn btn-primary"
+        disabled={busy || !result?.isOk()}
+      >
+        {#if busy}<span class="loading loading-xs loading-spinner"></span>{/if}
+        Import
+      </button>
     </div>
-
-    {#if sucess_text}
-      <div class="text-success-text">
-        <p>The share link looks good.</p>
-        <p>{sucess_text}</p>
-        <p>Press Import again to confirm.</p>
-      </div>
-    {/if}
-    {#if error}
-      <div class="text-error-text">
-        <p>Couldn't read the share link:</p>
-        <p>Problem: {error}</p>
-        <p>
-          Do also note that this feature is currently work in progress. It may
-          have issues reading certain NUSMods Share links.
-        </p>
-      </div>
-    {/if}
-  </div>
+  </form>
 </GenericDialog>

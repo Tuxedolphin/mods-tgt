@@ -15,19 +15,18 @@
     ),
   );
 
-  let max_users_shown = 2;
+  const MAX_SHOWN = 2;
 </script>
 
-<div class="join flex">
-  {#each currently_online as profile, i}
-    {#if i < max_users_shown}
-      {#if profile.userId !== $currentUserInformation.userId && profile.isInRoom}
-        <UserAvatarComponent user_info={profile}></UserAvatarComponent>
-      {/if}
-    {:else}
-      <UserAvatarComponent
-        raw_text="+{currently_online.length - max_users_shown}"
-      ></UserAvatarComponent>
+{#if currently_online.length > 0}
+  <div class="flex -space-x-2" role="group" aria-label="Also here now">
+    {#each currently_online.slice(0, MAX_SHOWN) as profile (profile.userId)}
+      <span title={profile.username ?? profile.handle ?? ""}>
+        <UserAvatarComponent user_info={profile} />
+      </span>
+    {/each}
+    {#if currently_online.length > MAX_SHOWN}
+      <UserAvatarComponent raw_text="+{currently_online.length - MAX_SHOWN}" />
     {/if}
-  {/each}
-</div>
+  </div>
+{/if}

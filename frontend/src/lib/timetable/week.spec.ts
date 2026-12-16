@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { TimetableDetailedResponse } from "$lib/types/db_raw_types";
 import type { Module } from "$lib/types/modules";
-import { buildLessons, moduleColour, visibleDays, visibleHours } from "./week";
+import {
+  buildLessons,
+  moduleColours,
+  SHARED_LESSON_COLOUR,
+  visibleDays,
+  visibleHours,
+} from "./week";
 
 function slot(
   lessonType: string,
@@ -112,7 +118,7 @@ describe("buildLessons", () => {
       colourMode: "module",
     });
     expect(new Set(byModule.map((l) => l.colour)).size).toBe(2);
-    expect(byModule[0].colour).toBe(moduleColour(mine, "CS2100"));
+    expect(byModule[0].colour).toBe(moduleColours([mine]).get("CS2100"));
 
     const byPerson = buildLessons({
       timetables: [mine, friend],
@@ -120,9 +126,41 @@ describe("buildLessons", () => {
       semester: 1,
       colourMode: "person",
     });
-    expect(
-      byPerson.filter((l) => l.owner?.userId === "friend").map((l) => l.colour),
-    ).toEqual(["bg-red-400"]);
+    expect(byPerson.map((l) => [l.moduleCode, l.colour])).toEqual([
+      ["CS2100", "bg-emerald-400"],
+      ["MA1521", SHARED_LESSON_COLOUR],
+    ]);
+  });
+
+  it("draws a class several people take once, listing everyone", () => {
+    const lessons = buildLessons({
+      timetables: [friend, mine],
+      modules,
+      semester: 1,
+      colourMode: "module",
+      currentUserId: "me",
+    });
+    const shared = lessons.filter((l) => l.moduleCode === "MA1521");
+    expect(shared).toHaveLength(1);
+    expect(shared[0].owners.map((o) => o.profile.userId)).toEqual([
+      "friend",
+      "me",
+    ]);
+    // Clicking it changes the viewer's own copy
+    expect(shared[0].timetableId).toBe("t1");
+  });
+
+  it("keeps different classes of a module at the same time apart", () => {
+    const otherClass = timetable("t3", "other", "bg-sky-400", [
+      ["CS2100", "Tutorial", "27"],
+    ]);
+    const lessons = buildLessons({
+      timetables: [mine, otherClass],
+      modules,
+      semester: 1,
+      colourMode: "person",
+    });
+    expect(lessons.filter((l) => l.moduleCode === "CS2100")).toHaveLength(2);
   });
 
   it("adds the other classes of the lesson being changed as choices", () => {
@@ -214,5 +252,13 @@ describe("visible range", () => {
     });
     expect(visibleHours(lessons)).toEqual({ start: 8, end: 21 });
     expect(visibleDays(lessons)).toBe(6);
+  });
+});
+
+describe("moduleColours", () => {
+  it("gives a module the same colour in everyone's timetable", () => {
+    const colours = moduleColours([mine, friend]);
+    expect([...colours.keys()]).toEqual(["CS2100", "MA1521"]);
+    expect(colours.get("CS2100")).not.toBe(colours.get("MA1521"));
   });
 });

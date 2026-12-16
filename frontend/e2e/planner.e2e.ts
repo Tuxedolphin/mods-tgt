@@ -167,3 +167,148 @@ test("renaming from the list keeps the modules and updates an open planner", asy
     );
   }
 });
+
+test.describe("shared room", () => {
+  test.beforeEach(async ({ page }) => {
+    await logIn(page);
+    await page.goto(`/planner/${state().sharedId}`);
+  });
+
+  test("draws a class two people take once, naming both", async ({ page }) => {
+    // MA1521 Lecture 1 meets twice a week; both people take it
+    await expect(lessons(page)).toHaveCount(2);
+    await expect(lessons(page).first()).toHaveAttribute(
+      "title",
+      /You, E2E friend$/,
+    );
+  });
+
+  test("hides and shows a person's lessons", async ({ page }) => {
+    const people = page.getByRole("group", { name: "Show lessons for" });
+    await people.getByRole("button", { name: "E2E friend" }).click();
+    await expect(
+      people.getByRole("button", { name: "E2E friend" }),
+    ).toHaveAttribute("aria-pressed", "false");
+    await expect(lessons(page).first()).toHaveAttribute("title", /You$/);
+
+    await people.getByRole("button", { name: "You" }).click();
+    await expect(lessons(page)).toHaveCount(0);
+
+    await people.getByRole("button", { name: "Show everyone" }).click();
+    await expect(lessons(page).first()).toHaveAttribute(
+      "title",
+      /You, E2E friend$/,
+    );
+  });
+
+  test("lists everyone else's modules under the grid", async ({ page }) => {
+    const others = page.getByRole("region", { name: "Everyone else" });
+    await expect(others.getByText("E2E friend")).toBeVisible();
+    await expect(others.getByText("MA1521")).toBeVisible();
+  });
+});
+
+test("adds a module from the search box with the keyboard", async ({
+  page,
+}) => {
+  await resetSpare();
+  await logIn(page);
+  await page.goto(`/planner/${state().spareId}`);
+  await expect(lessons(page)).toHaveCount(2);
+
+  try {
+    const search = page.getByRole("combobox", { name: "Add a module" });
+    await search.fill("st23");
+    await expect(
+      page.getByRole("option", { name: /ST2334 Probability and Statistics/ }),
+    ).toBeVisible();
+    await search.press("ArrowDown");
+    await search.press("ArrowUp");
+    await search.press("Enter");
+
+    await expect(
+      page.getByRole("button", { name: "Remove ST2334" }),
+    ).toBeVisible();
+    await expect(search).toHaveValue("");
+    await expect(lessons(page).filter({ hasText: "ST2334" })).not.toHaveCount(
+      0,
+    );
+  } finally {
+    await resetSpare();
+  }
+});
+
+test("creates a timetable and copies another one into it", async ({ page }) => {
+  await resetSpare();
+  await logIn(page);
+  await page.goto("/home");
+  await page.getByRole("button", { name: "New timetable" }).click();
+  const dialog = page.getByRole("dialog", { name: "Create a timetable" });
+  await dialog.getByLabel("Name").fill("Copy target");
+  await dialog.getByLabel("Academic year").selectOption("2026-2027");
+  await dialog.getByLabel("Semester").selectOption("1");
+  await dialog.getByRole("button", { name: "Create" }).click();
+  await expect(page).toHaveURL(/\/planner\//);
+  const createdId = page.url().split("/").pop()!;
+
+  try {
+    await page
+      .getByRole("button", { name: "Copy from another timetable" })
+      .click();
+    const copy = page.getByRole("dialog", {
+      name: "Copy from another timetable",
+    });
+    const spare = copy.locator("option", { hasText: /^Spare ·/ });
+    await copy
+      .getByLabel("Timetable")
+      .selectOption((await spare.getAttribute("value"))!);
+    await copy.getByRole("button", { name: "Copy" }).click();
+    await expect(copy).toBeHidden();
+    await expect(lessons(page)).toHaveCount(2);
+  } finally {
+    await api(
+      `/timetable/${createdId}`,
+      { method: "DELETE" },
+      await apiLogIn(),
+    );
+  }
+});
+
+test("previews a NUSMods link before importing, and refuses the wrong semester", async ({
+  page,
+}) => {
+  await logIn(page);
+  await page.goto("/home");
+  await page.getByRole("button", { name: "Import from NUSMods" }).click();
+  const dialog = page.getByRole("dialog", { name: "Import from NUSMods" });
+  const link = dialog.getByLabel("NUSMods share link");
+
+  await link.fill("https://nusmods.link/abc");
+  await expect(dialog.getByText(/Short nusmods.link links/)).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Import" })).toBeDisabled();
+
+  await link.fill(
+    "https://nusmods.com/timetable/sem-1/share?CS2100=LEC:1,TUT:01&MA1521=LEC:1",
+  );
+  await expect(
+    dialog.getByText("Found 2 modules for Semester 1: CS2100, MA1521"),
+  ).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Import" })).toBeEnabled();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+});
+
+test("removing a module can be undone", async ({ page }) => {
+  await resetSpare();
+  await logIn(page);
+  await page.goto(`/planner/${state().spareId}`);
+  await expect(lessons(page)).toHaveCount(2);
+
+  await page.getByRole("button", { name: "Remove MA1521" }).click();
+  await expect(lessons(page)).toHaveCount(0);
+  await page
+    .getByRole("region", { name: "Notifications" })
+    .getByRole("button", { name: "Undo" })
+    .click();
+  await expect(lessons(page)).toHaveCount(2);
+});
