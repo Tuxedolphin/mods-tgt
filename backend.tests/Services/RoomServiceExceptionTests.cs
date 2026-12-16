@@ -145,4 +145,37 @@ public class RoomServiceExceptionTests : IAsyncLifetime
         result.ShouldBeFalse();
         _roomTracker.TakePendingChanges(roomId)!.Deleted.ShouldContain(timetable.Id);
     }
+
+    [Fact]
+    public async Task CommitChangesAsync_RawSqliteError_KeepsChanges()
+    {
+        _timetableService
+            .SaveRoomChangesAsync(Arg.Any<Guid>(), Arg.Any<PendingRoomChanges>())
+            .Returns(Task.FromException(new Microsoft.Data.Sqlite.SqliteException("database is locked", 5)));
+
+        var roomId = Guid.NewGuid();
+        _roomTracker.AddRoom(roomId);
+        var timetable = MakeTimetable(roomId).ToRoomTimetable();
+        _roomTracker.AddOrUpdateTimetable(timetable);
+
+        (await _service.CommitChangesAsync(roomId)).ShouldBeFalse();
+
+        _roomTracker.TakePendingChanges(roomId)!.Changed.ShouldContain(t => t.Id == timetable.Id);
+    }
+
+    [Fact]
+    public async Task CreateOrJoinRoomAsync_Forbidden_DoesNotLeaveTheRoomLoaded()
+    {
+        var ownerId = await _context.SeedProfileAsync();
+        var strangerId = await _context.SeedProfileAsync();
+        var main = await _context.SeedTimetableAsync(ownerId);
+        const string connectionId = "connection";
+        await _service.RegisterConnectionAsync(strangerId, connectionId);
+
+        await Should.ThrowAsync<ForbiddenException>(() =>
+            _service.CreateOrJoinRoomAsync(main.RoomId, strangerId, connectionId)
+        );
+
+        _roomTracker.RoomExists(main.RoomId).ShouldBeFalse();
+    }
 }

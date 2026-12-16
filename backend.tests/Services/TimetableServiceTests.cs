@@ -216,7 +216,7 @@ public class TimetableServiceTests : IAsyncLifetime
     // === Writes while the room is open ===
 
     [Fact]
-    public async Task UpdateTimetableAsync_RoomOpen_UpdatesTheOpenRoom()
+    public async Task UpdateTimetableAsync_RoomOpen_SavesNowAndUpdatesTheOpenRoom()
     {
         var userId = await _context.SeedProfileAsync();
         var main = await _context.SeedTimetableAsync(userId);
@@ -229,7 +229,26 @@ public class TimetableServiceTests : IAsyncLifetime
         );
 
         _roomTracker.GetTimetableById(main.RoomId, main.Id)!.Name.ShouldBe("Renamed");
-        _roomTracker.TakePendingChanges(main.RoomId)!.Changed.ShouldHaveSingleItem();
+        _context.ChangeTracker.Clear();
+        (await _context.Timetables.FindAsync(main.Id))!.Name.ShouldBe("Renamed");
+    }
+
+    [Fact]
+    public async Task DeleteTimetableAsync_CopyInOpenRoom_DeletesNowAndFromTheRoom()
+    {
+        var userId = await _context.SeedProfileAsync();
+        var main = await _context.SeedTimetableAsync(userId);
+        var copy = await _context.SeedTimetableAsync(userId, null, null, main.RoomId);
+        _roomTracker.SetRoom(
+            main.RoomId,
+            new RoomInit([], [], [main.ToRoomTimetable(), copy.ToRoomTimetable()])
+        );
+
+        await _service.DeleteTimetableAsync(copy.Id, userId);
+
+        _roomTracker.GetTimetableById(main.RoomId, copy.Id).ShouldBeNull();
+        _context.ChangeTracker.Clear();
+        (await _context.Timetables.FindAsync(copy.Id)).ShouldBeNull();
     }
 
     [Fact]

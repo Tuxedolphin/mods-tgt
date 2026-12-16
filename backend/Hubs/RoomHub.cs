@@ -80,7 +80,8 @@ public class RoomHub(ILogger<RoomHub> logger, IRoomService roomService) : Hub<IR
         }
         catch
         {
-            await _roomService.HandleLeaveRoomAsync(roomId, Context.ConnectionId);
+            if (move.PreviousRoomId != roomId)
+                await _roomService.HandleLeaveRoomAsync(roomId, Context.ConnectionId);
             throw;
         }
 

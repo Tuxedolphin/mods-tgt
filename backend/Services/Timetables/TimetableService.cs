@@ -56,9 +56,7 @@ public class TimetableService(
             return;
         }
 
-        if (_roomTracker.DeleteTimetable(timetable.RoomId, timetable.Id))
-            return;
-
+        _roomTracker.DeleteTimetable(timetable.RoomId, timetable.Id);
         _context.Timetables.Remove(timetable);
         await _context.SaveChangesAsync();
     }
@@ -93,14 +91,10 @@ public class TimetableService(
     {
         var timetable = await FindOwnedAsync(id, userId);
 
-        // While the room is open its in-memory copy is the latest, and is saved on the next commit
-        if (
-            _roomTracker.GetTimetableById(timetable.RoomId, timetable.Id) is { } open
-            && _roomTracker.AddOrUpdateTimetable(open.ApplyUpdate(request))
-        )
-        {
-            return;
-        }
+        // Saved now rather than on the room's next commit, which may be a long way off if
+        // nobody is in it. The open copy is updated too so the room shows and keeps the change.
+        if (_roomTracker.GetTimetableById(timetable.RoomId, timetable.Id) is { } open)
+            _roomTracker.UpdateTimetable(open.ApplyUpdate(request));
 
         timetable.Name = request.Name;
         timetable.MetaData = [.. request.MetaData];

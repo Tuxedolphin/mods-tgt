@@ -28,9 +28,7 @@ public class AuthService(
     private readonly IEmailQueue _emailQueue = emailQueue;
     private readonly EmailThrottle _emailThrottle = emailThrottle;
     private readonly AppSettings _appSettings = appSettings.Value;
-    private readonly Lazy<string> _dummyPasswordHash = new(() =>
-        userManager.PasswordHasher.HashPassword(new AppUser(), Guid.NewGuid().ToString())
-    );
+    private static string? s_dummyPasswordHash;
 
     public async Task<RegisterResponse> RegisterAsync(RegisterRequest request)
     {
@@ -107,9 +105,13 @@ public class AuthService(
         if (user is null)
         {
             // Verify against a throwaway hash so unknown emails take as long as wrong passwords
+            s_dummyPasswordHash ??= _userManager.PasswordHasher.HashPassword(
+                new AppUser(),
+                Guid.NewGuid().ToString()
+            );
             _userManager.PasswordHasher.VerifyHashedPassword(
                 new AppUser(),
-                _dummyPasswordHash.Value,
+                s_dummyPasswordHash,
                 request.Password
             );
             throw AuthErrors.InvalidCredentials();

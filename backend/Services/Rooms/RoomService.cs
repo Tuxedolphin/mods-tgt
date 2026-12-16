@@ -1,3 +1,4 @@
+using System.Data.Common;
 using Backend.Data;
 using Backend.DTOs;
 using Backend.DTOs.Mappings;
@@ -56,7 +57,18 @@ public class RoomService(
             if (!_roomTracker.RoomExists(roomId))
                 await LoadRoomIntoTrackerAsync(roomId);
 
-            if (_roomTracker.MoveConnectionToRoom(connectionId, userId, roomId) is not { } move)
+            RoomConnectionMove? move;
+            try
+            {
+                move = _roomTracker.MoveConnectionToRoom(connectionId, userId, roomId);
+            }
+            catch (ForbiddenException)
+            {
+                await FinaliseRoomDepartureAsync(roomId);
+                throw;
+            }
+
+            if (move is null)
                 continue;
 
             if (move.PreviousRoomId is { } previousRoomId && previousRoomId != roomId)
@@ -270,7 +282,7 @@ public class RoomService(
         RequireAccess(roomId, userId, a => a.CanEdit, "edit this room");
 
         return _roomTracker.GetTimetableById(roomId, timetableId) is { } timetable
-            && _roomTracker.AddOrUpdateTimetable(timetable.ApplyUpdate(request));
+            && _roomTracker.UpdateTimetable(timetable.ApplyUpdate(request));
     }
 
     public bool HandleDeleteTimetable(Guid roomId, Guid userId, Guid timetableId)
@@ -424,7 +436,7 @@ public class RoomService(
             await _timetableService.SaveRoomChangesAsync(roomId, changes);
             return true;
         }
-        catch (Exception e) when (e is DbUpdateException or InvalidOperationException)
+        catch (Exception e) when (e is DbException or DbUpdateException or InvalidOperationException)
         {
             _context.ChangeTracker.Clear();
             _roomTracker.RestorePendingChanges(roomId, changes);

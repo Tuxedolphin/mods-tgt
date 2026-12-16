@@ -74,8 +74,7 @@ public interface IRoomTracker
 
     /// <summary>
     /// Drops a deleted user from every open room: rooms they own are discarded, and elsewhere
-    /// their memberships and timetables are removed without being marked for deletion, since the
-    /// database has already removed them.
+    /// their memberships are removed and their timetables lose their owner, as in the database.
     /// </summary>
     void ForgetUser(Guid userId);
 
@@ -122,6 +121,12 @@ public interface IRoomTracker
     /// <summary>Stores a new or edited timetable and marks it for the next commit.</summary>
     /// <returns>False if the room is not tracked or the timetable was deleted from it.</returns>
     bool AddOrUpdateTimetable(RoomTimetable timetable);
+
+    /// <summary>
+    /// Replaces a timetable that is still in the room and marks it changed. Unlike
+    /// <see cref="AddOrUpdateTimetable"/> it never brings back one that was deleted.
+    /// </summary>
+    bool UpdateTimetable(RoomTimetable timetable);
 
     /// <summary>Removes a timetable from the room and marks it for deletion on the next commit.</summary>
     /// <returns>False if the timetable is not in this room.</returns>

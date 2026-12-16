@@ -97,11 +97,11 @@ public class RoomTracker : IRoomTracker
 
                 roomState.Editors.Remove(userId);
                 roomState.Viewers.Remove(userId);
+
+                // The database keeps their copies with no owner, so match it and keep any
+                // unsaved edits others made to them
                 foreach (var timetable in roomState.Timetables.Values.Where(t => t.UserId == userId))
-                {
-                    roomState.Timetables.TryRemove(timetable.Id, out _);
-                    roomState.Changed.Remove(timetable.Id);
-                }
+                    roomState.Timetables[timetable.Id] = timetable with { UserId = null };
             }
         }
     }
@@ -358,6 +358,24 @@ public class RoomTracker : IRoomTracker
         {
             // A stale client can still send updates for a timetable someone else just deleted
             if (!IsCurrent(roomId, roomState) || roomState.Deleted.Contains(timetable.Id))
+                return false;
+
+            roomState.Timetables[timetable.Id] = timetable;
+            roomState.Changed.Add(timetable.Id);
+            return true;
+        }
+    }
+
+    public bool UpdateTimetable(RoomTimetable timetable)
+    {
+        var roomId = timetable.RoomId;
+        if (!_rooms.TryGetValue(roomId, out var roomState))
+            return false;
+
+        lock (roomState)
+        {
+            // The caller read the timetable outside this lock, so it may have been deleted since
+            if (!IsCurrent(roomId, roomState) || !roomState.Timetables.ContainsKey(timetable.Id))
                 return false;
 
             roomState.Timetables[timetable.Id] = timetable;

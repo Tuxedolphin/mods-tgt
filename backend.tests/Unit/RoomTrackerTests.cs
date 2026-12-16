@@ -878,10 +878,28 @@ public class RoomTrackerTests
         (await second).ShouldNotBeNull();
     }
 
+    // === UpdateTimetable ===
+
+    [Fact]
+    public void UpdateTimetable_DeletedAndCommittedSinceRead_DoesNotBringItBack()
+    {
+        var roomId = Guid.NewGuid();
+        var timetable = MakeTimetable(roomId);
+        _tracker.SetRoom(roomId, new RoomInit([], [], [timetable]));
+        var staleRead = _tracker.GetTimetableById(roomId, timetable.Id)!;
+        _tracker.DeleteTimetable(roomId, timetable.Id);
+        _tracker.TakePendingChanges(roomId);
+
+        _tracker.UpdateTimetable(staleRead with { Name = "Late edit" }).ShouldBeFalse();
+
+        _tracker.GetTimetableById(roomId, timetable.Id).ShouldBeNull();
+        _tracker.TakePendingChanges(roomId)!.IsEmpty.ShouldBeTrue();
+    }
+
     // === ForgetUser ===
 
     [Fact]
-    public void ForgetUser_DiscardsOwnedRoomsAndDropsTheirTimetablesElsewhere()
+    public void ForgetUser_DiscardsOwnedRoomsAndOrphansTheirCopiesElsewhere()
     {
         var userId = Guid.NewGuid();
         var ownedRoom = Guid.NewGuid();
@@ -895,11 +913,13 @@ public class RoomTrackerTests
         _tracker.ForgetUser(userId);
 
         _tracker.RoomExists(ownedRoom).ShouldBeFalse();
-        _tracker.TryGetTimetablesInRoom(otherRoom, out var left);
-        left.ShouldBe([someoneElses]);
+        var orphan = _tracker.GetTimetableById(otherRoom, theirCopy.Id).ShouldNotBeNull();
+        orphan.UserId.ShouldBeNull();
+        orphan.Name.ShouldBe("Unsaved");
+        _tracker.GetTimetableById(otherRoom, someoneElses.Id).ShouldBe(someoneElses);
         _tracker.TryGetEditorsInRoom(otherRoom, out var editors);
         editors.ShouldBeEmpty();
-        _tracker.TakePendingChanges(otherRoom)!.IsEmpty.ShouldBeTrue();
+        _tracker.TakePendingChanges(otherRoom)!.Changed.Single().UserId.ShouldBeNull();
     }
 
     // === TryGetAccess ===
