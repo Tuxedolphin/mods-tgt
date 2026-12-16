@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { displayName } from "$lib/utils/formatting_utils";
   import { Check, Link, UserMinus } from "@lucide/svelte";
   import { debounce } from "es-toolkit";
   import { onDestroy } from "svelte";
@@ -47,7 +48,7 @@
     profiles.find((p) => p.userId === $currentUserInformation.userId)?.role ===
       "owner",
   );
-  const nameOf = (p: Profile) => p.username ?? p.handle ?? "Someone";
+  const nameOf = (p: Profile) => displayName(p);
 
   // === Adding people ===
   let query = $state("");
@@ -55,6 +56,9 @@
   let searching = $state(false);
   let inviting = $state("");
   let latestSearch = 0;
+  // People paste handles with the @ they see in the app
+  const term = $derived(query.trim().replace(/^@/, ""));
+  const MIN_TERM = 2;
 
   const search = debounce(async (term: string) => {
     const ticket = ++latestSearch;
@@ -75,8 +79,7 @@
   onDestroy(() => search.cancel());
 
   function onQueryInput() {
-    const term = query.trim().replace(/^@/, "");
-    if (term.length < 2) {
+    if (term.length < MIN_TERM) {
       search.cancel();
       latestSearch++;
       results = [];
@@ -217,7 +220,7 @@
               </li>
             {/each}
           </ul>
-        {:else if query.trim().replace(/^@/, "").length >= 2}
+        {:else if term.length >= MIN_TERM}
           <p class="py-2 text-sm text-base-content/80">
             No one with that handle, or they already have access.
           </p>

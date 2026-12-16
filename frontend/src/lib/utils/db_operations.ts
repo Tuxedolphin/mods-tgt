@@ -16,7 +16,6 @@ import type {
   RegisterResponse,
   SharedTimetableSummaryResponse,
   TimetablePostTemplate,
-  TimetableResponse,
   TimetableSummaryResponse,
 } from "../types/db_raw_types";
 
@@ -169,6 +168,23 @@ export function update_user_preferences(profile: Profile) {
   );
 }
 
+/**
+ * Saves the name and handle, then the colour and theme, and refreshes the cached profile either
+ * way. The first part failing is an error; a failed second part comes back as `preferencesError`,
+ * since the account is usable without it.
+ */
+export async function save_profile(
+  profile: Profile,
+): Promise<Result<{ preferencesError?: string }, string>> {
+  const saved = await update_user_profile(profile);
+  if (saved.isErr()) return saved;
+  const preferences = await update_user_preferences(profile);
+  await get_user_info();
+  return Ok({
+    preferencesError: preferences.isErr() ? preferences.error : undefined,
+  });
+}
+
 export function update_user_profile_photo(image: Blob) {
   const body = new FormData();
   body.append("file", image);
@@ -212,30 +228,13 @@ export function get_shared_timetables(): Promise<
   );
 }
 
-export function create_empty_timetable(
-  name: string,
-  semester: number,
-  academic_year: string,
+/** Creates a timetable, with its modules if given, in one request. */
+export function create_timetable(
+  json: TimetablePostTemplate,
 ): Promise<Result<TimetableSummaryResponse, string>> {
-  const json: TimetablePostTemplate = {
-    academicYear: academic_year,
-    metaData: [],
-    name,
-    semester,
-  };
   return attempt(
     () => api.post("timetable", { json }).json<TimetableSummaryResponse>(),
     "Couldn't create the timetable.",
-  );
-}
-
-export function put_timetable_by_id(
-  timetable_id: string,
-  timetable: TimetableResponse,
-) {
-  return attempt(
-    () => api.put(`timetable/${timetable_id}`, { json: timetable }),
-    "Couldn't save the timetable.",
   );
 }
 

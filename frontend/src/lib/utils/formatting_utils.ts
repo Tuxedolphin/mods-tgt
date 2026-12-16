@@ -95,3 +95,24 @@ export function planningDefaults(today = new Date()): {
     academicYears: [ayName(start), ayName(start - 1), ayName(start - 2)],
   };
 }
+
+type Named = {
+  userId?: string;
+  username: string | null;
+  handle: string | null;
+};
+
+/** The name to show for someone: "You" for the viewer, then their name, then their handle. */
+export function displayName(
+  person: Named,
+  viewerId?: string,
+  fallback = "Someone",
+): string {
+  if (viewerId && person.userId === viewerId) return "You";
+  return person.username ?? person.handle ?? fallback;
+}
+
+/** The capital letter that stands for someone in badges and avatars. */
+export function initialOf(person: Named): string {
+  return (person.username ?? person.handle ?? "?").charAt(0).toUpperCase();
+}

@@ -2,7 +2,10 @@
   import { currentlySelectedMods } from "$lib/shared/shared.svelte";
   import { roomHub } from "$lib/stores/roomHub";
   import { notify } from "$lib/stores/toasts";
-  import type { TimetablePostTemplate } from "$lib/types/db_raw_types";
+  import type {
+    TimetableModule,
+    TimetablePostTemplate,
+  } from "$lib/types/db_raw_types";
   import type { ModSummary } from "$lib/types/mod_summaries";
   import {
     getFullModInfo,
@@ -94,52 +97,37 @@
     if (!available(mod) || adding) return;
     adding = true;
     try {
-      await addModule(mod);
+      let lessons;
+      try {
+        const full = await getFullModInfo(mod.moduleCode, acadYear);
+        lessons = full.semesterData.find(
+          (s) => s.semester === semester,
+        )?.timetable;
+      } catch {
+        notify.error(
+          `Couldn't load ${mod.moduleCode} from NUSMods. Please try again.`,
+        );
+        return;
+      }
+      if (!lessons) return;
+
+      const addTo = (metaData: readonly TimetableModule[]) =>
+        withModule(metaData, mod.moduleCode, lessons, user_favourite_color);
+      // Someone joining a room has no timetable in it until they add their first module
+      const saved = timetable_id
+        ? await saveModules(timetable_id, timetable_name, addTo)
+        : await roomHub.edit("CreateTimetable", {
+            academicYear: acadYear,
+            semester,
+            name: timetable_name,
+            metaData: addTo([]),
+          } satisfies TimetablePostTemplate);
+      if (!saved) return;
+      query = "";
+      open = false;
     } finally {
       adding = false;
     }
-  }
-
-  async function addModule(mod: ModSummary) {
-    let timetableId = timetable_id;
-    // Someone joining a room has no timetable in it until they add their first module
-    if (!timetableId) {
-      const info_to_post: TimetablePostTemplate = {
-        academicYear: acadYear,
-        metaData: [],
-        name: timetable_name,
-        semester,
-      };
-      if (!(await roomHub.edit("CreateTimetable", info_to_post))) return;
-      timetableId = timetable_id;
-      if (!timetableId) return;
-    }
-
-    if (addedCodes.has(mod.moduleCode)) {
-      notify.info(`${mod.moduleCode} is already in your timetable.`);
-      return;
-    }
-
-    let lessons;
-    try {
-      const full = await getFullModInfo(mod.moduleCode, acadYear);
-      lessons = full.semesterData.find(
-        (s) => s.semester === semester,
-      )?.timetable;
-    } catch {
-      notify.error(
-        `Couldn't load ${mod.moduleCode} from NUSMods. Please try again.`,
-      );
-      return;
-    }
-    if (!lessons) return;
-
-    await saveModules(timetableId, timetable_name, (metaData) =>
-      withModule(metaData, mod.moduleCode, lessons, user_favourite_color),
-    );
-
-    query = "";
-    open = false;
   }
 </script>
 

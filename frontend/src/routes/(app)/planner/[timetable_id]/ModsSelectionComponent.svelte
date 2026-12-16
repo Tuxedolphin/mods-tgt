@@ -1,14 +1,10 @@
 <script lang="ts">
   import SearchBar from "$lib/components/SearchBar.svelte";
   import SelectedModuleList from "./SelectedModuleList.svelte";
-  import {
-    currentlySelectedMods,
-    currentUserInformation,
-  } from "$lib/shared/shared.svelte";
+  import { currentlySelectedMods } from "$lib/shared/shared.svelte";
   import ImportFromNusModsButton from "$lib/components/Buttons/ImportFromNusModsButton.svelte";
   import AddFromOtherTimetablesButton from "$lib/components/Buttons/AddFromOtherTimetablesButton.svelte";
-  import type { RoomProfile, RoomVisibility } from "$lib/types/db_raw_types";
-  import { canEditRoom } from "$lib/timetable/permissions";
+  import { getRoomView } from "$lib/timetable/room_context";
 
   interface ModsSelectionComponentProps {
     acadYear: string;
@@ -16,18 +12,14 @@
     timetable_id: string | undefined;
     timetable_name: string;
     user_favourite_color: string;
-    room_profiles: RoomProfile[];
-    visibility: RoomVisibility;
   }
 
   let {
     acadYear,
     semester,
     timetable_id,
-    visibility,
     timetable_name,
     user_favourite_color,
-    room_profiles,
   }: ModsSelectionComponentProps = $props();
 
   const moduleCount = $derived(
@@ -37,9 +29,7 @@
         ?.metaData.map((m) => m.moduleCode),
     ).size,
   );
-  const canEdit = $derived(
-    canEditRoom(visibility, room_profiles, $currentUserInformation.userId),
-  );
+  const room = getRoomView();
 </script>
 
 <section aria-labelledby="your-modules" class="flex flex-col gap-2">
@@ -50,7 +40,7 @@
     {/if}
   </h2>
 
-  {#if canEdit}
+  {#if room.canEdit}
     <SearchBar
       {user_favourite_color}
       {timetable_name}
@@ -61,17 +51,10 @@
   {/if}
 
   {#if moduleCount > 0}
-    <SelectedModuleList
-      {visibility}
-      {room_profiles}
-      {timetable_name}
-      {acadYear}
-      {semester}
-      {timetable_id}
-    />
+    <SelectedModuleList {timetable_name} {acadYear} {timetable_id} />
   {:else}
     <p class="my-2 text-center text-sm text-base-content/80">No modules yet.</p>
-    {#if canEdit}
+    {#if room.canEdit}
       <div class="flex flex-col text-center">
         <ImportFromNusModsButton
           user_favourite_colour={user_favourite_color}

@@ -7,21 +7,19 @@
     currentUserInformation,
     grid_colour_mode,
   } from "$lib/shared/shared.svelte";
-  import { default_colour_fallback } from "$lib/utils/formatting_utils";
+  import { displayName } from "$lib/utils/formatting_utils";
+  import PersonInitial from "$lib/components/Profile/PersonInitial.svelte";
   import { layoutDay } from "$lib/timetable/layout";
-  import { canEditRoom } from "$lib/timetable/permissions";
+  import { getRoomView } from "$lib/timetable/room_context";
   import {
     buildLessons,
-    moduleColours,
+    HOUR_HEIGHT_REM,
+    MIN_LESSON_REM,
     visibleDays,
     visibleHours,
     type ColourMode,
   } from "$lib/timetable/week";
-  import type {
-    RoomProfile,
-    RoomVisibility,
-    TimetableDetailedResponse,
-  } from "$lib/types/db_raw_types";
+  import type { TimetableDetailedResponse } from "$lib/types/db_raw_types";
   import type { Module } from "$lib/types/modules";
   import { loadModules } from "$lib/utils/fetch_from_cache";
   import LessonBlock from "./LessonBlock.svelte";
@@ -32,19 +30,11 @@
     acadYear: string;
     semester: number;
     timetable_name: string;
-    room_profiles: RoomProfile[];
-    visibility: RoomVisibility;
   }
-  const {
-    timetables,
-    acadYear,
-    semester,
-    timetable_name,
-    room_profiles,
-    visibility,
-  }: TimetableGridProps = $props();
+  const { timetables, acadYear, semester, timetable_name }: TimetableGridProps =
+    $props();
 
-  const HOUR_HEIGHT_REM = 4.5;
+  const room = getRoomView();
 
   // Module details come from NUSMods; reload only when the set of modules changes
   let modules: ReadonlyMap<string, Module> = $state(new Map());
@@ -85,9 +75,7 @@
       ),
   );
   const personName = (p: (typeof people)[number]) =>
-    p.userId === $currentUserInformation.userId
-      ? "You"
-      : (p.username ?? p.handle ?? "Someone");
+    displayName(p, $currentUserInformation.userId);
   function toggle(userId: string) {
     if (hiddenUsers.has(userId)) hiddenUsers.delete(userId);
     else hiddenUsers.add(userId);
@@ -113,7 +101,7 @@
       colourMode,
       choice: $chooseModState,
       currentUserId: $currentUserInformation.userId,
-      colours: moduleColours(timetables),
+      colours: room.colours,
     }),
   );
   const hours = $derived(visibleHours(lessons));
@@ -124,9 +112,10 @@
   const phone = new MediaQuery("max-width: 767px", false);
   const today = new Date().getDay() - 1;
   let chosenDay = $state(today >= 0 && today < 6 ? today : 0);
+  const phoneDay = $derived(Math.min(chosenDay, dayCount - 1));
   const shownDays = $derived(
     phone.current
-      ? [Math.min(chosenDay, dayCount - 1)]
+      ? [phoneDay]
       : Array.from({ length: dayCount }, (_, day) => day),
   );
   const days = $derived(
@@ -142,8 +131,6 @@
 
   // A day with a big clash gets more room so its lessons stay readable; capped so quiet days stay usable.
   // Screens too narrow for that minimum scroll sideways rather than squeeze lessons below it
-  // Fits a seven-character code at the 8px floor LessonBlock scales down to; longer codes wrap
-  const MIN_LESSON_REM = 3.25;
   const MIN_DAY_REM = 4;
   const dayColumns = $derived(
     days.map(({ placements }) => {
@@ -152,10 +139,6 @@
       const min = Math.max(MIN_DAY_REM, columns * MIN_LESSON_REM);
       return `minmax(${min}rem, ${share}fr)`;
     }),
-  );
-
-  const canEdit = $derived(
-    canEditRoom(visibility, room_profiles, $currentUserInformation.userId),
   );
 
   const weekdayFormat = new Intl.DateTimeFormat(undefined, {
@@ -175,10 +158,7 @@
 <svelte:window onkeydown={(e) => e.key === "Escape" && stopChoosing()} />
 
 {#if failedModules.length > 0}
-  <div
-    role="alert"
-    class="mb-2 alert alert-soft text-sm alert-warning text-base-content"
-  >
+  <div role="alert" class="mb-2 alert alert-soft text-sm alert-warning">
     <span>
       Couldn't load {failedModules.join(", ")} from NUSMods, so
       {failedModules.length === 1 ? "it isn't" : "they aren't"} shown.
@@ -220,16 +200,7 @@
           title="{shown ? 'Hide' : 'Show'} {personName(person)}'s lessons"
           onclick={() => toggle(person.userId)}
         >
-          <!-- The same initial as the badges on lessons, so the two are easy to match up -->
-          <span
-            class="grid size-4 place-items-center rounded-full text-[9px] font-bold text-neutral-900 ring-1 ring-neutral-900/30 {shown
-              ? (person.colour ?? default_colour_fallback)
-              : 'bg-transparent'}"
-            aria-hidden="true"
-            >{(person.username ?? person.handle ?? "?")
-              .charAt(0)
-              .toUpperCase()}</span
-          >
+          <PersonInitial profile={person} filled={shown} />
           {personName(person)}
         </button>
       {/each}
@@ -266,14 +237,14 @@
     {#each { length: dayCount }, day (day)}
       <button
         type="button"
-        class="btn join-item flex-1 btn-sm {shownDays[0] === day
+        class="btn join-item flex-1 btn-sm {phoneDay === day
           ? 'btn-active btn-primary'
           : ''}"
-        aria-pressed={shownDays[0] === day}
+        aria-pressed={phoneDay === day}
         onclick={() => (chosenDay = day)}
       >
         {dayName(day)}
-        {#if lessonsOn(day) && shownDays[0] !== day}
+        {#if lessonsOn(day) && phoneDay !== day}
           <span
             class="size-1.5 rounded-full bg-current opacity-60"
             aria-hidden="true"
@@ -340,7 +311,7 @@
             <LessonBlock
               {placement}
               {hours}
-              {canEdit}
+              canEdit={room.canEdit}
               showOwner={sharedView}
               {timetable_name}
             />
