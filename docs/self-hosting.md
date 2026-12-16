@@ -109,7 +109,7 @@ To restore: stop the service, copy a snapshot over `mod-together.db`, delete any
    Also run `dotnet --list-runtimes`. It should list `Microsoft.AspNetCore.App 10.0.x`; if the patch number is old, update the runtime through the package manager, since it carries security fixes.
 2. **Make sure Supabase is running.** If the project has been paused, click *Restore project* in the Supabase dashboard; the export needs it.
 3. **Set up email.** Create a [Resend](https://resend.com) account and add the domain `mods-tgt.com`. Add the DNS records it lists in Cloudflare, plus a `_dmarc` TXT record `v=DMARC1; p=none;`, and wait until Resend shows the domain as verified. Then create an API key with sending access.
-4. **Merge the branch.** Merge `feat/self-host-sqlite` into `main` through a PR so CI runs. Don't push to `prod/**` yet.
+4. **Merge the branch.** Merge `feat/frontend-fixes` (which includes `feat/self-host-sqlite`) into `main` through a PR so CI runs. The frontend and backend must go out together, because the frontend now refreshes sessions through the backend's cookie. Don't push to `prod/**` yet.
 
 ### 2. Prepare the server (no downtime)
 
