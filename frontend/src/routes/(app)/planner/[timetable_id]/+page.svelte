@@ -11,7 +11,6 @@
     currentlySelectedMods,
     currentUserInformation,
     currentWorkingTimetable,
-    token_information,
   } from "$lib/shared/shared.svelte";
   import { roomHub } from "$lib/stores/roomHub";
   import type {
@@ -65,7 +64,7 @@
     let update_from_room = false;
 
     $currentWorkingTimetable.timetable_id = params.timetable_id;
-    await roomHub.connect($token_information.a!);
+    await roomHub.connect();
     try {
       room_information = await $roomHub?.invoke(
         "CreateOrJoinRoom",

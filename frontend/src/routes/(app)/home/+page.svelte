@@ -8,7 +8,6 @@
   import {
     currentUserInformation,
     timetable_list_should_be_refreshed,
-    token_information,
   } from "$lib/shared/shared.svelte";
   import CreateNewTimetableButton from "../../../lib/components/CreateNewTimetableButton.svelte";
 
@@ -30,7 +29,7 @@
         if (!should_be_refreshed) return;
         loading = true;
         const current_user = $state.snapshot($currentUserInformation);
-        const timetable_request = await get_timetables($token_information.a);
+        const timetable_request = await get_timetables();
         if (timetable_request.isOk()) {
           const new_timetables: SharedTimetableSummaryResponse[] = [];
           timetable_request.value.forEach((x) => {
@@ -62,7 +61,6 @@
 </script>
 
 {#if !loading}
-  {#if $token_information.a}
     <div class="flex items-center justify-between mt-2">
       <GreetingComponent></GreetingComponent>
       <div class="flex gap-2">
@@ -104,5 +102,4 @@
         {availableTimetables}
       ></TimetableList>
     {/if}
-  {/if}
 {/if}

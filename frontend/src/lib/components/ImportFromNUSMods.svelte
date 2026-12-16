@@ -4,7 +4,6 @@
   import { resolve } from "$app/paths";
   import {
     currentUserInformation,
-    token_information,
   } from "$lib/shared/shared.svelte";
   import {
     create_empty_timetable,
@@ -41,7 +40,6 @@
     if (second_click && parsed_result.isOk()) {
       const { mods_info, semester_no } = parsed_result.value;
       const timetable_info = await create_empty_timetable(
-        $token_information.a,
         timetable_name,
         semester_no,
         academic_year,
@@ -50,7 +48,6 @@
       if (timetable_info.isOk()) {
         const tt_info = timetable_info.value;
         const imported = await put_timetable_by_id(
-          $token_information.a,
           tt_info.id,
           {
             academicYear: academic_year,

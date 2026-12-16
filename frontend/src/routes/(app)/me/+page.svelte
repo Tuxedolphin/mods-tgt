@@ -7,9 +7,8 @@
   import { resolve } from "$app/paths";
   import UserAvatarComponent from "$lib/components/Profile/UserAvatarComponent.svelte";
   import {
-    clearSession,
+    clearUserData,
     currentUserInformation,
-    token_information,
   } from "$lib/shared/shared.svelte";
   import type { Profile } from "$lib/types/db_raw_types";
   import {
@@ -36,7 +35,7 @@
   let delete_error = $state("");
 
   onMount(async () => {
-    const user_info = await get_user_info($token_information.a, false);
+    const user_info = await get_user_info();
 
     if (user_info.isOk()) {
       current_user_info = user_info.value;
@@ -58,7 +57,6 @@
     const result = await update_user_password(
       old_password,
       new_password,
-      $token_information.a,
     );
 
     if (result.isOk()) {
@@ -75,12 +73,10 @@
     loading = true;
     const change = await update_user_profile(
       current_user_info,
-      $token_information.a,
     );
 
     const change_preferences = await update_user_preferences(
       current_user_info,
-      $token_information.a,
     );
 
     if (!change_preferences.isOk()) {
@@ -108,11 +104,11 @@
     if (!handleConfirmed) return;
     handle_error = "";
     loading = true;
-    const result = await delete_user($token_information.a);
+    const result = await delete_user();
 
     if (result.isOk()) {
       const username = get(currentUserInformation).username;
-      clearSession();
+      clearUserData();
       goto(resolve(`/forget-me-not?user=${username}`));
     } else {
       delete_error = result.error;
@@ -157,7 +153,6 @@
       check_handle_state = "Checking Handle availability...";
       query_available_handle(
         current_user_info.handle!,
-        $token_information.a,
         (fail) => {
           check_handle_state = handle_success = handle_error = "";
           handle_error = fail;

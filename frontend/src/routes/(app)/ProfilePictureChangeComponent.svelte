@@ -2,7 +2,6 @@
   import Cropper, { type CropArea } from "svelte-easy-crop";
   import {
     currentUserInformation,
-    token_information,
   } from "$lib/shared/shared.svelte";
   import {
     delete_user_profile_photo,
@@ -157,10 +156,9 @@
           const cropped_image = await getCroppedImg(image as string, crop_area);
           const result = await update_user_profile_photo(
             cropped_image!,
-            $token_information.a,
           );
 
-          const new_user_info = await get_user_info($token_information.a);
+          const new_user_info = await get_user_info();
 
           if (result.isOk()) {
             image = "";
@@ -196,7 +194,6 @@
       loading = true;
       error = "";
       const delete_request = await delete_user_profile_photo(
-        $token_information.a,
       );
 
       if (delete_request.isErr()) {
@@ -205,7 +202,7 @@
         return;
       }
 
-      const new_user_info = await get_user_info($token_information.a);
+      const new_user_info = await get_user_info();
 
       if (new_user_info.isErr()) {
         loading = false;

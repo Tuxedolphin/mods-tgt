@@ -1,6 +1,5 @@
 <script lang="ts">
-  import { token_information } from "$lib/shared/shared.svelte";
-  import { roomHub } from "$lib/stores/roomHub";
+    import { roomHub } from "$lib/stores/roomHub";
   import type {
     TimetablePostTemplate,
     TimetableSummaryResponse,
@@ -29,7 +28,7 @@
 <button
   class="btn btn-primary w-full"
   onclick={async () => {
-    const available_timetables_req = await get_timetables($token_information.a);
+    const available_timetables_req = await get_timetables();
 
     if (available_timetables_req.isOk()) {
       const available_timetable = available_timetables_req.value;

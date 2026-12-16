@@ -20,16 +20,6 @@ export const timetable_list_should_be_refreshed = writable(false);
 
 export const users_to_hide = writable([] as string[]);
 
-interface AccessTokenInfo {
-  a: string; // Access Token
-  b: boolean; // Guest Login
-}
-
-export const token_information = persisted("xhnus", {
-  a: "",
-  b: false,
-} as AccessTokenInfo);
-
 export const currentUserInformation = persisted("clrsnus", {
   userId: "",
   username: null,
@@ -65,8 +55,8 @@ export interface LessonInfo {
   selectedTimetableId: string;
 }
 
-export function clearSession() {
-  token_information.reset();
+/** Forgets everything cached about the signed-in user. */
+export function clearUserData() {
   currentUserInformation.reset();
   currentWorkingTimetable.reset();
   currentlySelectedMods.reset();

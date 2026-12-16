@@ -2,8 +2,7 @@
   import { CirclePlus } from "@lucide/svelte";
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
-  import { token_information } from "$lib/shared/shared.svelte";
-  import { create_empty_timetable } from "$lib/utils/db_operations";
+    import { create_empty_timetable } from "$lib/utils/db_operations";
   import { format_semester_name } from "$lib/utils/formatting_utils";
   import GenericDialog from "../../routes/(app)/GenericDialog.svelte";
 
@@ -16,7 +15,6 @@
 
   async function create_new_empty_timetable() {
     const timetable_info = await create_empty_timetable(
-      $token_information.a,
       timetable_name,
       semester_number,
       academic_year,

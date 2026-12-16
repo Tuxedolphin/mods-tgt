@@ -1,5 +1,4 @@
 import { debounce } from "es-toolkit";
-import { Err, Ok, Result } from "ts-results-es";
 import { check_handle } from "./db_operations";
 import type {
   RoomRole,
@@ -47,14 +46,6 @@ export const daisy_ui_themes = [
 
 export function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-export function json_tryparse<T>(text: string): Result<T, string> {
-  try {
-    return Ok(JSON.parse(text));
-  } catch {
-    return Err(text);
-  }
 }
 
 export function format_theme_preference_to_string(theme: ThemePreference) {
@@ -112,11 +103,10 @@ export function format_room_role_to_string(role: RoomRole): string {
 export const query_available_handle = debounce(
   async (
     handle: string,
-    token_information: string,
     on_fail: (fail_text: string) => void,
     on_success: (success_text: string) => void,
   ) => {
-    const result = await check_handle(handle, token_information);
+    const result = await check_handle(handle);
 
     if (result.isOk()) {
       if (!result.value.available) {

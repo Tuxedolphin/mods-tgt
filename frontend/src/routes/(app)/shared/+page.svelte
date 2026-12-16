@@ -3,7 +3,6 @@
   import type { Unsubscriber } from "svelte/store";
   import {
     timetable_list_should_be_refreshed,
-    token_information,
   } from "$lib/shared/shared.svelte";
   import { get_shared_timetables } from "$lib/utils/db_operations";
 
@@ -19,7 +18,6 @@
         if (!should_be_refreshed) return;
         loading = true;
         const timetable_request = await get_shared_timetables(
-          $token_information.a,
         );
         if (timetable_request.isOk()) {
           availableTimetables = [...timetable_request.value];

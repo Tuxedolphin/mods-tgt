@@ -4,10 +4,10 @@ import { get, writable } from "svelte/store";
 import { goto } from "$app/navigation";
 import { resolve } from "$app/paths";
 import { PUBLIC_DB_LINK } from "$env/static/public";
+import { getAccessToken, session } from "$lib/auth/session";
 import {
-  currentUserInformation,
+  clearUserData,
   currentWorkingTimetable,
-  token_information,
 } from "$lib/shared/shared.svelte";
 
 const createRoomHub = function () {
@@ -15,10 +15,11 @@ const createRoomHub = function () {
 
   let connection: signalR.HubConnection | null = null;
 
-  const connect = async function (token: string) {
+  const connect = async function () {
     connection = new signalR.HubConnectionBuilder()
       .withUrl(`${PUBLIC_DB_LINK}hubs/room`, {
-        accessTokenFactory: () => token,
+        // Called before every connection attempt, including reconnects, so it never goes stale
+        accessTokenFactory: async () => (await getAccessToken()) ?? "",
       })
       .configureLogging(signalR.LogLevel.Error)
       .withAutomaticReconnect()
@@ -27,10 +28,12 @@ const createRoomHub = function () {
     try {
       await connection.start();
     } catch (e: unknown) {
-      // This is a 401:
-      if (e instanceof FailedToNegotiateWithServerError) {
-        token_information.reset();
-        currentUserInformation.reset();
+      // Negotiation also fails when offline, so only a lost session counts as logged out
+      if (
+        e instanceof FailedToNegotiateWithServerError &&
+        get(session) === "signed-out"
+      ) {
+        clearUserData();
         const tt_id = get(currentWorkingTimetable).timetable_id;
         const message = "Login expired, please login in again";
         goto(

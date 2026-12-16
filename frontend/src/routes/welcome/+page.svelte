@@ -4,12 +4,10 @@
   import ModTogetherHero from "$lib/components/LoginPage/ModTogetherHero.svelte";
   import {
     currentUserInformation,
-    token_information,
   } from "$lib/shared/shared.svelte";
   import type { Profile } from "$lib/types/db_raw_types";
   import {
     get_user_info,
-    put_user_info,
     update_user_preferences,
     update_user_profile,
   } from "$lib/utils/db_operations";
@@ -35,7 +33,7 @@
       welcome_back = true;
     }
 
-    const user_info = await get_user_info($token_information.a, false);
+    const user_info = await get_user_info();
 
     if (user_info.isOk()) {
       current_user_info = user_info.value;
@@ -61,12 +59,10 @@
     loading = true;
     const change = await update_user_profile(
       current_user_info,
-      $token_information.a,
     );
 
     const change_preferences = await update_user_preferences(
       current_user_info,
-      $token_information.a,
     );
 
     if (!change_preferences.isOk()) {
@@ -93,7 +89,6 @@
     check_handle_state = "Checking Handle availability...";
     query_available_handle(
       current_user_info.handle!,
-      $token_information.a,
       (fail) => {
         check_handle_state = handle_success = handle_error = "";
         handle_error = fail;

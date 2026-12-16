@@ -9,7 +9,6 @@
   import {
     currentUserInformation,
     is_logging_out,
-    token_information,
   } from "$lib/shared/shared.svelte";
   import {
     available_theme_preferences,
@@ -28,7 +27,7 @@
   let loading = $state(false);
   let current_themes = $derived(daisy_ui_themes.toSorted());
   onMount(async () => {
-    const user_info = await get_user_info($token_information.a, false);
+    const user_info = await get_user_info();
 
     if (user_info.isOk()) {
       current_user_info = user_info.value;
@@ -41,7 +40,6 @@
 
     const change_preferences = await update_user_preferences(
       current_user_info!,
-      $token_information.a,
     );
 
     if (!change_preferences.isOk()) {

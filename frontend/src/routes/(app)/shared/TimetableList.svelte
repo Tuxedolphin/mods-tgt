@@ -2,7 +2,6 @@
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
   import {
-    token_information,
     timetable_list_should_be_refreshed,
     currentUserInformation,
   } from "$lib/shared/shared.svelte";
@@ -145,7 +144,6 @@
       class="btn btn-primary"
       onclick={async () => {
         await delete_timetable_by_id(
-          $token_information.a,
           selected_timetable_id,
         );
         timetable_list_should_be_refreshed.set(true);
@@ -177,7 +175,6 @@
       onclick={async () => {
         edit_error = "";
         const edit = await rename_tt_by_id(
-          $token_information.a,
           selected_timetable_id,
           new_tt_name,
         );

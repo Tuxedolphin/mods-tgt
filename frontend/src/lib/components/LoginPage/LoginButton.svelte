@@ -4,7 +4,6 @@
   import {
     currentUserInformation,
     currentWorkingTimetable,
-    token_information,
   } from "$lib/shared/shared.svelte";
   import { get_user_info, login_to_db } from "$lib/utils/db_operations";
 
@@ -26,11 +25,7 @@
     loading = true;
     const result = await login_to_db(email, password);
     if (result.isOk()) {
-      // Stores access token in localstorage (FOR NOW) -- Not secure:!
-      $token_information.a = result.value.accessToken;
-      $token_information.b = false;
-
-      const tt = await get_user_info(result.value.accessToken);
+      const tt = await get_user_info();
 
       if (tt.isOk()) {
         const result = tt.value;

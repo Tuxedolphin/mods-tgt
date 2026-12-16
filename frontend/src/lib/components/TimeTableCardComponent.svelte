@@ -14,12 +14,11 @@
 
 	interface TimeTableCardComponentProps {
 		timetable: TimetableSummaryResponse;
-		access_token: string;
 	}
 	// svelte-ignore non_reactive_update
 	let dialog: HTMLDialogElement;
 	let selected_timetable_name = $state('');
-	const { timetable, access_token }: TimeTableCardComponentProps = $props();
+	const { timetable }: TimeTableCardComponentProps = $props();
 </script>
 
 <!-- svelte-ignore a11y_click_events_have_key_events -->
@@ -88,7 +87,7 @@
 		<button
 			class="btn btn-primary"
 			onclick={async () => {
-				await delete_timetable_by_id(access_token, timetable.id);
+				await delete_timetable_by_id(timetable.id);
 				timetable_list_should_be_refreshed.set(true);
 			}}>Delete!</button
 		>
