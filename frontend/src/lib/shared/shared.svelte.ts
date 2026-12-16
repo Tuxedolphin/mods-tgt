@@ -14,8 +14,6 @@ export const currentlySelectedMods = persisted(
   },
 );
 
-export const is_logging_out = writable(false);
-
 export const timetable_list_should_be_refreshed = writable(false);
 
 export const users_to_hide = writable([] as string[]);

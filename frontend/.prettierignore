@@ -7,3 +7,9 @@ bun.lockb
 
 # Miscellaneous
 /static/
+/.svelte-kit/
+/.wrangler/
+/build/
+/test-results/
+/playwright-report/
+worker-configuration.d.ts

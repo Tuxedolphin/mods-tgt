@@ -11,7 +11,6 @@
     buildLessons,
     visibleDays,
     visibleHours,
-    WEEKDAYS,
     type ColourMode,
   } from "$lib/timetable/week";
   import type {

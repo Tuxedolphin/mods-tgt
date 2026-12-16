@@ -2,13 +2,11 @@
   import ToggleVisibilityComponent from "./ToggleVisibilityComponent.svelte";
 
   import SearchBar from "$lib/components/SearchBar.svelte";
-  import { onMount } from "svelte";
   import SelectedModuleList from "./SelectedModuleList.svelte";
   import {
     currentlySelectedMods,
     currentUserInformation,
   } from "$lib/shared/shared.svelte";
-  import ImportFromNUSMods from "$lib/components/ImportFromNUSMods.svelte";
   import ImportFromNusModsButton from "$lib/components/Buttons/ImportFromNusModsButton.svelte";
   import AddFromOtherTimetablesButton from "$lib/components/Buttons/AddFromOtherTimetablesButton.svelte";
   import type {

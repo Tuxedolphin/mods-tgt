@@ -1,27 +1,14 @@
 <script lang="ts">
   import { notify } from "$lib/stores/toasts";
   import { onDestroy, onMount } from "svelte";
-  import type { PageProps } from "./$types";
   import {
     get_user_info,
     update_user_preferences,
-    update_user_profile,
   } from "$lib/utils/db_operations";
-  import {
-    currentUserInformation,
-    is_logging_out,
-  } from "$lib/shared/shared.svelte";
-  import {
-    available_theme_preferences,
-    type Profile,
-  } from "$lib/types/db_raw_types";
+  import { currentUserInformation } from "$lib/shared/shared.svelte";
+  import { type Profile } from "$lib/types/db_raw_types";
   import { setTheme } from "mode-watcher";
-  import { setMode } from "mode-watcher";
-  import { modeStorageKey } from "mode-watcher";
-  import {
-    daisy_ui_themes,
-    format_theme_preference_to_string,
-  } from "$lib/utils/frontend_utils";
+  import { daisy_ui_themes } from "$lib/utils/frontend_utils";
 
   let current_user_info: Profile | undefined = $state();
   let previous_user_info: Profile | undefined = $state();

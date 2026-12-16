@@ -224,15 +224,6 @@ export function get_shared_timetables(): Promise<
   );
 }
 
-export function get_timetable_by_id(
-  timetable_id: string,
-): Promise<Result<TimetableResponse, string>> {
-  return attempt(
-    () => api.get(`timetable/${timetable_id}`).json<TimetableResponse>(),
-    "Couldn't load the timetable.",
-  );
-}
-
 export function create_empty_timetable(
   name: string,
   semester: number,

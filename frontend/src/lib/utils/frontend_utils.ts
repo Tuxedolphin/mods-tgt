@@ -1,8 +1,4 @@
-import type {
-  RoomRole,
-  RoomVisibility,
-  ThemePreference,
-} from "$lib/types/db_raw_types";
+import type { RoomRole, RoomVisibility } from "$lib/types/db_raw_types";
 
 export const daisy_ui_themes = [
   "light",
@@ -44,19 +40,6 @@ export const daisy_ui_themes = [
 
 export function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-export function format_theme_preference_to_string(theme: ThemePreference) {
-  switch (theme) {
-    case "dark":
-      return "Dark Theme";
-    case "light":
-      return "Light Theme";
-    case "system":
-      return "Follow System";
-  }
-
-  return "Invalid";
 }
 
 export function get_room_visibility_description(role: RoomVisibility): string {

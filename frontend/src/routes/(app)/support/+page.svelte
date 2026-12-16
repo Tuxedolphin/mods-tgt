@@ -1,7 +1,5 @@
 <script lang="ts">
-  import type { PageProps } from "./$types";
   import donate from "$lib/assets/mods_tgt_qr.png?enhanced";
-  let { data }: PageProps = $props();
 </script>
 
 <svelte:head><title>Support · Mods Together</title></svelte:head>

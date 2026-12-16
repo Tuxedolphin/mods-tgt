@@ -1,7 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import ModTogetherHero from "$lib/components/LoginPage/ModTogetherHero.svelte";
-  import type { PageProps } from "./$types";
 
   let name = $state("");
   onMount(() => {

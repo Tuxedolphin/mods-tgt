@@ -1,11 +1,9 @@
 <script lang="ts">
-  import type { PageProps } from "./$types";
   import zhu_zhen from "$lib/assets/zhuzhen.jpg?enhanced";
   import xin_jie from "$lib/assets/xinjie.jpg?enhanced";
   import jordan from "$lib/assets/jordan.jpg?enhanced";
   import nus_mods_logo from "$lib/assets/nusmods_logo.png?enhanced";
   import { HandHeart } from "@lucide/svelte";
-  let { data }: PageProps = $props();
 </script>
 
 <svelte:head><title>Credits · Mods Together</title></svelte:head>

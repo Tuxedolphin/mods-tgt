@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { CirclePlus } from "@lucide/svelte";
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
     import { create_empty_timetable } from "$lib/utils/db_operations";

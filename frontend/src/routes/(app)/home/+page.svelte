@@ -16,7 +16,6 @@
   import { CirclePlus, Import } from "@lucide/svelte";
   import type {
     SharedTimetableSummaryResponse,
-    TimetableSummaryResponse,
   } from "$lib/types/db_raw_types";
   let availableTimetables: SharedTimetableSummaryResponse[] = $state([]);
   let loading = $state(false);

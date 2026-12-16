@@ -4,7 +4,6 @@
 }
 @plugin "@tailwindcss/forms";
 @plugin "@tailwindcss/typography";
-@plugin "@danielfgray/tw-heropatterns";
 
 /* Colour classes are stored as data (user and module colours), so scan where they are listed */
 @source "../../src/lib/utils/formatting_utils.ts";

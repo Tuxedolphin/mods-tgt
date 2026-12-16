@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { Import } from "@lucide/svelte";
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
   import {

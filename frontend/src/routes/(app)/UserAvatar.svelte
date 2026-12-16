@@ -1,7 +1,5 @@
 <script lang="ts">
-  import { Edit, Pencil } from "@lucide/svelte";
-  import { onMount } from "svelte";
-  import Cropper from "svelte-easy-crop";
+  import { Pencil } from "@lucide/svelte";
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
   import UserAvatarComponent from "$lib/components/Profile/UserAvatarComponent.svelte";

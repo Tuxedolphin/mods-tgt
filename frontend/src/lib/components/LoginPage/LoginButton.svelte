@@ -1,10 +1,7 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
-  import {
-    currentUserInformation,
-    currentWorkingTimetable,
-  } from "$lib/shared/shared.svelte";
+  import { currentWorkingTimetable } from "$lib/shared/shared.svelte";
   import { get_user_info, login_to_db } from "$lib/utils/db_operations";
 
   interface LoginButtonProps {
@@ -30,15 +27,7 @@
 
       if (tt.isOk()) {
         const result = tt.value;
-        // if (!tt.value.username) {
-        //
-        // } else {
-        //   $currentUserInformation.username = tt.value.username;
-        //   $currentUserInformation.userId = tt.value.userId;
-        //   $currentUserInformation.handle = tt.value.handle;
-        // }
-
-        // this is for v2.0.1 and before, handles & colour were not added:
+        // Accounts from v2.0.1 and earlier have no handle or colour yet
 
         if (result.username && (!result.handle || !result.colour)) {
           // Welcome user back, and change their stuff

@@ -3,7 +3,6 @@
   import { currentUserInformation } from "$lib/shared/shared.svelte";
   import type {
     Profile,
-    RoomInformation,
     RoomProfile,
     RoomRole,
     RoomVisibility,
@@ -18,8 +17,7 @@
   import GenericDialog from "../../GenericDialog.svelte";
   import { roomHub } from "$lib/stores/roomHub";
   import { notify } from "$lib/stores/toasts";
-  import { Check, ChevronDown, Edit2, Pencil } from "@lucide/svelte";
-  import { onMount } from "svelte";
+  import { Check, ChevronDown, Pencil } from "@lucide/svelte";
 
   let copy_text = $state("Copy Link!");
   let handle_name = $state("");
@@ -119,7 +117,7 @@
       class="input w-full"
       placeholder="Name"
       bind:value={handle_name}
-      oninput={(new_text) => {
+      oninput={() => {
         search_for_member(handle_name);
       }}
     />

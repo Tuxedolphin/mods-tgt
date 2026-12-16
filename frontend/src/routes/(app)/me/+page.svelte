@@ -20,7 +20,6 @@
   } from "$lib/utils/db_operations";
   import GenericDialog from "../GenericDialog.svelte";
   import ProfilePictureChangeComponent from "../ProfilePictureChangeComponent.svelte";
-  import type { PageProps } from "./$types";
   import HandleField from "$lib/components/Profile/HandleField.svelte";
   import { colours } from "$lib/utils/formatting_utils";
 
