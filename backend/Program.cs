@@ -12,7 +12,6 @@ using Backend.Infrastructure;
 using Backend.Models;
 using Backend.Services.Auth;
 using Backend.Services.Email;
-using Backend.Services.Import;
 using Backend.Services.Maintenance;
 using Backend.Services.Profiles;
 using Backend.Services.Rooms;
@@ -29,9 +28,7 @@ using Microsoft.Extensions.FileProviders;
 using Microsoft.IdentityModel.Tokens;
 using Scalar.AspNetCore;
 
-var importDirectory = args is ["import-supabase", var directory, ..] ? directory : null;
-
-var builder = WebApplication.CreateBuilder(importDirectory is null ? args : args[2..]);
+var builder = WebApplication.CreateBuilder(args);
 
 builder
     .Services.AddControllers()
@@ -84,7 +81,6 @@ if (Encoding.UTF8.GetByteCount(jwtSettings.SigningKey) < 32)
     throw new InvalidOperationException("Jwt:SigningKey must be at least 32 bytes.");
 if (
     !builder.Environment.IsDevelopment()
-    && importDirectory is null
     && (string.IsNullOrWhiteSpace(smtpSettings.Host) || string.IsNullOrWhiteSpace(smtpSettings.FromAddress))
 )
     throw new InvalidOperationException("Smtp:Host and Smtp:FromAddress must be set.");
@@ -267,7 +263,6 @@ builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IProfileService, ProfileService>();
 builder.Services.AddScoped<IRoomService, RoomService>();
-builder.Services.AddScoped<SupabaseImporter>();
 builder.Services.AddSingleton<IAvatarStorage, LocalAvatarStorage>();
 builder.Services.AddSingleton<IAvatarUrlProvider, AvatarUrlProvider>();
 builder.Services.AddSingleton<IProfileResponseMapper, ProfileResponseMapper>();
@@ -291,12 +286,6 @@ await using (var scope = app.Services.CreateAsyncScope())
 
     await db.Database.MigrateAsync();
     await db.Database.ExecuteSqlRawAsync("PRAGMA journal_mode = WAL;");
-
-    if (importDirectory is not null)
-    {
-        await scope.ServiceProvider.GetRequiredService<SupabaseImporter>().ImportAsync(importDirectory);
-        return;
-    }
 }
 
 app.UseForwardedHeaders();
