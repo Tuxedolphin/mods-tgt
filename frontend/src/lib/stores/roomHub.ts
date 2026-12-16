@@ -53,6 +53,20 @@ const createRoomHub = function () {
   let stopping = false;
   let roomId: string | null = null;
   let handlers: RoomHandlers | null = null;
+  // Shared so a second caller waits for the start in progress instead of using a half-open connection
+  let starting: Promise<void> | null = null;
+  let reconnectWaiters: (() => void)[] = [];
+
+  /** Resolves once an automatic reconnect has either succeeded or given up. */
+  function reconnectSettled() {
+    return new Promise<void>((done) => reconnectWaiters.push(done));
+  }
+
+  function wakeReconnectWaiters() {
+    const waiters = reconnectWaiters;
+    reconnectWaiters = [];
+    for (const done of waiters) done();
+  }
 
   function build() {
     const built = new signalR.HubConnectionBuilder()
@@ -87,23 +101,36 @@ const createRoomHub = function () {
     // A reconnect is a new connection to the server, so the room has to be joined again
     built.onreconnected(() => {
       status.set("connected");
+      wakeReconnectWaiters();
       void rejoin();
     });
-    built.onclose(() => status.set(stopping ? "idle" : "disconnected"));
+    built.onclose(() => {
+      status.set(stopping ? "idle" : "disconnected");
+      wakeReconnectWaiters();
+    });
     return built;
   }
 
   async function ensureConnected(): Promise<signalR.HubConnection> {
-    connection ??= build();
-    if (connection.state === signalR.HubConnectionState.Connected) {
-      return connection;
+    const hub = (connection ??= build());
+    if (hub.state === signalR.HubConnectionState.Reconnecting) {
+      await reconnectSettled();
+    }
+    if (hub.state === signalR.HubConnectionState.Connected) {
+      return hub;
     }
 
     status.set("connecting");
     try {
-      await startOrRetryWithNewToken(connection);
+      if (!starting) {
+        const attempt = startOrRetryWithNewToken(hub).finally(() => {
+          if (starting === attempt) starting = null;
+        });
+        starting = attempt;
+      }
+      await starting;
       status.set("connected");
-      return connection;
+      return hub;
     } catch (error) {
       status.set("disconnected");
       // Negotiation also fails when offline, so only a lost session counts as logged out
@@ -118,7 +145,6 @@ const createRoomHub = function () {
   }
 
   async function startOrRetryWithNewToken(hub: signalR.HubConnection) {
-    if (hub.state !== signalR.HubConnectionState.Disconnected) return;
     try {
       await hub.start();
     } catch (error) {
@@ -215,6 +241,7 @@ const createRoomHub = function () {
     handlers = null;
     const closing = connection;
     connection = null;
+    starting = null;
     stopping = true;
     try {
       await closing?.stop();
