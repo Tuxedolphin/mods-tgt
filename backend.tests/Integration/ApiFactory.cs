@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using Backend.Controllers;
 using Backend.Data;
 using Backend.DTOs;
 using Backend.Services.Email;
@@ -12,6 +13,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Net.Http.Headers;
 using Shouldly;
 
 namespace Backend.Tests.Integration;
@@ -62,7 +64,7 @@ public class ApiFactory : WebApplicationFactory<Program>
         return await action(scope.ServiceProvider.GetRequiredService<AppDbContext>());
     }
 
-    public async Task<AuthResponse> RegisterConfirmAndLoginAsync(
+    public async Task<TestSession> RegisterConfirmAndLoginAsync(
         HttpClient client,
         string email,
         string password = "password1"
@@ -78,7 +80,25 @@ public class ApiFactory : WebApplicationFactory<Program>
 
         var login = await client.PostAsJsonAsync("/auth/login", new { email, password });
         login.EnsureSuccessStatusCode();
-        return (await login.Content.ReadFromJsonAsync<AuthResponse>())!;
+        return await ReadSessionAsync(login);
+    }
+
+    public static async Task<TestSession> ReadSessionAsync(HttpResponseMessage response)
+    {
+        var body = (await response.Content.ReadFromJsonAsync<AuthResponse>())!;
+        return new TestSession(body.AccessToken, RefreshCookie(response).Value.ToString());
+    }
+
+    public static SetCookieHeaderValue RefreshCookie(HttpResponseMessage response) =>
+        SetCookieHeaderValue
+            .ParseList(response.Headers.GetValues("Set-Cookie").ToList())
+            .Single(c => c.Name == AuthController.RefreshCookieName);
+
+    public static HttpRequestMessage Refresh(string refreshToken)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, "/auth/refresh");
+        request.Headers.Add("Cookie", $"{AuthController.RefreshCookieName}={refreshToken}");
+        return request;
     }
 
     public static HttpRequestMessage Authorised(HttpMethod method, string url, string token)
@@ -130,3 +150,5 @@ public class CapturingEmailService : IEmailService
         throw new TimeoutException($"No '{subjectContains}' email #{index} sent to {to}");
     }
 }
+
+public record TestSession(string AccessToken, string RefreshToken);

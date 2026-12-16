@@ -14,6 +14,13 @@ namespace Backend.Controllers;
 public class AuthController(IAuthService authService, IOptions<AppSettings> appSettings)
     : BaseController
 {
+    /// <summary>
+    /// HttpOnly cookie holding the refresh token. Scoped to <c>/auth</c> so it is only sent to
+    /// refresh and logout; SameSite=Strict works because the site and API share a registrable domain.
+    /// </summary>
+    public const string RefreshCookieName = "mt_refresh";
+    private const string RefreshCookiePath = "/auth";
+
     private readonly IAuthService _authService = authService;
     private readonly AppSettings _appSettings = appSettings.Value;
 
@@ -49,18 +56,18 @@ public class AuthController(IAuthService authService, IOptions<AppSettings> appS
     [EnableRateLimiting("auth")]
     public async Task<ActionResult<AuthResponse>> LoginAsync([FromBody] LoginRequest request)
     {
-        var response = await _authService.LoginAsync(request);
-        return Ok(response);
+        return Ok(StartSession(await _authService.LoginAsync(request)));
     }
 
     [HttpPost("refresh")]
     [EnableRateLimiting("token")]
-    public async Task<ActionResult<AuthResponse>> RefreshTokenAsync(
-        [FromBody] RefreshTokenRequest request
-    )
+    public async Task<ActionResult<AuthResponse>> RefreshTokenAsync()
     {
-        var response = await _authService.RefreshTokenAsync(request);
-        return Ok(response);
+        var refreshToken = Request.Cookies[RefreshCookieName];
+        if (string.IsNullOrEmpty(refreshToken))
+            throw AuthErrors.SessionExpired("refresh_token_missing");
+
+        return Ok(StartSession(await _authService.RefreshTokenAsync(refreshToken)));
     }
 
     [HttpPost("logout")]
@@ -68,6 +75,7 @@ public class AuthController(IAuthService authService, IOptions<AppSettings> appS
     public async Task<IActionResult> LogoutAsync()
     {
         await _authService.LogoutAsync(GetUserId(), ClaimsHelper.GetSessionId(User));
+        Response.Cookies.Delete(RefreshCookieName, RefreshCookieOptions());
         return NoContent();
     }
 
@@ -76,6 +84,7 @@ public class AuthController(IAuthService authService, IOptions<AppSettings> appS
     public async Task<IActionResult> LogoutAllAsync()
     {
         await _authService.LogoutAllAccountsAsync(GetUserId());
+        Response.Cookies.Delete(RefreshCookieName, RefreshCookieOptions());
         return NoContent();
     }
 
@@ -106,4 +115,25 @@ public class AuthController(IAuthService authService, IOptions<AppSettings> appS
         );
         return NoContent();
     }
+
+    private AuthResponse StartSession(SessionTokens tokens)
+    {
+        Response.Cookies.Append(
+            RefreshCookieName,
+            tokens.RefreshToken,
+            RefreshCookieOptions(tokens.RefreshTokenExpiresAt)
+        );
+        return new AuthResponse { AccessToken = tokens.AccessToken, ExpiresIn = tokens.ExpiresIn };
+    }
+
+    private static CookieOptions RefreshCookieOptions(DateTimeOffset? expires = null) =>
+        new()
+        {
+            HttpOnly = true,
+            Secure = true,
+            SameSite = SameSiteMode.Strict,
+            Path = RefreshCookiePath,
+            Expires = expires,
+            IsEssential = true,
+        };
 }

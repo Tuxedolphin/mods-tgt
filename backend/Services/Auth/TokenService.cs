@@ -18,14 +18,14 @@ namespace Backend.Services.Auth;
 /// </summary>
 public interface ITokenService
 {
-    Task<AuthResponse> CreateSessionAsync(AppUser user);
+    Task<SessionTokens> CreateSessionAsync(AppUser user);
 
     /// <summary>
     /// Exchanges a refresh token for a new pair. Presenting an already rotated token outside the
     /// short reuse window revokes the whole session, since it suggests the token was stolen.
     /// </summary>
     /// <exception cref="AuthException">The token is unknown, expired or reused.</exception>
-    Task<AuthResponse> RefreshAsync(string refreshToken);
+    Task<SessionTokens> RefreshAsync(string refreshToken);
 
     Task<bool> IsSessionActiveAsync(Guid sessionId);
     Task RevokeSessionAsync(Guid userId, Guid sessionId);
@@ -44,10 +44,10 @@ public class TokenService(AppDbContext context, IOptions<JwtSettings> jwt, TimeP
     public static SymmetricSecurityKey CreateSigningKey(string signingKey) =>
         new(Encoding.UTF8.GetBytes(signingKey));
 
-    public Task<AuthResponse> CreateSessionAsync(AppUser user) =>
+    public Task<SessionTokens> CreateSessionAsync(AppUser user) =>
         IssueAsync(user, Guid.NewGuid());
 
-    public async Task<AuthResponse> RefreshAsync(string refreshToken)
+    public async Task<SessionTokens> RefreshAsync(string refreshToken)
     {
         var hash = Hash(refreshToken);
         await using var transaction = await _context.Database.BeginTransactionAsync();
@@ -113,10 +113,11 @@ public class TokenService(AppDbContext context, IOptions<JwtSettings> jwt, TimeP
             .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, now));
     }
 
-    private async Task<AuthResponse> IssueAsync(AppUser user, Guid sessionId)
+    private async Task<SessionTokens> IssueAsync(AppUser user, Guid sessionId)
     {
         var now = Now;
         var refreshToken = Base64UrlEncoder.Encode(RandomNumberGenerator.GetBytes(32));
+        var refreshExpiresAt = now.AddDays(_jwt.RefreshTokenDays);
 
         _context.RefreshTokens.Add(
             new RefreshToken
@@ -126,7 +127,7 @@ public class TokenService(AppDbContext context, IOptions<JwtSettings> jwt, TimeP
                 SessionId = sessionId,
                 TokenHash = Hash(refreshToken),
                 CreatedAt = now,
-                ExpiresAt = now.AddDays(_jwt.RefreshTokenDays),
+                ExpiresAt = refreshExpiresAt,
             }
         );
         await _context.SaveChangesAsync();
@@ -153,12 +154,12 @@ public class TokenService(AppDbContext context, IOptions<JwtSettings> jwt, TimeP
             }
         );
 
-        return new AuthResponse
+        return new SessionTokens
         {
             AccessToken = accessToken,
-            RefreshToken = refreshToken,
             ExpiresIn = (long)expiresIn.TotalSeconds,
-            TokenType = "bearer",
+            RefreshToken = refreshToken,
+            RefreshTokenExpiresAt = refreshExpiresAt,
         };
     }
 

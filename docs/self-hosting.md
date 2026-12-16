@@ -85,6 +85,7 @@ The login/register/reset rate limit is per client IP. The app trusts `X-Forwarde
 
 - There is no per-account lockout, the same as Supabase: anyone who knows an email could otherwise keep its owner locked out. Brute force is limited by the per-IP rate limit.
 - If an email is registered again before it is confirmed, neither password is kept. Earlier links stop working and the inbox gets a "choose a password" link, so whoever owns the inbox ends up owning the account.
+- The refresh token is only ever sent as an HttpOnly, Secure, `SameSite=Strict` cookie (`mt_refresh`, path `/auth`). This relies on the site and the API sharing a registrable domain (`mods-tgt.com` and `api.mods-tgt.com`); a frontend on another domain, such as a `*.workers.dev` preview, can log in but cannot refresh.
 - A refresh token that was just rotated is still accepted for 10 seconds (`Jwt__RefreshTokenReuseSeconds`), so tabs refreshing at the same time don't log each other out. Replaying it after that revokes the whole session.
 
 ## Off-site backups

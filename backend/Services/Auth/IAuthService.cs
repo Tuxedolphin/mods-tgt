@@ -19,9 +19,9 @@ public interface IAuthService
     /// <returns>Whether the account is now confirmed.</returns>
     Task<bool> ConfirmEmailAsync(Guid userId, string token);
 
-    Task<AuthResponse> LoginAsync(LoginRequest request);
+    Task<SessionTokens> LoginAsync(LoginRequest request);
 
-    Task<AuthResponse> RefreshTokenAsync(RefreshTokenRequest request);
+    Task<SessionTokens> RefreshTokenAsync(string refreshToken);
 
     /// <summary>Emails a reset link if the address has an account. Silent either way.</summary>
     Task ForgotPasswordAsync(ForgotPasswordRequest request);

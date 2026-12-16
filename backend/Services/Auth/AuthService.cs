@@ -98,7 +98,7 @@ public class AuthService(
         return result.Succeeded;
     }
 
-    public async Task<AuthResponse> LoginAsync(LoginRequest request)
+    public async Task<SessionTokens> LoginAsync(LoginRequest request)
     {
         var user = await _userManager.FindByEmailAsync(request.Email.Trim());
 
@@ -126,8 +126,8 @@ public class AuthService(
         return await _tokenService.CreateSessionAsync(user);
     }
 
-    public Task<AuthResponse> RefreshTokenAsync(RefreshTokenRequest request) =>
-        _tokenService.RefreshAsync(request.RefreshToken);
+    public Task<SessionTokens> RefreshTokenAsync(string refreshToken) =>
+        _tokenService.RefreshAsync(refreshToken);
 
     public async Task ForgotPasswordAsync(ForgotPasswordRequest request)
     {

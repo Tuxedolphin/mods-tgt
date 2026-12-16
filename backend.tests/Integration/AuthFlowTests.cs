@@ -33,8 +33,7 @@ public class AuthFlowTests(ApiFactory factory) : IClassFixture<ApiFactory>
             ApiFactory.Authorised(HttpMethod.Get, "/profile/me", tokens.AccessToken)
         );
         me.StatusCode.ShouldBe(HttpStatusCode.OK);
-        tokens.TokenType.ShouldBe("bearer");
-        tokens.ExpiresIn.ShouldBe(3600);
+        tokens.RefreshToken.ShouldNotBeNullOrEmpty();
     }
 
     [Fact]
@@ -184,6 +183,53 @@ public class AuthFlowTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Login_SetsRefreshTokenAsHttpOnlyCookieOnly()
+    {
+        var email = NewEmail();
+        await factory.RegisterConfirmAndLoginAsync(_client, email);
+
+        var login = await LoginAsync(email, "password1");
+
+        var cookie = ApiFactory.RefreshCookie(login);
+        cookie.HttpOnly.ShouldBeTrue();
+        cookie.Secure.ShouldBeTrue();
+        cookie.SameSite.ShouldBe(Microsoft.Net.Http.Headers.SameSiteMode.Strict);
+        cookie.Path.ToString().ShouldBe("/auth");
+        cookie.Expires.ShouldNotBeNull();
+        var body = (await login.Content.ReadFromJsonAsync<AuthResponse>())!;
+        body.TokenType.ShouldBe("bearer");
+        body.ExpiresIn.ShouldBe(3600);
+        (await login.Content.ReadAsStringAsync()).ShouldNotContain("refresh", Case.Insensitive);
+    }
+
+    [Fact]
+    public async Task Refresh_WithoutCookie_IsUnauthorized()
+    {
+        var response = await _client.PostAsync("/auth/refresh", null);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task Logout_ClearsRefreshCookie()
+    {
+        var tokens = await factory.RegisterConfirmAndLoginAsync(_client, NewEmail());
+
+        var logout = await _client.SendAsync(
+            ApiFactory.Authorised(HttpMethod.Post, "/auth/logout", tokens.AccessToken)
+        );
+
+        var cookie = ApiFactory.RefreshCookie(logout);
+        cookie.Value.ToString().ShouldBeEmpty();
+        cookie.Path.ToString().ShouldBe("/auth");
+        cookie.Expires.ShouldNotBeNull();
+        cookie.Expires!.Value.ShouldBeLessThan(DateTimeOffset.UtcNow);
+        (await _client.SendAsync(ApiFactory.Refresh(tokens.RefreshToken))).StatusCode.ShouldBe(
+            HttpStatusCode.Unauthorized
+        );
+    }
+
+    [Fact]
     public async Task Refresh_ConcurrentRequestsWithSameToken_AllSucceed()
     {
         var tokens = await factory.RegisterConfirmAndLoginAsync(_client, NewEmail());
@@ -192,7 +238,7 @@ public class AuthFlowTests(ApiFactory factory) : IClassFixture<ApiFactory>
             Enumerable
                 .Range(0, 3)
                 .Select(_ =>
-                    _client.PostAsJsonAsync("/auth/refresh", new { refreshToken = tokens.RefreshToken })
+                    _client.SendAsync(ApiFactory.Refresh(tokens.RefreshToken))
                 )
         );
 
@@ -213,27 +259,18 @@ public class AuthFlowTests(ApiFactory factory) : IClassFixture<ApiFactory>
     {
         var tokens = await factory.RegisterConfirmAndLoginAsync(_client, NewEmail());
 
-        var first = await _client.PostAsJsonAsync(
-            "/auth/refresh",
-            new { refreshToken = tokens.RefreshToken }
-        );
+        var first = await _client.SendAsync(ApiFactory.Refresh(tokens.RefreshToken));
         first.StatusCode.ShouldBe(HttpStatusCode.OK);
-        var rotated = (await first.Content.ReadFromJsonAsync<AuthResponse>())!;
+        var rotated = await ApiFactory.ReadSessionAsync(first);
         rotated.RefreshToken.ShouldNotBe(tokens.RefreshToken);
 
         await _client.SendAsync(
             ApiFactory.Authorised(HttpMethod.Post, "/auth/logout", rotated.AccessToken)
         );
-        var replay = await _client.PostAsJsonAsync(
-            "/auth/refresh",
-            new { refreshToken = tokens.RefreshToken }
-        );
+        var replay = await _client.SendAsync(ApiFactory.Refresh(tokens.RefreshToken));
         replay.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
 
-        var afterReplay = await _client.PostAsJsonAsync(
-            "/auth/refresh",
-            new { refreshToken = rotated.RefreshToken }
-        );
+        var afterReplay = await _client.SendAsync(ApiFactory.Refresh(rotated.RefreshToken));
         afterReplay.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
         (
             await _client.SendAsync(
@@ -247,9 +284,7 @@ public class AuthFlowTests(ApiFactory factory) : IClassFixture<ApiFactory>
     {
         var email = NewEmail();
         var laptop = await factory.RegisterConfirmAndLoginAsync(_client, email);
-        var phone = (
-            await (await LoginAsync(email, "password1")).Content.ReadFromJsonAsync<AuthResponse>()
-        )!;
+        var phone = await ApiFactory.ReadSessionAsync(await LoginAsync(email, "password1"));
 
         var logout = await _client.SendAsync(
             ApiFactory.Authorised(HttpMethod.Post, "/auth/logout", laptop.AccessToken)
@@ -273,9 +308,7 @@ public class AuthFlowTests(ApiFactory factory) : IClassFixture<ApiFactory>
     {
         var email = NewEmail();
         var laptop = await factory.RegisterConfirmAndLoginAsync(_client, email);
-        var phone = (
-            await (await LoginAsync(email, "password1")).Content.ReadFromJsonAsync<AuthResponse>()
-        )!;
+        var phone = await ApiFactory.ReadSessionAsync(await LoginAsync(email, "password1"));
 
         await _client.SendAsync(
             ApiFactory.Authorised(HttpMethod.Post, "/auth/logout-all", laptop.AccessToken)
@@ -391,7 +424,7 @@ public class AuthFlowTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var email = NewEmail();
         var current = await factory.RegisterConfirmAndLoginAsync(_client, email);
         var otherLogin = await LoginAsync(email, "password1");
-        var other = (await otherLogin.Content.ReadFromJsonAsync<AuthResponse>())!;
+        var other = await ApiFactory.ReadSessionAsync(otherLogin);
         var request = ApiFactory.Authorised(
             HttpMethod.Post,
             "/auth/update-password",
@@ -403,14 +436,8 @@ public class AuthFlowTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
         (await _client.SendAsync(request)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
-        var otherRefresh = await _client.PostAsJsonAsync(
-            "/auth/refresh",
-            new { refreshToken = other.RefreshToken }
-        );
-        var currentRefresh = await _client.PostAsJsonAsync(
-            "/auth/refresh",
-            new { refreshToken = current.RefreshToken }
-        );
+        var otherRefresh = await _client.SendAsync(ApiFactory.Refresh(other.RefreshToken));
+        var currentRefresh = await _client.SendAsync(ApiFactory.Refresh(current.RefreshToken));
         otherRefresh.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
         currentRefresh.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
