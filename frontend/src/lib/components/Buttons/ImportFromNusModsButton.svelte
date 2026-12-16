@@ -80,10 +80,10 @@
                 name: timetable_name,
                 semester: semester,
               };
-              await $roomHub?.invoke("CreateTimetable", info_to_post);
+              if (!(await roomHub.edit("CreateTimetable", info_to_post))) return;
             }
 
-            await $roomHub?.invoke("UpdateTimetable", current_timetable_id, {
+            await roomHub.edit("UpdateTimetable", current_timetable_id, {
               Name: timetable_name,
               MetaData: mods_info,
             });

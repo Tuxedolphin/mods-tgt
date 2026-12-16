@@ -73,7 +73,7 @@
                   (x) => x.id === timetable.id,
                 )!.metaData;
 
-                await $roomHub?.invoke("UpdateTimetable", timetable.id, {
+                await roomHub.edit("UpdateTimetable", timetable.id, {
                   Name: timetable.name,
                   MetaData: new_data,
                 });

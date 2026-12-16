@@ -1,22 +1,65 @@
 import * as signalR from "@microsoft/signalr";
-import { FailedToNegotiateWithServerError } from "@microsoft/signalr/dist/esm/Errors";
 import { get, writable } from "svelte/store";
 import { goto } from "$app/navigation";
 import { resolve } from "$app/paths";
 import { PUBLIC_DB_LINK } from "$env/static/public";
-import { getAccessToken, session } from "$lib/auth/session";
-import {
-  clearUserData,
-  currentWorkingTimetable,
-} from "$lib/shared/shared.svelte";
+import { getAccessToken, refreshSession, session } from "$lib/auth/session";
+import { clearUserData } from "$lib/shared/shared.svelte";
+import { notify } from "$lib/stores/toasts";
+import type {
+  RoomInformation,
+  RoomProfile,
+  RoomVisibility,
+  TimetableDetailedResponse,
+} from "$lib/types/db_raw_types";
+
+export type HubStatus =
+  | "idle"
+  | "connecting"
+  | "connected"
+  | "reconnecting"
+  | "disconnected";
+
+/** Callbacks for the room that is open in the planner. */
+export interface RoomHandlers {
+  /** Full room state after joining, rejoining after a reconnect, or a resync. */
+  onRoomInformation(room: RoomInformation): void;
+  onTimetables(timetables: TimetableDetailedResponse[]): void;
+  onMembers(members: RoomProfile[]): void;
+  onVisibility(visibility: RoomVisibility): void;
+  /** The owner removed this user, or made the room private. */
+  onRemoved(): void;
+  /** Rejoining after a reconnect failed, for example because access was revoked meanwhile. */
+  onJoinFailed(message: string): void;
+}
+
+const OFFLINE_MESSAGE =
+  "You're offline. Changes can't be saved until the connection is back.";
+
+/** The server's reason for a failed hub call, without SignalR's wrapper text. */
+export function roomErrorMessage(error: unknown): string {
+  const message = error instanceof Error ? error.message : "";
+  const reason = message.split("HubException: ")[1];
+  if (reason) return reason;
+  if (/connection is not in the 'Connected' State/i.test(message)) {
+    return OFFLINE_MESSAGE;
+  }
+  // The negotiation error class isn't exported, so match its message instead
+  if (/negotiat|failed to fetch|websocket/i.test(message)) {
+    return "Can't reach the server. Check your connection and try again.";
+  }
+  return "Something went wrong. Please try again.";
+}
 
 const createRoomHub = function () {
-  const { subscribe, set } = writable<signalR.HubConnection | null>(null);
-
+  const status = writable<HubStatus>("idle");
   let connection: signalR.HubConnection | null = null;
+  let stopping = false;
+  let roomId: string | null = null;
+  let handlers: RoomHandlers | null = null;
 
-  const connect = async function () {
-    connection = new signalR.HubConnectionBuilder()
+  function build() {
+    const built = new signalR.HubConnectionBuilder()
       .withUrl(`${PUBLIC_DB_LINK}hubs/room`, {
         // Called before every connection attempt, including reconnects, so it never goes stale
         accessTokenFactory: async () => (await getAccessToken()) ?? "",
@@ -25,36 +68,170 @@ const createRoomHub = function () {
       .withAutomaticReconnect()
       .build();
 
-    try {
-      await connection.start();
-    } catch (e: unknown) {
-      // Negotiation also fails when offline, so only a lost session counts as logged out
-      if (
-        e instanceof FailedToNegotiateWithServerError &&
-        get(session) === "signed-out"
-      ) {
-        clearUserData();
-        const tt_id = get(currentWorkingTimetable).timetable_id;
-        const message = "Login expired, please login in again";
-        goto(
-          resolve(
-            `/login?error_description=${message}&action=redirect&tt_id=${tt_id}`,
-          ),
-        );
-      }
+    // Registered before joining so updates sent during the join aren't lost
+    built.on("ReceiveTimetableUpdate", (t: TimetableDetailedResponse[]) =>
+      handlers?.onTimetables(t),
+    );
+    built.on("ReceiveRoomMembersUpdate", (m: RoomProfile[]) =>
+      handlers?.onMembers(m),
+    );
+    built.on("ReceiveRoomVisibilityUpdate", (v: RoomVisibility) =>
+      handlers?.onVisibility(v),
+    );
+    built.on("RemovedFromRoom", (removedFrom: string) => {
+      if (removedFrom !== roomId) return;
+      const removed = handlers;
+      roomId = null;
+      handlers = null;
+      removed?.onRemoved();
+    });
 
-      throw e;
+    built.onreconnecting(() => status.set("reconnecting"));
+    // A reconnect is a new connection to the server, so the room has to be joined again
+    built.onreconnected(() => {
+      status.set("connected");
+      void rejoin();
+    });
+    built.onclose(() => status.set(stopping ? "idle" : "disconnected"));
+    return built;
+  }
+
+  async function ensureConnected(): Promise<signalR.HubConnection> {
+    connection ??= build();
+    if (connection.state === signalR.HubConnectionState.Connected) {
+      return connection;
     }
 
-    set(connection);
-  };
+    status.set("connecting");
+    try {
+      await startOrRetryWithNewToken(connection);
+      status.set("connected");
+      return connection;
+    } catch (error) {
+      status.set("disconnected");
+      // Negotiation also fails when offline, so only a lost session counts as logged out
+      if (get(session) === "signed-out") {
+        clearUserData();
+        await goto(
+          `${resolve("/login")}#error_description=${encodeURIComponent("Your session has expired. Please log in again.")}`,
+        );
+      }
+      throw error;
+    }
+  }
 
-  const disconnect = async function () {
-    await connection?.stop();
-    set(null);
-  };
+  async function startOrRetryWithNewToken(hub: signalR.HubConnection) {
+    if (hub.state !== signalR.HubConnectionState.Disconnected) return;
+    try {
+      await hub.start();
+    } catch (error) {
+      // The server can reject a token that hasn't expired yet, e.g. after a signing key change
+      if (!/401|unauthorized/i.test(String(error)) || !(await refreshSession())) {
+        throw error;
+      }
+      await hub.start();
+    }
+  }
 
-  return { subscribe, connect, disconnect };
+  /** Opens a room, leaving any other one. Rejects with a message fit for the user. */
+  async function join(
+    id: string,
+    roomHandlers: RoomHandlers,
+  ): Promise<RoomInformation> {
+    roomId = id;
+    handlers = roomHandlers;
+    try {
+      const hub = await ensureConnected();
+      return await hub.invoke<RoomInformation>("CreateOrJoinRoom", id);
+    } catch (error) {
+      throw new Error(roomErrorMessage(error), { cause: error });
+    }
+  }
+
+  async function rejoin() {
+    if (!roomId || !handlers) return;
+    const current = handlers;
+    try {
+      current.onRoomInformation(await join(roomId, current));
+    } catch (error) {
+      current.onJoinFailed((error as Error).message);
+    }
+  }
+
+  /** Replaces local room state with the server's, undoing any edit it refused. */
+  async function resync() {
+    if (!roomId || !handlers || !connection) return;
+    try {
+      handlers.onRoomInformation(
+        await connection.invoke<RoomInformation>("GetRoomInformation", roomId),
+      );
+    } catch {
+      // Still offline; the rejoin after reconnecting brings the state back
+    }
+  }
+
+  /** Calls a hub method. Rejects with a message fit for the user. */
+  async function invoke<T>(method: string, ...args: unknown[]): Promise<T> {
+    if (connection?.state !== signalR.HubConnectionState.Connected) {
+      throw new Error(OFFLINE_MESSAGE);
+    }
+    try {
+      return await connection.invoke<T>(method, ...args);
+    } catch (error) {
+      throw new Error(roomErrorMessage(error), { cause: error });
+    }
+  }
+
+  /**
+   * Sends an edit the planner has already shown. If the server refuses it, says why and
+   * resyncs so the screen matches what was actually saved.
+   */
+  async function edit(method: string, ...args: unknown[]): Promise<boolean> {
+    try {
+      // UpdateTimetable answers false when the timetable has left the room
+      if ((await invoke<unknown>(method, ...args)) === false) {
+        throw new Error("That timetable is no longer in this room.");
+      }
+      return true;
+    } catch (error) {
+      notify.error((error as Error).message);
+      await resync();
+      return false;
+    }
+  }
+
+  /** Reconnects after the automatic retries gave up, then rejoins the open room. */
+  async function reconnect() {
+    try {
+      await ensureConnected();
+      await rejoin();
+    } catch (error) {
+      notify.error(roomErrorMessage(error));
+    }
+  }
+
+  async function disconnect() {
+    roomId = null;
+    handlers = null;
+    const closing = connection;
+    connection = null;
+    stopping = true;
+    try {
+      await closing?.stop();
+    } finally {
+      stopping = false;
+      status.set("idle");
+    }
+  }
+
+  return {
+    status: { subscribe: status.subscribe },
+    join,
+    invoke,
+    edit,
+    reconnect,
+    disconnect,
+  };
 };
 
 export const roomHub = createRoomHub();

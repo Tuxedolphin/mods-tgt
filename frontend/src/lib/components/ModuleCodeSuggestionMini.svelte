@@ -41,7 +41,7 @@
         name: timetable_name,
         semester: semester,
       };
-      await $roomHub?.invoke("CreateTimetable", info_to_post);
+      if (!(await roomHub.edit("CreateTimetable", info_to_post))) return;
     }
 
     const modFullInfo = await getFullModInfo(mod.moduleCode, acadYear);
@@ -76,7 +76,7 @@
       (x) => x.id === timetable_id,
     )!.metaData;
 
-    await $roomHub?.invoke("UpdateTimetable", timetable_id, {
+    await roomHub.edit("UpdateTimetable", timetable_id, {
       Name: timetable_name,
       MetaData: new_data,
     });

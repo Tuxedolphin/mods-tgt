@@ -17,6 +17,7 @@
   import { debounce } from "es-toolkit";
   import GenericDialog from "../../GenericDialog.svelte";
   import { roomHub } from "$lib/stores/roomHub";
+  import { notify } from "$lib/stores/toasts";
   import { Check, ChevronDown, Edit2, Pencil } from "@lucide/svelte";
   import { onMount } from "svelte";
 
@@ -48,18 +49,13 @@
     handle: string,
     role: RoomRole,
     on_failure: () => void,
-    on_success: (result: Profile[]) => void,
+    on_success: () => void,
   ) {
     try {
-      const result = (await $roomHub?.invoke(
-        "SetMemberRole",
-        handle,
-        base_timetable_id,
-        role,
-      )) as Profile[];
-
-      on_success(result);
-    } catch {
+      await roomHub.invoke("SetMemberRole", handle, base_timetable_id, role);
+      on_success();
+    } catch (error) {
+      notify.error((error as Error).message);
       on_failure();
     }
   }
@@ -70,14 +66,10 @@
     on_success: () => void,
   ) {
     try {
-      const result = await $roomHub?.invoke(
-        "UpdateRoomVisibility",
-        base_timetable_id,
-        visibility,
-      );
-
+      await roomHub.invoke("UpdateRoomVisibility", base_timetable_id, visibility);
       on_success();
-    } catch {
+    } catch (error) {
+      notify.error((error as Error).message);
       on_failure();
     }
   }
@@ -85,28 +77,28 @@
   async function remove_member(
     handle: string,
     on_failure: () => void,
-    on_success: (result: Profile[]) => void,
+    on_success: () => void,
   ) {
     try {
-      const result = (await $roomHub?.invoke(
-        "RevokeMemberAccess",
-        handle,
-        base_timetable_id,
-      )) as Profile[];
-
-      on_success(result);
-    } catch {
+      await roomHub.invoke("RevokeMemberAccess", handle, base_timetable_id);
+      on_success();
+    } catch (error) {
+      notify.error((error as Error).message);
       on_failure();
     }
   }
 
   const search_for_member = debounce(async (handle: string) => {
-    const result = await $roomHub?.invoke(
-      "FindUsersByHandle",
-      handle,
-      base_timetable_id,
-    );
-    user_handle_results = result;
+    try {
+      user_handle_results = await roomHub.invoke(
+        "FindUsersByHandle",
+        handle,
+        base_timetable_id,
+      );
+    } catch (error) {
+      notify.error((error as Error).message);
+      return;
+    }
     for (let i = 0; i < user_handle_results.length; i++) {
       const element = user_handle_results[i];
       element.loading = false;
@@ -160,7 +152,7 @@
                   () => {
                     profile.loading = false;
                   },
-                  (result) => {
+                  () => {
                     profile.loading = false;
                     user_handle_results = [];
                     handle_name = "";
@@ -212,7 +204,7 @@
                       () => {
                         popover_list[i].hidePopover();
                       },
-                      (result) => {
+                      () => {
                         popover_list[i].hidePopover();
                         user_handle_results = [];
                         handle_name = "";
@@ -242,7 +234,7 @@
                     () => {
                       popover_list[i].hidePopover();
                     },
-                    (result) => {
+                    () => {
                       popover_list[i].hidePopover();
                       user_handle_results = [];
                       handle_name = "";

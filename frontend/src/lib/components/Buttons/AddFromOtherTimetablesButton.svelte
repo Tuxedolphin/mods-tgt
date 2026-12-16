@@ -1,6 +1,6 @@
 <script lang="ts">
   import { notify } from "$lib/stores/toasts";
-    import { roomHub } from "$lib/stores/roomHub";
+  import { roomHub } from "$lib/stores/roomHub";
   import type {
     TimetablePostTemplate,
     TimetableSummaryResponse,
@@ -88,17 +88,15 @@
                 name: timetable_name,
                 semester: semester,
               };
-              await $roomHub?.invoke("CreateTimetable", info_to_post);
+              if (!(await roomHub.edit("CreateTimetable", info_to_post))) return;
             }
 
-            await $roomHub?.invoke(
+            const copied = await roomHub.edit(
               "CopyTimetableTo",
               selected_tt_id,
               current_timetable_id,
             );
-            if (dialog) {
-              dialog.close();
-            }
+            if (copied) dialog?.close();
           }}>Copy!</button
         >
       </div>
