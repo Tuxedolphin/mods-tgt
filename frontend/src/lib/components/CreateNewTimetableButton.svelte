@@ -46,17 +46,17 @@
 
 <GenericDialog bind:dialog>
   <h3 class="text-lg font-bold">Create new timetable</h3>
-  <p class="py-4">Name your timetable:</p>
+  <p class="py-4">Timetable name</p>
   <input class="input" bind:value={timetable_name} />
 
-  <p class="py-4">Choose AY:</p>
+  <p class="py-4">Academic year</p>
   <select class="select" bind:value={academic_year}>
     <option>2026-2027</option>
     <option>2025-2026</option>
     <option>2024-2025</option>
   </select>
 
-  <p class="py-4">Choose Semester:</p>
+  <p class="py-4">Semester</p>
   <select class="select" bind:value={semester_number}>
     {#each { length: 4 }, i}
       <option value={i + 1}>{format_semester_name(i + 1)}</option>
@@ -71,6 +71,6 @@
     <button class="btn btn-primary" onclick={() => create_new_empty_timetable()}
       >Create timetable</button
     >
-    <button class="btn btn-error" onclick={() => dialog.close()}>Cancel</button>
+    <button class="btn btn-ghost" onclick={() => dialog.close()}>Cancel</button>
   </div>
 </GenericDialog>

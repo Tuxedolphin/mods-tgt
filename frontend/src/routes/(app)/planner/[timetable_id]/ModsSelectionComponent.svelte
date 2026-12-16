@@ -72,7 +72,7 @@
       class="flex items-center gap-2 {$currentUserInformation.colour} rounded-full p-1 pr-3 text-neutral-900"
     >
       <UserAvatarComponent></UserAvatarComponent>
-      <div>Your Mod List</div>
+      <div>Your modules</div>
     </div>
   </div>
 {/if}
@@ -98,7 +98,7 @@
     {is_friend}
   ></SelectedModuleList>
 {:else}
-  <div class="text-center">List is empty.</div>
+  <p class="my-2 text-center text-base-content/80">No modules yet.</p>
   {#if !is_friend}
     {#if visibility === "publicEdit" || user_current_perms === "owner" || user_current_perms === "editor"}
       <div class="flex flex-col text-center">

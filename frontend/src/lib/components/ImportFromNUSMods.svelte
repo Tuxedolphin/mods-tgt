@@ -100,27 +100,27 @@
     reset();
   }}
 >
-  <h3 class="text-lg font-bold">Import from NUSMods! (Beta)</h3>
+  <h3 class="text-lg font-bold">Import from NUSMods</h3>
 
   <h3 class="text-error">
     Importing from NUSMods Share Link is currently work in progress, please
     check any errors after the import is complete!
   </h3>
-  <p class="py-4">Name your timetable:</p>
+  <p class="py-4">Timetable name</p>
   <input class="input" bind:value={timetable_name} />
 
-  <p class="py-4">Choose AY (Make sure your AY Matches the one in NUSMods!)</p>
+  <p class="py-4">Academic year (must match the one in NUSMods)</p>
   <select class="select" bind:value={academic_year}>
     <option>2026-2027</option>
     <option>2025-2026</option>
     <option>2024-2025</option>
   </select>
 
-  <p class="py-4">Paste NUS Mods Share Link:</p>
+  <p class="py-4">NUSMods share link</p>
   <input class="input" bind:value={share_link} />
   {#if error}
     <div class="text-error">
-      <p>Error reading share link:</p>
+      <p>Couldn't read the share link:</p>
       <p>Problem: {error}</p>
       <p>
         Do also note that this feature is currently work in progress. It may
@@ -135,9 +135,9 @@
 
   {#if sucess_text}
     <div class="text-success">
-      <p>Share link is valid!</p>
+      <p>The share link looks good.</p>
       <p>{sucess_text}</p>
-      <p>Click on Create timetable again to confirm!</p>
+      <p>Press Create timetable again to confirm.</p>
     </div>
   {/if}
 

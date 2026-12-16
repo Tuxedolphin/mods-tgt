@@ -74,7 +74,7 @@
 </script>
 
 <div class="flex flex-col">
-  <p class="mb-1 text-lg font-bold">Change your Photo!</p>
+  <p class="mb-1 text-lg font-bold">Change your photo</p>
 
   <p class="text-error">{error}</p>
   <div>
@@ -136,7 +136,7 @@
           loading = false;
           parentDialog.close();
           notify.success("Profile picture updated.");
-        }}>Upload Image</button
+        }}>Upload image</button
       >
     {/if}
   </div>
@@ -161,6 +161,6 @@
       loading = false;
       parentDialog.close();
       notify.success("Profile picture removed.");
-    }}>Remove Profile Picture</button
+    }}>Remove profile picture</button
   >
 </div>

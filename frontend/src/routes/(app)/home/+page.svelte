@@ -90,15 +90,17 @@
   {:else if availableTimetables.length === 0}
     <div class="flex flex-col items-center">
       <enhanced:img class="w-64" src={mods_tgt_thinking} alt="" />
-      <div>Seems a little lonely here, create a timetable?</div>
+      <div>
+        No timetables yet. Create one, or import your NUSMods timetable.
+      </div>
 
       <div class="flex flex-col py-4">
         <CreateNewTimetableButton>
-          <button class="btn w-full btn-primary">Create a timetable!</button>
+          <button class="btn w-full btn-primary">Create a timetable</button>
         </CreateNewTimetableButton>
         <div class="divider">OR</div>
         <ImportFromNUSMods>
-          <button class="btn btn-primary">Import from NUS Mods! (Beta)</button>
+          <button class="btn btn-primary">Import from NUSMods</button>
         </ImportFromNUSMods>
       </div>
     </div>

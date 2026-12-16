@@ -58,7 +58,7 @@
 {:else}
   <input
     type="text"
-    placeholder="Enter Module Code or Module Name..."
+    placeholder="Search by module code or name"
     class="input w-full input-primary"
     bind:value={search_term}
   />

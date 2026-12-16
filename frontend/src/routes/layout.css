@@ -14,3 +14,21 @@
     color: color-mix(in oklab, currentcolor 80%, transparent);
   }
 }
+
+@layer utilities {
+  /* Several themes' status colours are too light to read as text; mixing in the text colour keeps the hue */
+  .text-error {
+    color: color-mix(
+      in oklab,
+      var(--color-error) 35%,
+      var(--color-base-content)
+    );
+  }
+  .text-success {
+    color: color-mix(
+      in oklab,
+      var(--color-success) 30%,
+      var(--color-base-content)
+    );
+  }
+}

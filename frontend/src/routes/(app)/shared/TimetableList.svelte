@@ -60,7 +60,7 @@
   {/if}
   {#if deletion_allowed}
     <button
-      class="btn btn-square btn-ghost text-error"
+      class="btn btn-square btn-ghost hover:text-error"
       aria-label="Delete {timetable.name}"
       title="Delete"
       onclick={(e) => {
@@ -106,7 +106,7 @@
     <thead>
       <tr class="text-base-content/80">
         <th>Name</th>
-        <th>Academic Year</th>
+        <th>Academic year</th>
         <th>Semester</th>
         <th class="hidden lg:table-cell">Created</th>
         <th>Owner</th>

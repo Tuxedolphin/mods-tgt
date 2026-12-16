@@ -50,11 +50,11 @@
       return;
     }
     dialog.showModal();
-  }}>Copy From Existing Timetable</button
+  }}>Copy from another timetable</button
 >
 
 <GenericDialog bind:dialog>
-  <h3 class="text-lg font-bold">Copy from existing timetables! (Beta)</h3>
+  <h3 class="text-lg font-bold">Copy from another timetable</h3>
   <p class="text-error">
     Copying from timetables is a feature that is work in progress. It currently
     does not work with certain timetable configurations (like empty timetables),
@@ -62,7 +62,7 @@
   </p>
   {#if timetable_infos}
     {#if timetable_infos.length !== 0}
-      <p class="text">Select the timetable:</p>
+      <p class="text">Timetable</p>
       <div class="flex w-full gap-1">
         <select class="select w-full" bind:value={selected_tt_id}>
           {#each timetable_infos as info}
@@ -93,7 +93,7 @@
               current_timetable_id,
             );
             if (copied) dialog?.close();
-          }}>Copy!</button
+          }}>Copy</button
         >
       </div>
     {:else}
@@ -103,6 +103,6 @@
       </p>
     {/if}
   {:else}
-    <p class="text-error">Error loading timetables.</p>
+    <p class="text-error">Couldn't load your timetables.</p>
   {/if}
 </GenericDialog>

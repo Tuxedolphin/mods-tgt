@@ -155,7 +155,7 @@
         class="btn btn-accent"
         onclick={() => share_tt_dialog.showModal()}
       >
-        Share Timetable
+        Share
       </button>
       <CircleX
         class="min-w-6"

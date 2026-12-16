@@ -49,12 +49,12 @@
 
 <svelte:head><title>Settings · Mods Together</title></svelte:head>
 
-<p class="mt-2 text-xl font-semibold">Settings</p>
+<h1 class="mt-2 text-xl font-semibold">Settings</h1>
 <hr class="my-2 h-px border-0 bg-gray-200" />
 
 {#if current_user_info}
   <fieldset class="fieldset">
-    <legend class="fieldset-legend">Your theme preference:</legend>
+    <legend class="fieldset-legend">Theme</legend>
     <select
       aria-label="Theme"
       class="select capitalize"
@@ -77,7 +77,7 @@
         await update_account();
       }}
       class="btn max-w-xs btn-primary"
-      disabled={loading}>Save Changes</button
+      disabled={loading}>Save changes</button
     >
   </fieldset>
 {/if}

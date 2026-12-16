@@ -3,7 +3,7 @@
 
 <svelte:head><title>Report an issue · Mods Together</title></svelte:head>
 
-<p class="mt-2 text-xl font-semibold">I have an issue!</p>
+<h1 class="mt-2 text-xl font-semibold">Report an issue</h1>
 <hr class="my-2 h-px border-0 bg-gray-200" />
 
 <p class="">
@@ -16,7 +16,7 @@
     Open an issue on <a
       class="link"
       target="_blank"
-      href="https://github.com/Tuxedolphin/mods-tgt/issues">Github</a
+      href="https://github.com/Tuxedolphin/mods-tgt/issues">GitHub</a
     >
   </li>
   <li>
@@ -34,7 +34,7 @@
 <p class="">
   In the reports, please include as much information as possible, like the steps
   you took to get to the error, what you expected should happen, and also any
-  error messages that appear, it will help alot!
+  error messages that appear, it will help a lot!
 </p>
 
 <p class="">

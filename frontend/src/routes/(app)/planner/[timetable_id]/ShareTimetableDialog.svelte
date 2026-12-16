@@ -19,7 +19,7 @@
   import { notify } from "$lib/stores/toasts";
   import { Check, ChevronDown, Pencil } from "@lucide/svelte";
 
-  let copy_text = $state("Copy Link!");
+  let copy_text = $state("Copy link");
   let handle_name = $state("");
   let user_handle_results = $state([] as FrontendProfile[]);
   let popover_list = $state([] as HTMLUListElement[]);
@@ -110,9 +110,9 @@
 
 <GenericDialog
   bind:dialog={share_tt_dialog}
-  closeHandler={() => (copy_text = "Copy Link!")}
+  closeHandler={() => (copy_text = "Copy link")}
 >
-  <h1 class=" text-xl font-bold">Share "{timetable_metadata.name}"</h1>
+  <h2 class="text-xl font-bold">Share "{timetable_metadata.name}"</h2>
   <fieldset class="fieldset">
     <label class="label" for="name">Search for users by their handle:</label>
     <input
@@ -169,7 +169,7 @@
       {/each}
     </ul>
   </fieldset>
-  <h1 class=" font-bold">People with Access:</h1>
+  <h3 class="font-bold">People with access</h3>
   <ul class="list max-h-48 overflow-auto rounded-box bg-base-100 shadow-md">
     {#each profiles as profile, i}
       <li class="list-row">
@@ -271,7 +271,7 @@
       </li>
     {/each}
   </ul>
-  <h1 class=" font-bold">General Access Settings (Beta):</h1>
+  <h3 class="font-bold">General access</h3>
   <ul class="list max-h-28 overflow-auto rounded-box bg-base-100 shadow-md">
     <li class="list-row">
       <ul
@@ -334,7 +334,7 @@
   <button
     class="btn w-full btn-primary"
     onclick={async () => {
-      copy_text = "Link Copied!";
+      copy_text = "Link copied";
       await navigator.clipboard.writeText(window.location.href);
     }}>{copy_text}</button
   >

@@ -8,7 +8,7 @@
 
 <svelte:head><title>Credits · Mods Together</title></svelte:head>
 
-<p class="mt-2 text-xl font-semibold">Credits & Attributions!</p>
+<h1 class="mt-2 text-xl font-semibold">Credits</h1>
 <hr class="my-2 h-px border-0 bg-gray-200" />
 
 <p class="mt-2 font-semibold">About</p>
@@ -17,7 +17,7 @@
 <div class="text-justify text-wrap wrap-break-word">
   <div class="flex flex-col gap-2">
     <p class="text-justify">
-      ModsTogether is a project created by Zhuzhen and Jordan, under the team
+      Mods Together is a project created by Zhuzhen and Jordan, under the team
       name Zhun, for NUS Orbital 2026. It allows you to plan mods live with
       friends, and supports live syncing of timetable data across devices.
     </p>
@@ -31,7 +31,7 @@
     </p>
   </div>
 
-  <p class="mt-2 font-semibold">Core Team</p>
+  <p class="mt-2 font-semibold">Core team</p>
   <hr class="my-2 h-px border-0 bg-gray-200" />
   <div class="flex p-4">
     <div>
@@ -48,7 +48,7 @@
         Backend & Database Development
       </div>
       <div class="italic opacity-80">
-        Responsible for the creation and storage of your ModsTogether data, as
+        Responsible for the creation and storage of your Mods Together data, as
         well as the live communication features!
       </div>
       <div>Hello there 🙂</div>
@@ -70,14 +70,14 @@
         Frontend Development & CI/CD
       </div>
       <div class="italic opacity-80">
-        Responsible for the look and feel of ModsTogether, as well as the
+        Responsible for the look and feel of Mods Together, as well as the
         deployment of it to your devices!
       </div>
       <div>
         I love to learn languages, both real ones and ones in the digital world.
         My hobbies include game development (both playing and making), reading
         and taking photos. I enjoy making products that can help people or make
-        them happy, hope ModsTogether has done that for you. 😊 You can find me
+        them happy, hope Mods Together has done that for you. 😊 You can find me
         on my <a href="https://jyodann.com/" class="link" target="_blank"
           >website</a
         >
@@ -89,7 +89,7 @@
     </div>
   </div>
 
-  <p class="mt-2 font-semibold">Special Thanks!</p>
+  <p class="mt-2 font-semibold">Special thanks</p>
   <hr class="my-2 h-px border-0 bg-gray-200" />
 
   <div class="flex p-4">
@@ -107,7 +107,7 @@
         Artist
       </div>
       <div class="italic">
-        The mighty mind behind all the cute characters you see in ModsTogether,
+        The mighty mind behind all the cute characters you see in Mods Together,
         as well as the logo too!
       </div>
       <div>
@@ -140,7 +140,7 @@
       </div>
       <div class="italic">The team that started it all</div>
       <div>
-        ModsTogether uses data that is painstakingly maintained and gathered by
+        Mods Together uses data that is painstakingly maintained and gathered by
         the core team <a
           class="link"
           href="https://github.com/nusmodifications"
@@ -168,9 +168,9 @@
       <div>
         Special Thanks go especially to our friends: Clarissa, Xuan Hao, Wan Xi
         & Halyn for supporting us during this journey. To the community, whether
-        you helped test ModsTogether during infancy, or were with us when we
+        you helped test Mods Together during infancy, or were with us when we
         went insane over this project, it would not have been possible without
-        your support. Thank you for using ModsTogether. We ride together, we
+        your support. Thank you for using Mods Together. We ride together, we
         mods together. 😊
         <p class="text-right italic">With love, from Zhuzhen and Jordan</p>
       </div>

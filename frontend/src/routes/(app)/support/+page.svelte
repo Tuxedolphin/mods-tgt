@@ -4,17 +4,17 @@
 
 <svelte:head><title>Support · Mods Together</title></svelte:head>
 
-<p class="mt-2 text-xl font-semibold">Support ModsTogether!</p>
+<h1 class="mt-2 text-xl font-semibold">Support Mods Together</h1>
 <hr class="my-2 h-px border-0 bg-gray-200" />
 
 <div class="text-wrap">
-  ModsTogether is a free service that allows you to plan your timetables with
+  Mods Together is a free service that allows you to plan your timetables with
   your friends. We aim to keep this service free forever, but running the
   databases and various hosting services requires some money.
 </div>
 
 <div class="py-2 text-wrap">
-  If you think ModsTogether has helped you in any way and you would like to
+  If you think Mods Together has helped you in any way and you would like to
   <a href="https://buymeacoffee.com/modstgt" target="_blank" class="link">
     buy us a coffee</a
   >, please feel free to! Any amount is appreciated, please donate within your

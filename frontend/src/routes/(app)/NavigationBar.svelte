@@ -99,22 +99,20 @@
   <div class="bg-base-200">
     <footer class="container mx-auto grow-0 p-8 text-center">
       <div class="p-2">
-        <a href={resolve("/(app)/report-issue")} class="link">Report an Issue</a
+        <a href={resolve("/(app)/report-issue")} class="link">Report an issue</a
         >
         •
         <a
           href="https://github.com/Tuxedolphin/mods-tgt"
           class="link"
           target="_blank"
-          rel="noopener">Github</a
+          rel="noopener">GitHub</a
         >
         •
-        <a href={resolve("/(app)/credits")} class="link"
-          >Credits & Attributions</a
-        >
+        <a href={resolve("/(app)/credits")} class="link">Credits</a>
       </div>
       <div>
-        Module Data provided by the amazing team behind <a
+        Module data provided by the amazing team behind <a
           class="link"
           href="https://nusmods.com/"
           target="_blank"
@@ -152,7 +150,7 @@
       </div>
 
       <div>
-        Copyright © 2026, Zhun • ModsTogether v{PUBLIC_VERSION_NUMBER}
+        Copyright © 2026, Zhun • Mods Together v{PUBLIC_VERSION_NUMBER}
         (<a
           class="link"
           target="_blank"

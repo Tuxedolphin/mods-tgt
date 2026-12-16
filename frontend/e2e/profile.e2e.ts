@@ -28,7 +28,7 @@ test("a large photo uploads as a small square avatar", async ({ page }) => {
   const upload = page.waitForRequest(
     (r) => r.url().endsWith("/profile/avatar") && r.method() === "PUT",
   );
-  await dialog.getByRole("button", { name: "Upload Image" }).click();
+  await dialog.getByRole("button", { name: "Upload image" }).click();
   await expect(page.getByText("Profile picture updated.")).toBeVisible();
   const { requestBodySize } = await (await upload).sizes();
   expect(requestBodySize).toBeGreaterThan(0);
@@ -47,6 +47,6 @@ test("handle checks wait for typing and explain the rule", async ({ page }) => {
     .fill("ab");
   await expect(status).toHaveText("Handles need at least 4 characters.");
   await expect(
-    page.getByRole("button", { name: "Save Changes" }),
+    page.getByRole("button", { name: "Save changes" }),
   ).toBeDisabled();
 });

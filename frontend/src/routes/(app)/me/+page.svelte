@@ -112,7 +112,7 @@
 
 <svelte:head><title>Profile · Mods Together</title></svelte:head>
 
-<p class="mt-2 text-xl font-semibold">Customise your profile!</p>
+<h1 class="mt-2 text-xl font-semibold">Profile</h1>
 <hr class="my-2 h-px border-0 bg-gray-200" />
 
 <fieldset class="fieldset flex">
@@ -148,7 +148,7 @@
 {/if}
 
 <fieldset class="fieldset">
-  <legend class="fieldset-legend">What's your favorite colour?</legend>
+  <legend class="fieldset-legend">Favourite colour</legend>
   <div class="grid max-w-xs grid-cols-8 gap-1">
     {#each colours as colour (colour)}
       <button
@@ -172,11 +172,11 @@
       await update_account();
     }}
     class="btn max-w-xs btn-primary"
-    disabled={loading || handle_invalid}>Save Changes</button
+    disabled={loading || handle_invalid}>Save changes</button
   >
 </fieldset>
 
-<p class="mt-2 text-xl font-semibold">Account Security</p>
+<h2 class="mt-10 text-xl font-semibold">Account security</h2>
 <hr class="my-2 h-px border-0 bg-gray-200" />
 
 <fieldset class="fieldset">
@@ -212,17 +212,17 @@
       await update_password();
     }}
     class="btn max-w-xs btn-primary"
-    disabled={loading}>Change Password</button
+    disabled={loading}>Change password</button
   >
 </fieldset>
 
-<h2 class="mt-2 border-l-4 border-error pl-2 text-xl font-semibold">
+<h2 class="mt-10 border-l-4 border-error pl-2 text-xl font-semibold">
   Danger zone
 </h2>
 <hr class="my-2 h-px border-0 bg-gray-200" />
 
 <fieldset class="fieldset">
-  <legend class="fieldset-legend">Confirm your handle:</legend>
+  <legend class="fieldset-legend">Confirm your handle</legend>
   <input
     aria-label="Type your handle to confirm"
     type="text"

@@ -42,7 +42,7 @@
 
 <svelte:head><title>Shared with me · Mods Together</title></svelte:head>
 
-<p class="mt-2 text-xl font-semibold">Shared with me</p>
+<h1 class="mt-2 text-xl font-semibold">Shared with me</h1>
 <hr class="my-2 h-px border-0 bg-gray-200" />
 {#if !loading}
   {#if load_error}

@@ -104,7 +104,7 @@
     bind:invalid={handle_invalid}
   />
   <fieldset class="fieldset">
-    <legend class="fieldset-legend">What's your favorite colour?</legend>
+    <legend class="fieldset-legend">Favourite colour</legend>
     <div class="grid grid-cols-8 gap-1">
       {#each colours as colour (colour)}
         <button
@@ -129,7 +129,7 @@
         await update_account();
       }}
       class="btn max-w-xs btn-primary"
-      disabled={loading || handle_invalid}>Save Changes</button
+      disabled={loading || handle_invalid}>Save changes</button
     >
   </fieldset>
 </ModTogetherHero>

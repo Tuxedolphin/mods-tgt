@@ -100,7 +100,7 @@
   {#if !mod.semesters.includes(semester)}
     <p class="font-semibold">{mod.moduleCode}</p>
     <p>{mod.title}</p>
-    <p class="opacity-65">Not Offered in this semester</p>
+    <p class="text-base-content/80">Not offered this semester</p>
   {:else}
     <p class="font-semibold">{mod.moduleCode}</p>
     <p>{mod.title}</p>

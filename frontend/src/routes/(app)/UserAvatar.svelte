@@ -53,7 +53,7 @@
         onclick={async () => {
           goto(resolve("/(app)/me"));
           dialog.close();
-        }}>Manage Account</button
+        }}>Manage account</button
       >
       <button
         class="btn w-1/2 btn-error"

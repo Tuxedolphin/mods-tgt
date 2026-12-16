@@ -42,7 +42,7 @@
   onclick={async () => {
     reset();
     dialog.showModal();
-  }}>Import from NUSMods Link (Beta)</button
+  }}>Import from NUSMods</button
 >
 
 <GenericDialog
@@ -52,14 +52,14 @@
   }}
 >
   <div class="text-left">
-    <h3 class="text-lg font-bold">Import from NUSMods! (Beta)</h3>
+    <h3 class="text-lg font-bold">Import from NUSMods</h3>
 
     <h3 class="text-error">
       Importing from NUSMods Share Link is currently work in progress, please
       check any errors after the import is complete!
     </h3>
 
-    <p class="py-4">Paste NUS Mods Share Link:</p>
+    <p class="py-4">NUSMods share link</p>
     <div class="flex w-full gap-1">
       <input class="input w-full" bind:value={share_link} />
       <button
@@ -106,14 +106,14 @@
 
     {#if sucess_text}
       <div class="text-success">
-        <p>Share link is valid!</p>
+        <p>The share link looks good.</p>
         <p>{sucess_text}</p>
-        <p>Click on 'Import' again to confirm!</p>
+        <p>Press Import again to confirm.</p>
       </div>
     {/if}
     {#if error}
       <div class="text-error">
-        <p>Error reading share link:</p>
+        <p>Couldn't read the share link:</p>
         <p>Problem: {error}</p>
         <p>
           Do also note that this feature is currently work in progress. It may
