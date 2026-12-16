@@ -234,6 +234,41 @@ public class TimetableServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task UpdateTimetableAsync_RoomOpen_ReturnsTheRoomSoItCanBeNotified()
+    {
+        var userId = await _context.SeedProfileAsync();
+        var main = await _context.SeedTimetableAsync(userId);
+        _roomTracker.SetRoom(main.RoomId, new RoomInit([], [], [main.ToRoomTimetable()]));
+
+        var roomId = await _service.UpdateTimetableAsync(
+            main.Id,
+            new UpdateTimetableRequest { Name = "Renamed" },
+            userId
+        );
+
+        roomId.ShouldBe(main.RoomId);
+    }
+
+    [Fact]
+    public async Task UpdateTimetableAsync_NameOnlyInOpenRoom_KeepsModulesInRoomAndDatabase()
+    {
+        var userId = await _context.SeedProfileAsync();
+        var metaData = CreateMetaData(2, "CS2030", "TUT", "bg-sky-400");
+        var main = await _context.SeedTimetableAsync(userId, metaData);
+        _roomTracker.SetRoom(main.RoomId, new RoomInit([], [], [main.ToRoomTimetable()]));
+
+        await _service.UpdateTimetableAsync(
+            main.Id,
+            new UpdateTimetableRequest { Name = "Renamed" },
+            userId
+        );
+
+        _roomTracker.GetTimetableById(main.RoomId, main.Id)!.MetaData.ShouldBe(metaData);
+        _context.ChangeTracker.Clear();
+        (await _context.Timetables.FindAsync(main.Id))!.MetaData.ShouldBe(metaData);
+    }
+
+    [Fact]
     public async Task DeleteTimetableAsync_CopyInOpenRoom_DeletesNowAndFromTheRoom()
     {
         var userId = await _context.SeedProfileAsync();
@@ -445,6 +480,26 @@ public class TimetableServiceTests : IAsyncLifetime
         saved.ShouldNotBeNull();
         saved.Name.ShouldBe("Updated");
         saved.MetaData.ShouldBe(newMetaData);
+    }
+
+    [Fact]
+    public async Task UpdateTimetableAsync_NameOnly_RenamesAndKeepsModules()
+    {
+        var userId = await _context.SeedProfileAsync();
+        var metaData = CreateMetaData(2, "CS2030", "TUT", "bg-sky-400");
+        var timetable = await _context.SeedTimetableAsync(userId, metaData);
+
+        var roomId = await _service.UpdateTimetableAsync(
+            timetable.Id,
+            new UpdateTimetableRequest { Name = "Renamed" },
+            userId
+        );
+
+        roomId.ShouldBeNull();
+        _context.ChangeTracker.Clear();
+        var saved = (await _context.Timetables.FindAsync(timetable.Id))!;
+        saved.Name.ShouldBe("Renamed");
+        saved.MetaData.ShouldBe(metaData);
     }
 
     [Fact]

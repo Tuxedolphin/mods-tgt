@@ -181,10 +181,20 @@ public class RoomService(
         Guid userId
     )
     {
-        if (!_roomTracker.TryGetTimetablesInRoom(roomId, out var timetables))
+        if (!_roomTracker.TryGetTimetablesInRoom(roomId, out _))
             return null;
 
         RequireAccess(roomId, userId, a => a.CanView, "view this room");
+
+        return await GetOpenRoomTimetablesAsync(roomId);
+    }
+
+    public async Task<IReadOnlyCollection<TimetableDetailedResponse>?> GetOpenRoomTimetablesAsync(
+        Guid roomId
+    )
+    {
+        if (!_roomTracker.TryGetTimetablesInRoom(roomId, out var timetables))
+            return null;
 
         var ownerIds = timetables.Select(t => t.UserId).ToHashSet();
         var profilesById = await _context

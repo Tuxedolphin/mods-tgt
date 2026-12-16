@@ -61,12 +61,12 @@
     room_information = room;
     visibility = room.visibility;
     profiles = room.members;
-    timetable_metadata =
-      room.timetables.find((t) => t.id === room.roomId) ?? room.timetables[0];
     showTimetables(room.timetables);
   }
 
   function showTimetables(timetables: TimetableDetailedResponse[]) {
+    // The server sends the main timetable first; it gives the page its name and semester
+    timetable_metadata = timetables[0];
     $currentlySelectedMods = timetables;
     user_tt = timetables.find(
       (t) => t.profile.userId === $currentUserInformation.userId,

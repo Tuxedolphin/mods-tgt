@@ -100,8 +100,8 @@ test("says which modules NUSMods couldn't load, and retries", async ({
   await expect(lessons(page)).toHaveCount(20);
 });
 
-test("edits show up live in another tab", async ({ page, context }) => {
-  // Reset the spare timetable to one known module
+/** Resets the spare timetable to one module, MA1521 Lecture 1, which meets twice a week. */
+async function resetSpare() {
   const { accessToken } = await (
     await fetch(`${API_URL}/auth/login`, {
       method: "POST",
@@ -126,7 +126,11 @@ test("edits show up live in another tab", async ({ page, context }) => {
     ],
   });
   await hub.stop();
+  return accessToken as string;
+}
 
+test("edits show up live in another tab", async ({ page, context }) => {
+  await resetSpare();
   await logIn(page);
   const other = await context.newPage();
   for (const tab of [page, other]) {
@@ -137,4 +141,38 @@ test("edits show up live in another tab", async ({ page, context }) => {
 
   await page.getByRole("button", { name: "Remove MA1521" }).click();
   await expect(lessons(other)).toHaveCount(0);
+});
+
+test("renaming from the list keeps the modules and updates an open planner", async ({
+  page,
+  context,
+}) => {
+  const accessToken = await resetSpare();
+  await logIn(page);
+  const planner = await context.newPage();
+  await planner.goto(`/planner/${state().spareId}`);
+  await expect(lessons(planner)).toHaveCount(2);
+
+  try {
+    await page.goto("/home");
+    await page.getByRole("button", { name: "Rename Spare" }).first().click();
+    await page.getByLabel("New name").fill("Spare renamed");
+    await page.getByRole("button", { name: "Rename", exact: true }).click();
+
+    await expect(
+      planner.getByRole("heading", { name: "Spare renamed" }),
+    ).toBeVisible();
+    await expect(lessons(planner)).toHaveCount(2);
+    await planner.reload();
+    await expect(lessons(planner)).toHaveCount(2);
+  } finally {
+    await fetch(`${API_URL}/timetable/${state().spareId}`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify({ name: "Spare" }),
+    });
+  }
 });

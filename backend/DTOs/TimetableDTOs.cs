@@ -48,6 +48,7 @@ public record UpdateTimetableRequest
     [Required, MaxLength(TimetableLimits.NameLength)]
     public string Name { get; init; } = string.Empty;
 
-    [Required, MaxLength(TimetableLimits.MaxModules)]
-    public IReadOnlyCollection<TimetableModule> MetaData { get; init; } = [];
+    /// <summary>The full module list. Leave it out to keep the current one, for example when renaming.</summary>
+    [MaxLength(TimetableLimits.MaxModules)]
+    public IReadOnlyCollection<TimetableModule>? MetaData { get; init; }
 }

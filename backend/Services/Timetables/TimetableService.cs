@@ -87,19 +87,27 @@ public class TimetableService(
             .ToListAsync();
     }
 
-    public async Task UpdateTimetableAsync(Guid id, UpdateTimetableRequest request, Guid userId)
+    public async Task<Guid?> UpdateTimetableAsync(
+        Guid id,
+        UpdateTimetableRequest request,
+        Guid userId
+    )
     {
         var timetable = await FindOwnedAsync(id, userId);
 
-        // Saved now rather than on the room's next commit, which may be a long way off if
-        // nobody is in it. The open copy is updated too so the room shows and keeps the change.
-        if (_roomTracker.GetTimetableById(timetable.RoomId, timetable.Id) is { } open)
-            _roomTracker.UpdateTimetable(open.ApplyUpdate(request));
-
         timetable.Name = request.Name;
-        timetable.MetaData = [.. request.MetaData];
+        if (request.MetaData is { } metaData)
+            timetable.MetaData = [.. metaData];
 
         await _context.SaveChangesAsync();
+
+        // Saved now rather than on the room's next commit, which may be a long way off if
+        // nobody is in it. The open copy is updated too so the room shows and keeps the change.
+        if (_roomTracker.GetTimetableById(timetable.RoomId, timetable.Id) is not { } open)
+            return null;
+
+        _roomTracker.UpdateTimetable(open.ApplyUpdate(request));
+        return timetable.RoomId;
     }
 
     public async Task SaveRoomChangesAsync(Guid roomId, PendingRoomChanges changes)

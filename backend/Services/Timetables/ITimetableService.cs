@@ -26,8 +26,9 @@ public interface ITimetableService
     /// <summary>Creates a timetable and the room it is the main timetable of.</summary>
     Task<TimetableResponse> CreateTimetableAsync(CreateTimetableRequest request, Guid userId);
 
+    /// <returns>The id of the open room that holds the timetable, or null if its room is not open.</returns>
     /// <exception cref="Backend.Exceptions.NotFoundException">The user owns no such timetable.</exception>
-    Task UpdateTimetableAsync(Guid id, UpdateTimetableRequest request, Guid userId);
+    Task<Guid?> UpdateTimetableAsync(Guid id, UpdateTimetableRequest request, Guid userId);
 
     /// <summary>
     /// Deletes a timetable. Deleting a main timetable deletes its whole room, including copies

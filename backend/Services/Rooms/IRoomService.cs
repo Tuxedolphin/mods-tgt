@@ -44,6 +44,12 @@ public interface IRoomService
         Guid userId
     );
 
+    /// <summary>
+    /// Gets an open room's timetables without an access check, for updates the server sends
+    /// to the room itself. Returns null if the room is not open.
+    /// </summary>
+    Task<IReadOnlyCollection<TimetableDetailedResponse>?> GetOpenRoomTimetablesAsync(Guid roomId);
+
     /// <summary>Finds users by handle prefix who could be added to the room.</summary>
     Task<IReadOnlyCollection<UserSearchResponse>> FindUsersByHandleAsync(
         string handle,

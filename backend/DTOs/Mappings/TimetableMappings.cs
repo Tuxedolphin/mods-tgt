@@ -59,7 +59,12 @@ public static class TimetableMappings
     public static RoomTimetable ApplyUpdate(
         this RoomTimetable timetable,
         UpdateTimetableRequest request
-    ) => timetable with { Name = request.Name, MetaData = [.. request.MetaData] };
+    ) =>
+        timetable with
+        {
+            Name = request.Name,
+            MetaData = request.MetaData is { } metaData ? [.. metaData] : timetable.MetaData,
+        };
 
     public static Timetable ToTimetable(this RoomTimetable timetable) =>
         new()
