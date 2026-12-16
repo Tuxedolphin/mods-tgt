@@ -9,27 +9,20 @@ using Microsoft.AspNetCore.SignalR;
 
 namespace Backend.Hubs;
 
+/// <summary>
+/// Real-time collaboration on a room's timetables. Mapped at <c>/hubs/room</c>.
+/// </summary>
+/// <remarks>
+/// A connection is in at most one room at a time, and each room is a SignalR group named after
+/// the room id. Clients join with <see cref="CreateOrJoinRoom"/>; after that, edits apply to the
+/// joined room and every change is broadcast to the group. Expected errors reach the client as
+/// <see cref="HubException"/> messages through <see cref="RoomHubExceptionFilter"/>.
+/// </remarks>
 [Authorize]
 public class RoomHub(ILogger<RoomHub> logger, IRoomService roomService) : Hub<IRoomHubClient>
 {
     private readonly ILogger<RoomHub> _logger = logger;
     private readonly IRoomService _roomService = roomService;
-
-    private Guid GetUserId()
-    {
-        if (Context.User == null)
-            throw new UnauthorizedAccessException("User is not authenticated.");
-
-        return ClaimsHelper.GetUserId(Context.User);
-    }
-
-    private Guid GetCurrentRoomId()
-    {
-        if (!_roomService.TryGetRoomOfConnection(Context.ConnectionId, out var roomId))
-            throw new HubException($"Connection {Context.ConnectionId} has not joined a room.");
-
-        return roomId;
-    }
 
     public override async Task OnConnectedAsync()
     {
@@ -37,7 +30,6 @@ public class RoomHub(ILogger<RoomHub> logger, IRoomService roomService) : Hub<IR
         RoomHubLogs.LogUserConnected(_logger, userId, Context.ConnectionId);
 
         await _roomService.RegisterConnectionAsync(userId, Context.ConnectionId);
-
         await base.OnConnectedAsync();
     }
 
@@ -46,20 +38,15 @@ public class RoomHub(ILogger<RoomHub> logger, IRoomService roomService) : Hub<IR
         try
         {
             var removal = await _roomService.HandleDisconnectAsync(Context.ConnectionId);
-            var userId = removal?.UserId ?? GetUserId();
-            RoomHubLogs.LogUserDisconnected(_logger, exception, userId, Context.ConnectionId);
+            RoomHubLogs.LogUserDisconnected(
+                _logger,
+                exception,
+                removal?.UserId ?? GetUserId(),
+                Context.ConnectionId
+            );
 
             if (removal?.RoomId is { } roomId)
-            {
-                try
-                {
-                    await SendUpdatedRoomMembersToGroupAsync(roomId, removal.UserId);
-                }
-                catch (NotFoundException)
-                {
-                    // The final connection leaving may close the in-memory room.
-                }
-            }
+                await TrySendMembersAsync(roomId, removal.UserId);
         }
         catch (Exception cleanUpException)
         {
@@ -71,61 +58,49 @@ public class RoomHub(ILogger<RoomHub> logger, IRoomService roomService) : Hub<IR
         }
     }
 
+    // === Joining and leaving ===
+
+    /// <summary>
+    /// Joins the room (leaving any other room), and returns its members, timetables and visibility.
+    /// </summary>
     public async Task<RoomInformation> CreateOrJoinRoom(Guid roomId)
     {
+        var userId = GetUserId();
+        var move = await _roomService.CreateOrJoinRoomAsync(roomId, userId, Context.ConnectionId);
+
+        if (move.PreviousRoomId is { } previousRoomId && previousRoomId != roomId)
+        {
+            await Groups.RemoveFromGroupAsync(Context.ConnectionId, previousRoomId.ToString());
+            await TrySendMembersAsync(previousRoomId);
+        }
+
         try
         {
-            var userId = GetUserId();
-
-            var move = await _roomService.CreateOrJoinRoomAsync(
-                roomId,
-                userId,
-                Context.ConnectionId
-            );
-
-            if (move.PreviousRoomId is { } previousRoomId && previousRoomId != roomId)
-                await Groups.RemoveFromGroupAsync(Context.ConnectionId, previousRoomId.ToString());
-
-            try
-            {
-                await Groups.AddToGroupAsync(Context.ConnectionId, roomId.ToString());
-            }
-            catch
-            {
-                if (move.PreviousRoomId != roomId)
-                    await _roomService.HandleLeaveRoomAsync(roomId, Context.ConnectionId);
-
-                throw;
-            }
-
-            if (!_roomService.IsConnectionInRoom(Context.ConnectionId, roomId))
-            {
-                await Groups.RemoveFromGroupAsync(Context.ConnectionId, roomId.ToString());
-                throw new HubException("Room access was revoked while joining.");
-            }
-
-            RoomHubLogs.LogUserJoinedRoom(_logger, userId, roomId);
-
-            if (move.PreviousRoomId is { } oldRoomId && oldRoomId != roomId)
-                await TrySendUpdatedRoomMembersToGroupAsync(oldRoomId);
-
-            var roomInformation =
-                await _roomService.GetRoomInformationAsync(roomId, userId)
-                ?? throw new HubException("Failed to retrieve room information");
-
-            await Clients
-                .Group(roomId.ToString())
-                .ReceiveRoomMembersUpdate(roomInformation.Members);
-
-            await Clients.Caller.ReceiveTimetableUpdate(roomInformation.Timetables);
-
-            Console.WriteLine($"Room information sent to user {userId} for room {roomId}");
-            return roomInformation;
+            await Groups.AddToGroupAsync(Context.ConnectionId, roomId.ToString());
         }
-        catch (NotFoundException ex)
+        catch
         {
-            throw new HubException(ex.Message);
+            await _roomService.HandleLeaveRoomAsync(roomId, Context.ConnectionId);
+            throw;
         }
+
+        // Access may have been revoked between joining the room and joining its group
+        if (!_roomService.IsConnectionInRoom(Context.ConnectionId, roomId))
+        {
+            await Groups.RemoveFromGroupAsync(Context.ConnectionId, roomId.ToString());
+            throw new HubException("Your access to this room was revoked.");
+        }
+
+        RoomHubLogs.LogUserJoinedRoom(_logger, userId, roomId);
+
+        var roomInformation =
+            await _roomService.GetRoomInformationAsync(roomId, userId)
+            ?? throw new NotFoundException("Room not found.");
+
+        await Clients.Group(roomId.ToString()).ReceiveRoomMembersUpdate(roomInformation.Members);
+        await Clients.Caller.ReceiveTimetableUpdate(roomInformation.Timetables);
+
+        return roomInformation;
     }
 
     public async Task LeaveRoom(Guid roomId)
@@ -137,180 +112,142 @@ public class RoomHub(ILogger<RoomHub> logger, IRoomService roomService) : Hub<IR
         await Groups.RemoveFromGroupAsync(Context.ConnectionId, roomId.ToString());
         RoomHubLogs.LogUserLeftRoom(_logger, departure.UserId, roomId);
 
-        await TrySendUpdatedRoomMembersToGroupAsync(roomId);
+        await TrySendMembersAsync(roomId);
     }
 
-    public async Task<RoomInformation> GetRoomInformation(Guid roomId)
-    {
-        return await _roomService.GetRoomInformationAsync(roomId, GetUserId())
-            ?? throw new HubException($"Room {roomId} not found");
-    }
+    public async Task<RoomInformation> GetRoomInformation(Guid roomId) =>
+        await _roomService.GetRoomInformationAsync(roomId, GetUserId())
+        ?? throw new NotFoundException("Room not found.");
 
-    public async Task CreateTimetable(CreateTimetableRequest timetableRequest)
+    // === Timetables (in the joined room) ===
+
+    public async Task CreateTimetable(CreateTimetableRequest request)
     {
-        var userId = GetUserId();
         var roomId = GetCurrentRoomId();
 
-        _roomService.HandleCreateTimetable(roomId, userId, timetableRequest, null);
+        if (
+            _roomService.HandleCreateTimetable(roomId, GetUserId(), request)
+            != CreateTimetableResult.Success
+        )
+        {
+            throw new NotFoundException("Room not found.");
+        }
 
-        await SendUpdatedTimetableToGroupAsync(roomId);
+        await SendTimetablesAsync(roomId);
     }
 
-    public async Task CopyTimetableTo(Guid timetableId, Guid timetableIdToCopyTo)
+    /// <returns>False if the timetable is no longer in the room, for example after a delete.</returns>
+    public async Task<bool> UpdateTimetable(Guid timetableId, UpdateTimetableRequest request)
     {
-        try
-        {
-            await _roomService.CopyTimetableTo(
-                GetUserId(),
-                GetCurrentRoomId(),
-                timetableId,
-                timetableIdToCopyTo
-            );
-            await SendUpdatedTimetableToGroupAsync(GetCurrentRoomId());
-        }
-        catch (NotFoundException)
-        {
-            throw new HubException($"Timetable with id {timetableId} not found");
-        }
-    }
-
-    public async Task UpdateRoomVisibility(Guid roomId, Visibility visibility)
-    {
-        try
-        {
-            var removedConnectionIds = await _roomService.UpdateRoomVisibilityAsync(
-                roomId,
-                GetUserId(),
-                visibility
-            );
-            await Task.WhenAll(
-                removedConnectionIds.Select(connectionId =>
-                    Groups.RemoveFromGroupAsync(connectionId, roomId.ToString())
-                )
-            );
-            await SendUpdatedVisibilityToGroupAsync(roomId, visibility);
-        }
-        catch (NotFoundException ex)
-        {
-            throw new HubException(ex.Message);
-        }
-    }
-
-    // Returns null when timetable was not found
-    public async Task<bool> UpdateTimetable(
-        Guid timetableId,
-        UpdateTimetableRequest timetableRequest
-    )
-    {
-        var userId = GetUserId();
         var roomId = GetCurrentRoomId();
 
-        var success = await _roomService.HandleUpdateTimetableAsync(
-            roomId,
-            userId,
-            timetableId,
-            timetableRequest
-        );
-        await SendUpdatedTimetableToGroupAsync(roomId);
+        if (!_roomService.HandleUpdateTimetable(roomId, GetUserId(), timetableId, request))
+            return false;
 
-        return success;
+        await SendTimetablesAsync(roomId);
+        return true;
     }
 
     public async Task DeleteTimetable(Guid timetableId)
     {
-        var userId = GetUserId();
         var roomId = GetCurrentRoomId();
 
-        if (!_roomService.HandleDeleteTimetable(roomId, userId, timetableId))
+        if (!_roomService.HandleDeleteTimetable(roomId, GetUserId(), timetableId))
         {
             throw new HubException(
-                "Cannot delete main timetable of the room in Hub. Please use DEL /timetable/{id}"
+                "That timetable can't be deleted here. A room's main timetable can only be deleted from your timetable list."
             );
         }
 
-        await SendUpdatedTimetableToGroupAsync(roomId);
+        await SendTimetablesAsync(roomId);
     }
+
+    /// <summary>Replaces the modules of a timetable in the room with those of another timetable.</summary>
+    public async Task CopyTimetableTo(Guid timetableId, Guid timetableIdToCopyTo)
+    {
+        var roomId = GetCurrentRoomId();
+
+        if (!await _roomService.CopyTimetableToAsync(GetUserId(), roomId, timetableId, timetableIdToCopyTo))
+            throw new NotFoundException("Timetable not found.");
+
+        await SendTimetablesAsync(roomId);
+    }
+
+    // === Members and visibility ===
 
     public async Task<IReadOnlyCollection<UserSearchResponse>> FindUsersByHandle(
         string handle,
         Guid roomId
-    )
-    {
-        return await _roomService.FindUsersByHandleAsync(handle, roomId, GetUserId());
-    }
+    ) => await _roomService.FindUsersByHandleAsync(handle, roomId, GetUserId());
 
     public async Task SetMemberRole(Guid userId, Guid roomId, RoomRole role)
     {
-        var callerId = GetUserId();
-
-        await _roomService.SetMemberRoleAsync(roomId, userId, role, callerId);
-        await SendUpdatedRoomMembersToGroupAsync(roomId);
+        await _roomService.SetMemberRoleAsync(roomId, userId, role, GetUserId());
+        await SendMembersAsync(roomId);
     }
 
     public async Task RevokeMemberAccess(Guid userId, Guid roomId)
     {
-        var callerId = GetUserId();
+        var removed = await _roomService.RevokeMemberAccessAsync(roomId, userId, GetUserId());
 
-        var removedConnectionIds = await _roomService.RevokeMemberAccessAsync(
-            roomId,
-            userId,
-            callerId
-        );
-        await Task.WhenAll(
-            removedConnectionIds.Select(connectionId =>
-                Groups.RemoveFromGroupAsync(connectionId, roomId.ToString())
-            )
-        );
-
-        await SendUpdatedRoomMembersToGroupAsync(roomId);
+        await RemoveFromGroupAsync(roomId, removed);
+        await TrySendMembersAsync(roomId);
     }
 
-    private async Task SendUpdatedTimetableToGroupAsync(Guid roomId) =>
+    public async Task UpdateRoomVisibility(Guid roomId, Visibility visibility)
+    {
+        var removed = await _roomService.UpdateRoomVisibilityAsync(roomId, GetUserId(), visibility);
+
+        await RemoveFromGroupAsync(roomId, removed);
+        await Clients.Group(roomId.ToString()).ReceiveRoomVisibilityUpdate(visibility);
+
+        if (removed.Count > 0)
+            await TrySendMembersAsync(roomId);
+    }
+
+    // === Helpers ===
+
+    private Guid GetUserId() => ClaimsHelper.GetUserId(Context.User!);
+
+    private Guid GetCurrentRoomId() =>
+        _roomService.TryGetRoomOfConnection(Context.ConnectionId, out var roomId)
+            ? roomId
+            : throw new HubException("Join a room first.");
+
+    private async Task RemoveFromGroupAsync(Guid roomId, IReadOnlyCollection<string> connectionIds)
+    {
+        if (connectionIds.Count == 0)
+            return;
+
+        await Clients.Clients(connectionIds).RemovedFromRoom(roomId);
+        await Task.WhenAll(
+            connectionIds.Select(id => Groups.RemoveFromGroupAsync(id, roomId.ToString()))
+        );
+    }
+
+    private async Task SendTimetablesAsync(Guid roomId) =>
         await Clients
             .Group(roomId.ToString())
             .ReceiveTimetableUpdate(
                 await _roomService.GetTimetablesDetailedInRoomAsync(roomId, GetUserId())
-                    ?? throw new NotFoundException($"Room with id ${roomId} was not found")
+                    ?? throw new NotFoundException("Room not found.")
             );
 
-    private async Task SendUpdatedRoomMembersToGroupAsync(
-        Guid roomId,
-        Guid? requestingUserId = null
-    ) =>
+    private async Task SendMembersAsync(Guid roomId, Guid? requestingUserId = null) =>
         await Clients
             .Group(roomId.ToString())
             .ReceiveRoomMembersUpdate(
                 await _roomService.GetRoomMembersAsync(roomId, requestingUserId ?? GetUserId())
-                    ?? throw new NotFoundException($"Room with id ${roomId} was not found")
+                    ?? throw new NotFoundException("Room not found.")
             );
 
-    private async Task TrySendUpdatedRoomMembersToGroupAsync(Guid roomId)
+    // The last connection leaving closes the room, after which there is nobody left to notify
+    private async Task TrySendMembersAsync(Guid roomId, Guid? requestingUserId = null)
     {
         try
         {
-            await SendUpdatedRoomMembersToGroupAsync(roomId);
+            await SendMembersAsync(roomId, requestingUserId);
         }
-        catch (NotFoundException)
-        {
-            // The room may close after its final connection leaves.
-        }
-    }
-
-    private async Task SendUpdatedVisibilityToGroupAsync(Guid roomId, Visibility visibility)
-    {
-        await Clients.Group(roomId.ToString()).ReceiveRoomVisibilityUpdate(visibility);
-    }
-
-    // This method is used mainly as a placeholder for testing, but it could be used in the future
-    // to send a message as a chat feature
-    public async Task SendMessageToRoom(string message)
-    {
-        Guid userId = GetUserId();
-        var roomId = GetCurrentRoomId();
-
-        // roomId is string here, no nullable issues
-        await Clients
-            .Group(roomId.ToString())
-            .ReceiveMessage(new MessageResponse(userId, message, DateTime.Now));
+        catch (Exception e) when (e is NotFoundException or ForbiddenException) { }
     }
 }

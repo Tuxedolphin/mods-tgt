@@ -2,7 +2,6 @@ using Backend.Data;
 using Backend.DTOs;
 using Backend.DTOs.Mappings;
 using Backend.Exceptions;
-using Backend.Infrastructure;
 using Backend.Models;
 using Backend.Services.Profiles;
 using Backend.Services.Timetables;
@@ -13,46 +12,36 @@ namespace Backend.Services.Rooms;
 public class RoomService(
     ILogger<RoomService> logger,
     IRoomTracker roomTracker,
-    IProfileTracker profileTracker,
     ITimetableService timetableService,
     IProfileResponseMapper profileResponseMapper,
     AppDbContext context
 ) : IRoomService
 {
+    // Edits can arrive while an empty room is being closed; after this many rounds the room
+    // stays open and the next departure tries again
+    private const int MaxCloseAttempts = 3;
+
     private readonly ILogger<RoomService> _logger = logger;
     private readonly IRoomTracker _roomTracker = roomTracker;
-    private readonly IProfileTracker _profileTracker = profileTracker;
     private readonly ITimetableService _timetableService = timetableService;
     private readonly IProfileResponseMapper _profileResponseMapper = profileResponseMapper;
     private readonly AppDbContext _context = context;
 
-    public bool RoomExists(Guid roomId)
-    {
-        return _roomTracker.RoomExists(roomId);
-    }
+    public bool RoomExists(Guid roomId) => _roomTracker.RoomExists(roomId);
+
+    // === Connections ===
 
     public async Task RegisterConnectionAsync(Guid userId, string connectionId)
     {
+        if (!await _context.Profiles.AnyAsync(p => p.Id == userId))
+            throw new NotFoundException("User not found.");
+
         if (!_roomTracker.RegisterConnection(connectionId, userId))
         {
             throw new InvalidOperationException(
                 $"Connection {connectionId} is already registered."
             );
         }
-
-        try
-        {
-            if (await AddProfileAsync(userId))
-                return;
-        }
-        catch
-        {
-            _roomTracker.RemoveConnection(connectionId);
-            throw;
-        }
-
-        _roomTracker.RemoveConnection(connectionId);
-        throw new NotFoundException($"User with id {userId} not found");
     }
 
     public async Task<RoomConnectionMove> CreateOrJoinRoomAsync(
@@ -61,16 +50,22 @@ public class RoomService(
         string connectionId
     )
     {
-        if (!_roomTracker.RoomExists(roomId))
-            await LoadRoomIntoTrackerAsync(roomId);
-
-        var move = _roomTracker.MoveConnectionToRoom(connectionId, userId, roomId);
-        if (move.PreviousRoomId is { } previousRoomId && previousRoomId != roomId)
+        // The room can close between loading it and joining it, so load it again once
+        for (var attempt = 0; attempt < 2; attempt++)
         {
-            await FinaliseRoomDepartureAsync(previousRoomId);
+            if (!_roomTracker.RoomExists(roomId))
+                await LoadRoomIntoTrackerAsync(roomId);
+
+            if (_roomTracker.MoveConnectionToRoom(connectionId, userId, roomId) is not { } move)
+                continue;
+
+            if (move.PreviousRoomId is { } previousRoomId && previousRoomId != roomId)
+                await FinaliseRoomDepartureAsync(previousRoomId);
+
+            return move;
         }
 
-        return move;
+        throw new InvalidOperationException($"Room {roomId} closed repeatedly while joining.");
     }
 
     public async Task<RoomConnectionDeparture?> HandleLeaveRoomAsync(
@@ -89,14 +84,9 @@ public class RoomService(
     public async Task<ConnectionRemoval?> HandleDisconnectAsync(string connectionId)
     {
         var removal = _roomTracker.RemoveConnection(connectionId);
-        if (removal is null)
-            return null;
 
-        if (removal.RoomId is { } roomId)
+        if (removal?.RoomId is { } roomId)
             await FinaliseRoomDepartureAsync(roomId);
-
-        if (removal.WasLastConnectionForUser)
-            _profileTracker.RemoveUser(removal.UserId);
 
         return removal;
     }
@@ -107,71 +97,23 @@ public class RoomService(
     public bool IsConnectionInRoom(string connectionId, Guid roomId) =>
         _roomTracker.IsConnectionInRoom(connectionId, roomId);
 
-    private async Task FinaliseRoomDepartureAsync(Guid roomId)
-    {
-        // TODO: Add a retry/expiry policy so rooms with permanently failing commits
-        // don't linger forever.
-
-        var committed = await CommitChangesAsync(roomId);
-
-        if (committed && _roomTracker.TryGetUsersInRoom(roomId, out var users) && users.Count == 0)
-            CloseRoom(roomId);
-    }
-
-    public async Task<IReadOnlyCollection<string>> UpdateRoomVisibilityAsync(
-        Guid roomId,
-        Guid callerId,
-        Visibility visibility
-    )
-    {
-        if (!Enum.IsDefined(visibility))
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(visibility),
-                visibility,
-                "The room visibility is invalid."
-            );
-        }
-
-        if (!IsOwner(roomId, callerId))
-        {
-            throw new UnauthorizedAccessException(
-                "Only the owner of a room can change the room visibility"
-            );
-        }
-
-        var room =
-            await _context.Rooms.FindAsync(roomId)
-            ?? throw new NotFoundException($"Room with roomId {roomId} was not found");
-
-        room.Visibility = visibility;
-        await _context.SaveChangesAsync();
-
-        if (!_roomTracker.UpdateRoomVisibility(roomId, visibility, out var removedConnectionIds))
-        {
-            throw new InvalidOperationException(
-                "Room needs to be initialised first before editing"
-            );
-        }
-
-        return removedConnectionIds;
-    }
+    // === Room information ===
 
     public async Task<RoomInformation?> GetRoomInformationAsync(Guid roomId, Guid userId)
     {
         var members = await GetRoomMembersAsync(roomId, userId);
-        var timetablesInformation = await GetTimetablesDetailedInRoomAsync(roomId, userId);
+        var timetables = await GetTimetablesDetailedInRoomAsync(roomId, userId);
 
         if (
             members is null
-            || timetablesInformation is null
+            || timetables is null
             || !_roomTracker.TryGetVisibilityOfRoom(roomId, out var visibility)
         )
         {
             return null;
         }
 
-        return new RoomInformation(roomId, members, timetablesInformation, visibility);
+        return new RoomInformation(roomId, members, timetables, visibility);
     }
 
     public async Task<IReadOnlyCollection<RoomMemberResponse>?> GetRoomMembersAsync(
@@ -182,7 +124,7 @@ public class RoomService(
         if (!_roomTracker.TryGetUsersInRoom(roomId, out var usersInRoom))
             return null;
 
-        RequireViewPermission(roomId, userId);
+        RequireAccess(roomId, userId, a => a.CanView, "view this room");
 
         var ownerId =
             _roomTracker.GetTimetableById(roomId, roomId)?.UserId
@@ -194,7 +136,7 @@ public class RoomService(
         roles[ownerId] = RoomRole.Owner;
 
         var memberIds = roles.Keys.ToList();
-        var usersInRoomSet = usersInRoom.ToHashSet();
+        var online = usersInRoom.ToHashSet();
 
         var profilesById = await _context
             .Profiles.AsNoTracking()
@@ -204,16 +146,19 @@ public class RoomService(
         return
         [
             .. roles
-                .Select(member =>
+                // Accounts that haven't finished onboarding have no name to show yet
+                .Where(member =>
                     profilesById.TryGetValue(member.Key, out var profile)
-                        ? _profileResponseMapper.ToRoomMemberResponse(
-                            profile,
-                            member.Value,
-                            usersInRoomSet.Contains(member.Key)
-                        )
-                        : null
+                    && profile.Username is not null
+                    && profile.Handle is not null
                 )
-                .OfType<RoomMemberResponse>()
+                .Select(member =>
+                    _profileResponseMapper.ToRoomMemberResponse(
+                        profilesById[member.Key],
+                        member.Value,
+                        online.Contains(member.Key)
+                    )
+                )
                 .OrderBy(member => member.Role)
                 .ThenBy(member => member.Handle),
         ];
@@ -227,7 +172,7 @@ public class RoomService(
         if (!_roomTracker.TryGetTimetablesInRoom(roomId, out var timetables))
             return null;
 
-        RequireViewPermission(roomId, userId);
+        RequireAccess(roomId, userId, a => a.CanView, "view this room");
 
         var ownerIds = timetables.Select(t => t.UserId).ToHashSet();
         var profilesById = await _context
@@ -235,137 +180,20 @@ public class RoomService(
             .Where(p => ownerIds.Contains(p.Id))
             .ToDictionaryAsync(p => p.Id);
 
+        // The frontend treats the first timetable as the room's main one
         return
         [
             .. timetables
+                .OrderBy(t => t.Id != roomId)
+                .ThenBy(t => t.CreatedAt)
                 .Select(t =>
                     t.ToDetailedResponse(
-                        t.UserId is { } uid && profilesById.TryGetValue(uid, out var profile)
+                        t.UserId is { } ownerId && profilesById.TryGetValue(ownerId, out var profile)
                             ? _profileResponseMapper.ToResponse(profile)
                             : ProfileResponse.DeletedUser
                     )
-                )
-                .OfType<TimetableDetailedResponse>(),
+                ),
         ];
-    }
-
-    public CreateTimetableResult HandleCreateTimetable(
-        Guid roomId,
-        Guid userId,
-        CreateTimetableRequest timetableRequest,
-        Guid? copyOf
-    )
-    {
-        if (!_roomTracker.TryGetTimetablesInRoom(roomId, out var timetables))
-            return CreateTimetableResult.RoomNotFound;
-
-        RequireEditPermission(roomId, userId);
-
-        if (copyOf is not null && timetables.Any(t => t.OriginalTimetableId == copyOf))
-            return CreateTimetableResult.TimetableIdConflict;
-
-        _roomTracker.AddOrUpdateTimetable(
-            new()
-            {
-                Id = Guid.NewGuid(),
-                UserId = userId,
-                Name = timetableRequest.Name,
-                Semester = timetableRequest.Semester,
-                AcademicYear = timetableRequest.AcademicYear,
-                MetaData = timetableRequest.MetaData,
-                OriginalTimetableId = copyOf,
-                RoomId = roomId,
-            }
-        );
-
-        return CreateTimetableResult.Success;
-    }
-
-    public async Task<bool> HandleUpdateTimetableAsync(
-        Guid roomId,
-        Guid userId,
-        Guid timetableId,
-        UpdateTimetableRequest timetableRequest
-    )
-    {
-        if (!_roomTracker.RoomExists(roomId))
-            return false;
-
-        RequireEditPermission(roomId, userId);
-
-        var timetable =
-            _roomTracker.GetTimetableById(roomId, timetableId)
-            ?? (
-                await _context.Timetables.FirstOrDefaultAsync(t =>
-                    t.Id == timetableId && t.RoomId == roomId
-                )
-            )?.ToRoomTimetable();
-
-        if (timetable is null)
-            return false;
-
-        _roomTracker.AddOrUpdateTimetable(timetable.ApplyUpdate(timetableRequest));
-        return true;
-    }
-
-    // Will not add/ update existing profiles
-    private async Task<bool> AddProfileAsync(Guid userId)
-    {
-        if (_profileTracker.TryGetUserById(userId, out _))
-            return true;
-
-        var profile = await _context.Profiles.FirstOrDefaultAsync(t => t.Id == userId);
-        if (profile is null)
-            return false;
-
-        _profileTracker.SetUser(profile);
-        return true;
-    }
-
-    public bool CloseRoom(Guid roomId) => _roomTracker.CloseRoom(roomId);
-
-    public bool HandleDeleteTimetable(Guid roomId, Guid userId, Guid timetableId)
-    {
-        // The main timetable is the one the roomId is named after
-        if (roomId == timetableId)
-            return false;
-
-        RequireEditPermission(roomId, userId);
-
-        _roomTracker.DeleteTimetable(roomId, timetableId);
-        return true;
-
-        // TODO: Add logging
-    }
-
-    public async Task<bool> CommitChangesAsync(Guid roomId)
-    {
-        try
-        {
-            if (_roomTracker.TryGetChangedTimetables(roomId, out var changedTimetables))
-                await changedTimetables.ForEachAsync(_timetableService.UpsertTimetableAsync);
-
-            if (_roomTracker.GetDeletedTimetables(roomId) is { } deletedTimetables)
-            {
-                await deletedTimetables.ForEachAsync(_timetableService.FlushDeleteTimetableAsync);
-                _roomTracker.RemoveTimetablesFromDeleted(roomId, deletedTimetables);
-            }
-
-            await _context.SaveChangesAsync();
-            _roomTracker.RemoveTimetablesFromChanged([.. changedTimetables.Select(t => t.Id)]);
-
-            return true;
-        }
-        catch (InvalidOperationException e)
-        {
-            RoomServiceLogs.LogCommitInvalidOperation(_logger, e, roomId);
-            return false;
-        }
-        catch (DbUpdateException e)
-        {
-            RoomServiceLogs.LogCommitDbUpdateFailed(_logger, e, roomId);
-            return false;
-        }
     }
 
     public async Task<IReadOnlyCollection<UserSearchResponse>> FindUsersByHandleAsync(
@@ -380,14 +208,8 @@ public class RoomService(
         if (prefix.Length < 2)
             return [];
 
-        RequireViewPermission(roomId, callerId);
-
-        if (!_roomTracker.TryGetUsersInRoom(roomId, out var currentMembersInRoom))
-        {
-            throw new InvalidOperationException(
-                "Room should be tracked and cached before operations"
-            );
-        }
+        RequireAccess(roomId, callerId, a => a.CanView, "view this room");
+        _roomTracker.TryGetUsersInRoom(roomId, out var usersInRoom);
 
         var existingMemberIds = await _context
             .RoomMembers.Where(member => member.RoomId == roomId)
@@ -398,7 +220,7 @@ public class RoomService(
             .Profiles.AsNoTracking()
             .Where(u => u.Username != null && u.Handle != null)
             .Where(u => u.Handle!.StartsWith(prefix))
-            .Where(u => !currentMembersInRoom.Contains(u.Id))
+            .Where(u => !usersInRoom.Contains(u.Id))
             .Where(u => !existingMemberIds.Contains(u.Id))
             .Where(u => u.Id != callerId)
             .OrderBy(u => u.Handle)
@@ -408,29 +230,125 @@ public class RoomService(
         return profiles.ConvertAll(_profileResponseMapper.ToUserSearchResponse);
     }
 
+    // === Timetables ===
+
+    public CreateTimetableResult HandleCreateTimetable(
+        Guid roomId,
+        Guid userId,
+        CreateTimetableRequest request
+    )
+    {
+        if (!_roomTracker.RoomExists(roomId))
+            return CreateTimetableResult.RoomNotFound;
+
+        RequireAccess(roomId, userId, a => a.CanEdit, "edit this room");
+
+        var added = _roomTracker.AddOrUpdateTimetable(
+            new RoomTimetable
+            {
+                Id = Guid.NewGuid(),
+                UserId = userId,
+                Name = request.Name,
+                Semester = request.Semester,
+                AcademicYear = request.AcademicYear,
+                MetaData = [.. request.MetaData],
+                RoomId = roomId,
+                CreatedAt = DateTime.UtcNow,
+            }
+        );
+
+        return added ? CreateTimetableResult.Success : CreateTimetableResult.RoomNotFound;
+    }
+
+    public bool HandleUpdateTimetable(
+        Guid roomId,
+        Guid userId,
+        Guid timetableId,
+        UpdateTimetableRequest request
+    )
+    {
+        RequireAccess(roomId, userId, a => a.CanEdit, "edit this room");
+
+        return _roomTracker.GetTimetableById(roomId, timetableId) is { } timetable
+            && _roomTracker.AddOrUpdateTimetable(timetable.ApplyUpdate(request));
+    }
+
+    public bool HandleDeleteTimetable(Guid roomId, Guid userId, Guid timetableId)
+    {
+        // The main timetable can only go together with its room, through DELETE /timetable/{id}
+        if (roomId == timetableId)
+            return false;
+
+        RequireAccess(roomId, userId, a => a.CanEdit, "edit this room");
+
+        return _roomTracker.DeleteTimetable(roomId, timetableId);
+    }
+
+    public async Task<bool> CopyTimetableToAsync(
+        Guid userId,
+        Guid roomId,
+        Guid sourceId,
+        Guid targetId
+    )
+    {
+        // The source must be visible to the caller: either in this room or one of their own
+        var modules =
+            _roomTracker.GetTimetableById(roomId, sourceId)?.MetaData
+            ?? (await _timetableService.GetTimetableByIdAsync(sourceId, userId)).MetaData;
+
+        var target = _roomTracker.GetTimetableById(roomId, targetId);
+        if (target is null)
+            return false;
+
+        return HandleUpdateTimetable(
+            roomId,
+            userId,
+            targetId,
+            new UpdateTimetableRequest { Name = target.Name, MetaData = [.. modules] }
+        );
+    }
+
+    // === Members ===
+
+    public async Task<IReadOnlyCollection<string>> UpdateRoomVisibilityAsync(
+        Guid roomId,
+        Guid callerId,
+        Visibility visibility
+    )
+    {
+        if (!Enum.IsDefined(visibility))
+            throw new BadRequestException("The room visibility is invalid.");
+
+        RequireAccess(roomId, callerId, a => a.Role == RoomRole.Owner, "change the room's visibility");
+
+        var room =
+            await _context.Rooms.FindAsync(roomId)
+            ?? throw new NotFoundException("Room not found.");
+
+        room.Visibility = visibility;
+        await _context.SaveChangesAsync();
+
+        if (!_roomTracker.UpdateRoomVisibility(roomId, visibility, out var removedConnectionIds))
+            throw new NotFoundException("Room not found.");
+
+        if (removedConnectionIds.Count > 0)
+            await FinaliseRoomDepartureAsync(roomId);
+
+        return removedConnectionIds;
+    }
+
     public async Task SetMemberRoleAsync(Guid roomId, Guid userId, RoomRole role, Guid callerId)
     {
         if (role is not RoomRole.Editor and not RoomRole.Viewer)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(role),
-                role,
-                "Members must be editors or viewers."
-            );
-        }
+            throw new BadRequestException("Members must be editors or viewers.");
 
-        var (_, editors) = GetRoomRolesOrThrow(roomId);
-        RequireCanManageRoles(roomId, callerId, editors);
+        RequireAccess(roomId, callerId, a => a.CanManageMembers, "change members' roles");
 
         if (userId == callerId && role == RoomRole.Editor)
-        {
-            throw new UnauthorizedAccessException(
-                "Caller should not be able to make themself an editor"
-            );
-        }
+            throw new ForbiddenException("You cannot make yourself an editor.");
 
         if (IsOwner(roomId, userId))
-            throw new InvalidOperationException("The room owner's role cannot be changed.");
+            throw new BadRequestException("The room owner's role cannot be changed.");
 
         var membership = await _context.RoomMembers.SingleOrDefaultAsync(member =>
             member.RoomId == roomId && member.UserId == userId
@@ -442,7 +360,7 @@ public class RoomService(
         if (membership is null)
         {
             if (!await _context.Profiles.AnyAsync(profile => profile.Id == userId))
-                throw new NotFoundException($"User with id {userId} not found");
+                throw new NotFoundException("User not found.");
 
             _context.RoomMembers.Add(
                 new RoomMember
@@ -461,7 +379,7 @@ public class RoomService(
         await _context.SaveChangesAsync();
 
         if (!_roomTracker.SetMemberRole(roomId, userId, role))
-            throw new InvalidOperationException("The member's cached role could not be updated.");
+            throw new NotFoundException("Room not found.");
     }
 
     public async Task<IReadOnlyCollection<string>> RevokeMemberAccessAsync(
@@ -470,28 +388,17 @@ public class RoomService(
         Guid callerId
     )
     {
-        var (_, editors) = GetRoomRolesOrThrow(roomId);
-        RequireCanManageRoles(roomId, callerId, editors);
+        RequireAccess(roomId, callerId, a => a.CanManageMembers, "remove members");
 
         if (userId == callerId)
-        {
-            throw new UnauthorizedAccessException(
-                "Use the leave-room flow to remove your own access."
-            );
-        }
+            throw new BadRequestException("Leave the room to remove your own access.");
 
         if (IsOwner(roomId, userId))
-            throw new InvalidOperationException("The room owner's access cannot be revoked.");
+            throw new BadRequestException("The room owner's access cannot be revoked.");
 
-        var membership = await _context.RoomMembers.SingleOrDefaultAsync(member =>
-            member.RoomId == roomId && member.UserId == userId
-        );
-
-        if (membership is not null)
-        {
-            _context.RoomMembers.Remove(membership);
-            await _context.SaveChangesAsync();
-        }
+        await _context
+            .RoomMembers.Where(member => member.RoomId == roomId && member.UserId == userId)
+            .ExecuteDeleteAsync();
 
         var removedConnections = _roomTracker.RemoveMemberRoleAndConnections(roomId, userId);
         if (removedConnections.Count > 0)
@@ -500,151 +407,97 @@ public class RoomService(
         return removedConnections;
     }
 
-    private (
-        IReadOnlyCollection<Guid> viewers,
-        IReadOnlyCollection<Guid> editors
-    ) GetRoomRolesOrThrow(Guid roomId)
-    {
-        if (
-            !_roomTracker.TryGetViewersInRoom(roomId, out var viewers)
-            || !_roomTracker.TryGetEditorsInRoom(roomId, out var editors)
-        )
-        {
-            throw new InvalidOperationException(
-                $"Room {roomId} is not tracked. Ensure the room is initialised before doing operations to room."
-            );
-        }
+    // === Saving and closing ===
 
-        return (viewers, editors);
+    public async Task<bool> CommitChangesAsync(Guid roomId)
+    {
+        using var commitLock = await _roomTracker.AcquireCommitLockAsync(roomId);
+        if (commitLock is null)
+            return true;
+
+        var changes = _roomTracker.TakePendingChanges(roomId);
+        if (changes is null || changes.IsEmpty)
+            return true;
+
+        try
+        {
+            await _timetableService.SaveRoomChangesAsync(roomId, changes);
+            return true;
+        }
+        catch (Exception e) when (e is DbUpdateException or InvalidOperationException)
+        {
+            _context.ChangeTracker.Clear();
+            _roomTracker.RestorePendingChanges(roomId, changes);
+            RoomServiceLogs.LogCommitFailed(_logger, e, roomId);
+            return false;
+        }
     }
 
-    private Visibility GetRoomVisibilityOrThrow(Guid roomId)
+    private async Task FinaliseRoomDepartureAsync(Guid roomId)
     {
-        if (!_roomTracker.TryGetVisibilityOfRoom(roomId, out var visibility))
+        for (var attempt = 0; attempt < MaxCloseAttempts; attempt++)
         {
-            throw new InvalidOperationException(
-                $"Room {roomId} is not tracked. Ensure the room is initialised before doing operations to room."
-            );
-        }
+            if (!await CommitChangesAsync(roomId))
+                return;
 
-        return visibility;
+            if (!_roomTracker.TryGetUsersInRoom(roomId, out var users) || users.Count > 0)
+                return;
+
+            // Refused when an edit slipped in after the commit, so commit again
+            if (_roomTracker.CloseRoom(roomId))
+                return;
+        }
     }
 
-    private void RequireCanManageRoles(
+    private async Task LoadRoomIntoTrackerAsync(Guid roomId)
+    {
+        var room =
+            await _context.Rooms.AsNoTracking().FirstOrDefaultAsync(r => r.Id == roomId)
+            ?? throw new NotFoundException("Room not found.");
+
+        var timetables = await _context
+            .Timetables.AsNoTracking()
+            .Where(t => t.RoomId == roomId)
+            .ToListAsync();
+
+        var members = await _context
+            .RoomMembers.AsNoTracking()
+            .Where(m => m.RoomId == roomId)
+            .ToListAsync();
+
+        _roomTracker.SetRoom(
+            roomId,
+            new RoomInit(
+                [.. members.Where(m => m.Role == RoomRole.Editor).Select(m => m.UserId)],
+                [.. members.Where(m => m.Role == RoomRole.Viewer).Select(m => m.UserId)],
+                [.. timetables.Select(t => t.ToRoomTimetable())],
+                room.Visibility
+            )
+        );
+    }
+
+    // === Access ===
+
+    private void RequireAccess(
         Guid roomId,
-        Guid callerId,
-        IReadOnlyCollection<Guid> editors
+        Guid userId,
+        Func<RoomAccess, bool> isAllowed,
+        string action
     )
     {
-        var hasAccess = IsOwner(roomId, callerId) || IsEditor(editors, callerId);
+        if (!_roomTracker.TryGetAccess(roomId, userId, out var access))
+            throw new NotFoundException("Room not found.");
 
-        if (!hasAccess)
-        {
-            throw new UnauthorizedAccessException(
-                "User does not have permission to change other's roles."
-            );
-        }
-    }
-
-    private void RequireEditPermission(Guid roomId, Guid userId)
-    {
-        Visibility visibility = GetRoomVisibilityOrThrow(roomId);
-
-        if (visibility == Visibility.PublicEdit)
-            return;
-
-        var (_, editors) = GetRoomRolesOrThrow(roomId);
-
-        var hasAccess = IsOwner(roomId, userId) || IsEditor(editors, userId);
-
-        if (!hasAccess)
-        {
-            throw new UnauthorizedAccessException(
-                "User does not have permission to edit the room."
-            );
-        }
-    }
-
-    private void RequireViewPermission(Guid roomId, Guid userId)
-    {
-        Visibility visibility = GetRoomVisibilityOrThrow(roomId);
-
-        if (visibility is Visibility.PublicView or Visibility.PublicEdit)
-            return;
-
-        var (viewers, editors) = GetRoomRolesOrThrow(roomId);
-
-        var hasAccess =
-            IsOwner(roomId, userId) || IsEditor(editors, userId) || viewers.Contains(userId);
-
-        if (!hasAccess)
-        {
-            throw new UnauthorizedAccessException(
-                "User does not have permission to view the room."
-            );
-        }
+        if (!isAllowed(access))
+            throw new ForbiddenException($"You do not have permission to {action}.");
     }
 
     private bool IsOwner(Guid roomId, Guid userId) =>
         _roomTracker.GetTimetableById(roomId, roomId)?.UserId == userId;
-
-    private static bool IsEditor(IReadOnlyCollection<Guid> editors, Guid userId) =>
-        editors.Contains(userId);
-
-    private async Task LoadRoomIntoTrackerAsync(Guid roomId)
-    {
-        var room = await _context.Rooms.FindAsync(roomId);
-
-        if (room is null)
-            throw new NotFoundException($"Room with roomId {roomId} not found");
-
-        var timetables = await _context
-            .Timetables.Where(t => t.RoomId == roomId)
-            .ToListAsync()
-            .MapAsync(list => list.Select(t => t.ToRoomTimetable()));
-
-        var members = await _context.RoomMembers.Where(m => m.RoomId == roomId).ToListAsync();
-
-        var editors = members.Where(m => m.Role == RoomRole.Editor).Select(m => m.UserId).ToList();
-        var viewers = members.Where(m => m.Role == RoomRole.Viewer).Select(m => m.UserId).ToList();
-
-        _roomTracker.SetRoom(
-            roomId,
-            new RoomInit(editors, viewers, [.. timetables], room.Visibility)
-        );
-    }
-
-    public async Task CopyTimetableTo(
-        Guid userId,
-        Guid roomId,
-        Guid timetableId,
-        Guid timetableIdToCopyTo
-    )
-    {
-        var timetableToCopyTo =
-            _roomTracker.GetTimetableById(timetableIdToCopyTo)?.ToTimetable().ToResponse()
-            ?? await _timetableService.GetTimetableByIdAsync(timetableIdToCopyTo, userId);
-
-        var timetable =
-            _roomTracker.GetTimetableById(timetableId)?.ToTimetable().ToResponse()
-            ?? await _timetableService.GetTimetableByIdAsync(timetableId, userId);
-
-        await HandleUpdateTimetableAsync(
-            roomId,
-            userId,
-            timetableIdToCopyTo,
-            new UpdateTimetableRequest
-            {
-                Name = timetableToCopyTo.Name,
-                MetaData = timetable.MetaData,
-            }
-        );
-    }
 }
 
 public enum CreateTimetableResult
 {
     Success,
     RoomNotFound,
-    TimetableIdConflict,
 }

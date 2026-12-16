@@ -8,10 +8,14 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Backend.Services.Timetables;
 
-public class TimetableService(AppDbContext context, IProfileResponseMapper profileResponseMapper)
-    : ITimetableService
+public class TimetableService(
+    AppDbContext context,
+    IRoomTracker roomTracker,
+    IProfileResponseMapper profileResponseMapper
+) : ITimetableService
 {
     private readonly AppDbContext _context = context;
+    private readonly IRoomTracker _roomTracker = roomTracker;
     private readonly IProfileResponseMapper _profileResponseMapper = profileResponseMapper;
 
     public async Task<TimetableResponse> CreateTimetableAsync(
@@ -19,11 +23,10 @@ public class TimetableService(AppDbContext context, IProfileResponseMapper profi
         Guid userId
     )
     {
-        // We explicitly set the roomId as the same as the "main" timetable's Id
+        // A new timetable is the main timetable of a new room, and the room takes its id
         var newId = Guid.NewGuid();
 
-        Room room = new() { Id = newId, Visibility = Visibility.Restricted };
-        _context.Rooms.Add(room);
+        _context.Rooms.Add(new Room { Id = newId, Visibility = Visibility.Restricted });
 
         Timetable timetable = new()
         {
@@ -44,54 +47,37 @@ public class TimetableService(AppDbContext context, IProfileResponseMapper profi
 
     public async Task DeleteTimetableAsync(Guid timetableId, Guid userId)
     {
-        var timetable = await _context.Timetables.FindAsync(timetableId);
+        var timetable = await FindOwnedAsync(timetableId, userId);
 
-        if (timetable is null || timetable.UserId != userId)
-            throw new NotFoundException($"Timetable with id {timetableId} not found");
-
-        // This is the case if the timetable is the "main" timetable of the room
         if (timetable.RoomId == timetable.Id)
         {
             await _context.Rooms.Where(r => r.Id == timetable.RoomId).ExecuteDeleteAsync();
-        }
-        else
-        {
-            _context.Timetables.Remove(timetable);
-            await _context.SaveChangesAsync();
-        }
-    }
-
-    // Method for handling auto saving of deleted timetables in rooms
-    public async Task FlushDeleteTimetableAsync(Guid timetableId)
-    {
-        // We don't want to delete the "main" timetable from here
-        if (await _context.Timetables.AnyAsync(t => t.Id == timetableId && t.Id == t.RoomId))
-        {
-            throw new InvalidOperationException(
-                $"Attempted to flush-delete main timetable {timetableId}"
-            );
+            _roomTracker.DiscardRoom(timetable.RoomId);
+            return;
         }
 
-        await _context.Timetables.Where(t => t.Id == timetableId).ExecuteDeleteAsync();
+        if (_roomTracker.DeleteTimetable(timetable.RoomId, timetable.Id))
+            return;
+
+        _context.Timetables.Remove(timetable);
+        await _context.SaveChangesAsync();
     }
 
     public async Task<TimetableResponse> GetTimetableByIdAsync(Guid timetableId, Guid userId)
     {
-        Timetable timetable =
-            await _context.Timetables.FirstOrDefaultAsync(t =>
-                t.Id == timetableId && t.UserId == userId
-            )
-            ?? throw new NotFoundException(
-                $"Timetable with id {timetableId} belonging to userId {userId} not found."
-            );
+        var timetable = await FindOwnedAsync(timetableId, userId);
 
-        return timetable.ToResponse();
+        return _roomTracker.GetTimetableById(timetable.RoomId, timetable.Id) is { } open
+            ? open.ToTimetable().ToResponse()
+            : timetable.ToResponse();
     }
 
     public async Task<List<TimetableSummaryResponse>> GetTimetablesAsync(Guid userId)
     {
         return await _context
-            .Timetables.Where(t => t.UserId == userId && t.Id == t.RoomId) // We only get the "main" timetables
+            .Timetables.AsNoTracking()
+            .Where(t => t.UserId == userId && t.Id == t.RoomId)
+            .OrderBy(t => t.CreatedAt)
             .Select(t => new TimetableSummaryResponse
             {
                 Id = t.Id,
@@ -105,9 +91,16 @@ public class TimetableService(AppDbContext context, IProfileResponseMapper profi
 
     public async Task UpdateTimetableAsync(Guid id, UpdateTimetableRequest request, Guid userId)
     {
-        var timetable =
-            await _context.Timetables.FirstOrDefaultAsync(t => t.Id == id && t.UserId == userId)
-            ?? throw new NotFoundException($"Timetable with id {id} not found");
+        var timetable = await FindOwnedAsync(id, userId);
+
+        // While the room is open its in-memory copy is the latest, and is saved on the next commit
+        if (
+            _roomTracker.GetTimetableById(timetable.RoomId, timetable.Id) is { } open
+            && _roomTracker.AddOrUpdateTimetable(open.ApplyUpdate(request))
+        )
+        {
+            return;
+        }
 
         timetable.Name = request.Name;
         timetable.MetaData = [.. request.MetaData];
@@ -115,16 +108,33 @@ public class TimetableService(AppDbContext context, IProfileResponseMapper profi
         await _context.SaveChangesAsync();
     }
 
-    public async Task<bool> UpsertTimetableAsync(RoomTimetable timetable)
+    public async Task SaveRoomChangesAsync(Guid roomId, PendingRoomChanges changes)
     {
-        var existing = await _context.Timetables.FirstOrDefaultAsync(t => t.Id == timetable.Id);
+        await using var transaction = await _context.Database.BeginTransactionAsync();
 
-        if (existing is null)
-            _context.Timetables.Add(timetable.ToTimetable());
-        else
-            timetable.ApplyTo(existing);
+        var changedIds = changes.Changed.Select(t => t.Id).ToList();
+        var existing = await _context
+            .Timetables.Where(t => t.RoomId == roomId && changedIds.Contains(t.Id))
+            .ToDictionaryAsync(t => t.Id);
 
-        return true;
+        foreach (var timetable in changes.Changed)
+        {
+            if (existing.TryGetValue(timetable.Id, out var row))
+                timetable.ApplyTo(row);
+            else
+                _context.Timetables.Add(timetable.ToTimetable());
+        }
+
+        await _context.SaveChangesAsync();
+
+        // The room filter stops a delete from reaching another room's timetables,
+        // and the main timetable is only ever deleted together with its room
+        var deletedIds = changes.Deleted.ToList();
+        await _context
+            .Timetables.Where(t => t.RoomId == roomId && t.Id != roomId && deletedIds.Contains(t.Id))
+            .ExecuteDeleteAsync();
+
+        await transaction.CommitAsync();
     }
 
     public async Task<List<SharedTimetableSummaryResponse>> GetSharedTimetablesAsync(Guid userId)
@@ -137,7 +147,7 @@ public class TimetableService(AppDbContext context, IProfileResponseMapper profi
             )
             .ToListAsync();
 
-        var userIds = timetables
+        var ownerIds = timetables
             .Where(t => t.UserId is not null)
             .Select(t => t.UserId!.Value)
             .Distinct()
@@ -145,25 +155,24 @@ public class TimetableService(AppDbContext context, IProfileResponseMapper profi
 
         var profilesById = await _context
             .Profiles.AsNoTracking()
-            .Where(p => userIds.Contains(p.Id))
+            .Where(p => ownerIds.Contains(p.Id))
             .ToDictionaryAsync(p => p.Id);
 
-        return timetables.ConvertAll(t =>
+        return timetables.ConvertAll(t => new SharedTimetableSummaryResponse
         {
-            var profileResponse =
-                t.UserId is { } uid && profilesById.TryGetValue(uid, out var profile)
+            Id = t.Id,
+            Name = t.Name,
+            Semester = t.Semester,
+            AcademicYear = t.AcademicYear,
+            CreatedAt = t.CreatedAt,
+            Profile =
+                t.UserId is { } ownerId && profilesById.TryGetValue(ownerId, out var profile)
                     ? _profileResponseMapper.ToResponse(profile)
-                    : ProfileResponse.DeletedUser;
-
-            return new SharedTimetableSummaryResponse
-            {
-                Id = t.Id,
-                Name = t.Name,
-                Semester = t.Semester,
-                AcademicYear = t.AcademicYear,
-                CreatedAt = t.CreatedAt,
-                Profile = profileResponse,
-            };
+                    : ProfileResponse.DeletedUser,
         });
     }
+
+    private async Task<Timetable> FindOwnedAsync(Guid timetableId, Guid userId) =>
+        await _context.Timetables.FirstOrDefaultAsync(t => t.Id == timetableId && t.UserId == userId)
+        ?? throw new NotFoundException("Timetable not found.");
 }

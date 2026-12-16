@@ -29,25 +29,25 @@ public record TimetableDetailedResponse : TimetableResponse
 
 public record CreateTimetableRequest
 {
-    [Required]
+    [Required, MaxLength(TimetableLimits.NameLength)]
     public string Name { get; init; } = string.Empty;
 
     [Required, Range(1, 4, ErrorMessage = "Semester must be between 1 and 4")]
     public int Semester { get; init; }
 
     [Required]
-    [RegularExpression(@"^\d{4}-\d{4}$", ErrorMessage = "AcademicYear must be in format YYYY-YYYY")]
+    [RegularExpression("^[0-9]{4}-[0-9]{4}$", ErrorMessage = "AcademicYear must be in format YYYY-YYYY")]
     public string AcademicYear { get; init; } = string.Empty;
 
-    [Required]
+    [Required, MaxLength(TimetableLimits.MaxModules)]
     public required List<TimetableModule> MetaData { get; init; }
 }
 
 public record UpdateTimetableRequest
 {
-    [Required]
+    [Required, MaxLength(TimetableLimits.NameLength)]
     public string Name { get; init; } = string.Empty;
 
-    [Required]
+    [Required, MaxLength(TimetableLimits.MaxModules)]
     public IReadOnlyCollection<TimetableModule> MetaData { get; init; } = [];
 }

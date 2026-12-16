@@ -23,6 +23,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.IdentityModel.Tokens;
@@ -49,7 +50,7 @@ builder.Services.AddRouting(options =>
 });
 
 builder
-    .Services.AddSignalR()
+    .Services.AddSignalR(options => options.AddFilter<RoomHubExceptionFilter>())
     .AddJsonProtocol(options =>
     {
         options.PayloadSerializerOptions.Converters.Add(
@@ -263,7 +264,6 @@ builder.Services.AddSingleton<IAvatarStorage, LocalAvatarStorage>();
 builder.Services.AddSingleton<IAvatarUrlProvider, AvatarUrlProvider>();
 builder.Services.AddSingleton<IProfileResponseMapper, ProfileResponseMapper>();
 builder.Services.AddSingleton<IRoomTracker, RoomTracker>();
-builder.Services.AddSingleton<IProfileTracker, ProfileTracker>();
 builder.Services.AddSingleton<DatabaseBackup>();
 builder.Services.AddHostedService<DatabaseMaintenanceService>();
 

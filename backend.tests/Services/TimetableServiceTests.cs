@@ -3,6 +3,7 @@ using Backend.DTOs;
 using Backend.DTOs.Mappings;
 using Backend.Exceptions;
 using Backend.Models;
+using Backend.Services.Rooms;
 using Backend.Services.Timetables;
 using Backend.Tests.TestDoubles;
 using Shouldly;
@@ -15,6 +16,7 @@ public class TimetableServiceTests : IAsyncLifetime
     private readonly DatabaseFixture _db;
     private readonly AppDbContext _context;
     private readonly TimetableService _service;
+    private readonly RoomTracker _roomTracker = new();
 
     public TimetableServiceTests(DatabaseFixture db)
     {
@@ -22,6 +24,7 @@ public class TimetableServiceTests : IAsyncLifetime
         _context = db.CreateContext();
         _service = new TimetableService(
             _context,
+            _roomTracker,
             new ProfileResponseMapper(new TestAvatarUrlProvider())
         );
     }
@@ -163,57 +166,84 @@ public class TimetableServiceTests : IAsyncLifetime
         );
     }
 
-    // === FlushDeleteTimetableAsync ===
+    // === SaveRoomChangesAsync ===
 
     [Fact]
-    public async Task FlushDeleteTimetableAsync_ExistingTimetable_DeletesRow()
+    public async Task SaveRoomChangesAsync_DeletesOnlyNonMainTimetablesOfThatRoom()
     {
         var userId = await _context.SeedProfileAsync();
-        var metaData = CreateMetaData();
+        var main = await _context.SeedTimetableAsync(userId);
+        var copy = await _context.SeedTimetableAsync(userId, null, null, main.RoomId);
+        var elsewhere = await _context.SeedTimetableAsync(userId, null, null, await _context.SeedRoomAsync());
 
-        var timetable = await _context.SeedTimetableAsync(
-            userId,
-            metaData,
-            Guid.NewGuid(),
-            Guid.NewGuid()
+        await _service.SaveRoomChangesAsync(
+            main.RoomId,
+            new PendingRoomChanges([], [main.Id, copy.Id, elsewhere.Id])
         );
 
-        await _service.FlushDeleteTimetableAsync(timetable.Id);
-
         _context.ChangeTracker.Clear();
-
-        var result = await _context.Timetables.FindAsync(timetable.Id);
-        result.ShouldBeNull();
+        (await _context.Timetables.FindAsync(copy.Id)).ShouldBeNull();
+        (await _context.Timetables.FindAsync(main.Id)).ShouldNotBeNull();
+        (await _context.Timetables.FindAsync(elsewhere.Id)).ShouldNotBeNull();
     }
 
     [Fact]
-    public async Task FlushDeleteTimetableAsync_NonExistingTimetable_DoesNothing()
+    public async Task SaveRoomChangesAsync_InsertsNewAndUpdatesExisting()
     {
         var userId = await _context.SeedProfileAsync();
-        var metaData = CreateMetaData();
-        var existingTimetable = await _context.SeedTimetableAsync(userId, metaData, Guid.NewGuid());
+        var main = await _context.SeedTimetableAsync(userId);
+        var added = CreateTimetable(roomId: main.RoomId, userId: userId, name: "Added").ToRoomTimetable();
+        var updatedMetaData = CreateMetaData(1, "CS3230", "LEC", "#0000FF");
+        var updated = main.ToRoomTimetable() with
+        {
+            Name = "Updated",
+            Semester = 2,
+            AcademicYear = "2025-2026",
+            MetaData = updatedMetaData,
+        };
 
-        var nonExistentId = Guid.NewGuid();
-
-        await Should.NotThrowAsync(() => _service.FlushDeleteTimetableAsync(nonExistentId));
+        await _service.SaveRoomChangesAsync(main.RoomId, new PendingRoomChanges([added, updated], []));
 
         _context.ChangeTracker.Clear();
+        (await _context.Timetables.FindAsync(added.Id))!.Name.ShouldBe("Added");
+        var saved = (await _context.Timetables.FindAsync(main.Id))!;
+        saved.Name.ShouldBe("Updated");
+        saved.Semester.ShouldBe(2);
+        saved.AcademicYear.ShouldBe("2025-2026");
+        saved.MetaData.ShouldBe(updatedMetaData);
+    }
 
-        var stillExists = await _context.Timetables.FindAsync(existingTimetable.Id);
-        stillExists.ShouldNotBeNull();
+    // === Writes while the room is open ===
+
+    [Fact]
+    public async Task UpdateTimetableAsync_RoomOpen_UpdatesTheOpenRoom()
+    {
+        var userId = await _context.SeedProfileAsync();
+        var main = await _context.SeedTimetableAsync(userId);
+        _roomTracker.SetRoom(main.RoomId, new RoomInit([], [], [main.ToRoomTimetable()]));
+
+        await _service.UpdateTimetableAsync(
+            main.Id,
+            new UpdateTimetableRequest { Name = "Renamed", MetaData = [] },
+            userId
+        );
+
+        _roomTracker.GetTimetableById(main.RoomId, main.Id)!.Name.ShouldBe("Renamed");
+        _roomTracker.TakePendingChanges(main.RoomId)!.Changed.ShouldHaveSingleItem();
     }
 
     [Fact]
-    public async Task FlushDeleteTimetableAsync_DeleteMainTimetable_ThrowsInvalidOperationException()
+    public async Task DeleteTimetableAsync_MainTimetableOfOpenRoom_DropsTheRoom()
     {
         var userId = await _context.SeedProfileAsync();
-        var metaData = CreateMetaData();
+        var main = await _context.SeedTimetableAsync(userId);
+        _roomTracker.SetRoom(main.RoomId, new RoomInit([], [], [main.ToRoomTimetable()]));
 
-        var timetable = await _context.SeedTimetableAsync(userId, metaData, Guid.NewGuid());
+        await _service.DeleteTimetableAsync(main.Id, userId);
 
-        await Should.ThrowAsync<InvalidOperationException>(() =>
-            _service.FlushDeleteTimetableAsync(timetable.Id)
-        );
+        _roomTracker.RoomExists(main.RoomId).ShouldBeFalse();
+        _context.ChangeTracker.Clear();
+        (await _context.Rooms.FindAsync(main.RoomId)).ShouldBeNull();
     }
 
     // === GetTimetableByIdAsync ===
@@ -422,70 +452,6 @@ public class TimetableServiceTests : IAsyncLifetime
     }
 
     // === UpsertTimetableAsync ===
-
-    [Fact]
-    public async Task UpsertTimetableAsync_NewTimetable_InsertsRow()
-    {
-        var userId = await _context.SeedProfileAsync();
-        var mainTimetable = await _context.SeedTimetableAsync(userId);
-
-        var newTimetable = CreateTimetable(
-            roomId: mainTimetable.RoomId,
-            userId: userId,
-            name: "Upserted"
-        );
-        var roomTimetable = newTimetable.ToRoomTimetable();
-
-        await _service.UpsertTimetableAsync(roomTimetable);
-        await _context.SaveChangesAsync();
-
-        _context.ChangeTracker.Clear();
-
-        var saved = await _context.Timetables.FindAsync(newTimetable.Id);
-        saved.ShouldNotBeNull();
-        saved.Name.ShouldBe("Upserted");
-    }
-
-    [Fact]
-    public async Task UpsertTimetableAsync_ExistingTimetable_UpdatesFields()
-    {
-        var userId = await _context.SeedProfileAsync();
-        var timetable = await _context.SeedTimetableAsync(userId);
-
-        var updatedMetaData = CreateMetaData(1, "CS3230", "LEC", "#0000FF");
-
-        var roomTimetable = timetable.ToRoomTimetable();
-        roomTimetable.Name = "Updated via Upsert";
-        roomTimetable.Semester = 2;
-        roomTimetable.AcademicYear = "2025-2026";
-        roomTimetable.MetaData = updatedMetaData;
-
-        await _service.UpsertTimetableAsync(roomTimetable);
-        await _context.SaveChangesAsync();
-
-        _context.ChangeTracker.Clear();
-        var saved = await _context.Timetables.FindAsync(timetable.Id);
-
-        saved.ShouldNotBeNull();
-
-        saved.Name.ShouldBe("Updated via Upsert");
-        saved.Semester.ShouldBe(2);
-        saved.AcademicYear.ShouldBe("2025-2026");
-        saved.MetaData.ShouldBe(updatedMetaData);
-    }
-
-    [Fact]
-    public async Task UpsertTimetableAsync_ReturnsTrue()
-    {
-        var userId = await _context.SeedProfileAsync();
-        var mainTimetable = await _context.SeedTimetableAsync(userId);
-        var roomTimetable = CreateTimetable(roomId: mainTimetable.RoomId, userId: userId)
-            .ToRoomTimetable();
-
-        var result = await _service.UpsertTimetableAsync(roomTimetable);
-
-        result.ShouldBeTrue();
-    }
 
     private static CreateTimetableRequest CreateRequest(List<TimetableModule>? metaData = null) =>
         new()
