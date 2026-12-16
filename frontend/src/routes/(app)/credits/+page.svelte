@@ -44,7 +44,7 @@
 
     <div class="flex flex-col px-6">
       <div class=" text-2xl font-semibold">Zhuzhen</div>
-      <div class="text-sm font-semibold uppercase opacity-60">
+      <div class="text-sm font-semibold text-base-content/80 uppercase">
         Backend & Database Development
       </div>
       <div class="italic opacity-80">
@@ -66,7 +66,7 @@
 
     <div class="flex flex-col px-6">
       <div class=" text-2xl font-semibold">Jordan</div>
-      <div class="text-sm font-semibold uppercase opacity-60">
+      <div class="text-sm font-semibold text-base-content/80 uppercase">
         Frontend Development & CI/CD
       </div>
       <div class="italic opacity-80">
@@ -78,16 +78,12 @@
         My hobbies include game development (both playing and making), reading
         and taking photos. I enjoy making products that can help people or make
         them happy, hope ModsTogether has done that for you. 😊 You can find me
-        on my <a
-          href="https://jyodann.com/"
-          class="link link-primary link-hover"
-          target="_blank">website</a
+        on my <a href="https://jyodann.com/" class="link" target="_blank"
+          >website</a
         >
         or
-        <a
-          href="https://github.com/jyodann"
-          class="link link-primary link-hover"
-          target="_blank">GitHub!</a
+        <a href="https://github.com/jyodann" class="link" target="_blank"
+          >GitHub!</a
         >
       </div>
     </div>
@@ -107,7 +103,9 @@
 
     <div class="flex flex-col px-6">
       <div class=" text-2xl font-semibold">Xin Jie</div>
-      <div class="text-sm font-semibold uppercase opacity-60">Artist</div>
+      <div class="text-sm font-semibold text-base-content/80 uppercase">
+        Artist
+      </div>
       <div class="italic">
         The mighty mind behind all the cute characters you see in ModsTogether,
         as well as the logo too!
@@ -116,7 +114,7 @@
         digital art is my favourite hobby and it's been a pleasure to draw all
         the cute and chubby characters around the website! you can find more of
         my art at <a
-          class="link link-primary link-hover"
+          class="link"
           href="https://www.instagram.com/footlongburger"
           target="_blank">@footlongburger</a
         > on instagram!
@@ -137,14 +135,14 @@
       <div class=" text-2xl font-semibold text-wrap break-all">
         Team @nusmodifications
       </div>
-      <div class="text-sm font-semibold uppercase opacity-60">
+      <div class="text-sm font-semibold text-base-content/80 uppercase">
         Creators of NUSMods & NUSMods API
       </div>
       <div class="italic">The team that started it all</div>
       <div>
         ModsTogether uses data that is painstakingly maintained and gathered by
         the core team <a
-          class="link link-primary link-hover"
+          class="link"
           href="https://github.com/nusmodifications"
           target="_blank">@nusmodifications</a
         > and this project would not be possible without the countless hours they
@@ -163,7 +161,7 @@
 
     <div class="flex flex-col px-6">
       <div class=" text-2xl font-semibold">Friends, Community & You. ❤️</div>
-      <div class="text-sm font-semibold uppercase opacity-60">
+      <div class="text-sm font-semibold text-base-content/80 uppercase">
         Testing and Encouraging
       </div>
       <div class="italic">The ones that made it all possible.</div>

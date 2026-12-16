@@ -15,11 +15,7 @@
 
 <div class="py-2 text-wrap">
   If you think ModsTogether has helped you in any way and you would like to
-  <a
-    href="https://buymeacoffee.com/modstgt"
-    target="_blank"
-    class="link link-primary link-hover"
-  >
+  <a href="https://buymeacoffee.com/modstgt" target="_blank" class="link">
     buy us a coffee</a
   >, please feel free to! Any amount is appreciated, please donate within your
   means. ❤️

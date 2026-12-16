@@ -138,7 +138,7 @@
 
           <div>
             <div>{profile.username}</div>
-            <div class="text-xs font-semibold opacity-60">
+            <div class="text-xs font-semibold text-base-content/80">
               @{profile.handle}
             </div>
           </div>
@@ -179,7 +179,7 @@
 
         <div>
           <div>{profile.username}</div>
-          <div class="text-xs font-semibold opacity-60">
+          <div class="text-xs font-semibold text-base-content/80">
             @{profile.handle}
           </div>
         </div>
@@ -315,7 +315,7 @@
         <div>
           {format_room_visibility_to_string(room_visibility)}
         </div>
-        <div class="text-xs font-semibold opacity-60">
+        <div class="text-xs font-semibold text-base-content/80">
           {get_room_visibility_description(room_visibility)}
         </div>
       </div>

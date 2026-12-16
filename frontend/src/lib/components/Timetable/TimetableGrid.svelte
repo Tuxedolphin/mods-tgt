@@ -159,7 +159,7 @@
 
 {#if sharedView}
   <div class="mb-2 flex items-center justify-end gap-2 text-xs">
-    <span class="opacity-70">Colour by</span>
+    <span class="text-base-content/80">Colour by</span>
     <div class="join" role="group" aria-label="Colour lessons by">
       {#each ["module", "person"] as const as mode (mode)}
         <button
@@ -200,7 +200,7 @@
     >
       {#each { length: hours.end - hours.start }, i (i)}
         <span
-          class="absolute right-1 -translate-y-1/2 opacity-70"
+          class="absolute right-1 -translate-y-1/2 text-base-content/80"
           style:top="{(i / (hours.end - hours.start)) * 100}%"
           >{i === 0 ? "" : hourLabel(hours.start + i)}</span
         >

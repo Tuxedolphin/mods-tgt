@@ -7,3 +7,10 @@
 
 /* Colour classes are stored as data (user and module colours), so scan where they are listed */
 @source "../../src/lib/utils/formatting_utils.ts";
+
+@layer utilities {
+  /* DaisyUI fades labels to 60%, below WCAG AA contrast; 80% still reads as secondary */
+  .label {
+    color: color-mix(in oklab, currentcolor 80%, transparent);
+  }
+}

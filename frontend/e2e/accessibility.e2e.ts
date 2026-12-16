@@ -41,7 +41,7 @@ for (const path of ["/login", "/register", "/forgot-password"]) {
     await page.waitForLoadState("networkidle");
     const { violations } = await new AxeBuilder({ page })
       .withTags(WCAG)
-      .disableRules(["color-contrast"])
+
       .analyze();
     expect(
       violations.filter(
@@ -58,10 +58,9 @@ for (const path of ["/home", "/shared", "/me", "/settings", "planner"]) {
       path === "planner" ? `/planner/${state().crowdedId}` : path,
     );
     await page.waitForLoadState("networkidle");
-    // Contrast belongs to the redesign; everything else should already pass
     const { violations } = await new AxeBuilder({ page })
       .withTags(WCAG)
-      .disableRules(["color-contrast"])
+
       .analyze();
     expect(
       violations.filter(
@@ -70,3 +69,32 @@ for (const path of ["/home", "/shared", "/me", "/settings", "planner"]) {
     ).toEqual([]);
   });
 }
+
+test("dark mode keeps text readable", async ({ page }) => {
+  await logIn(page);
+  const useTheme = async (theme: string) => {
+    await page.goto("/settings");
+    await page.getByLabel("Theme").selectOption(theme);
+    await page.getByRole("button", { name: /save/i }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+  };
+
+  await useTheme("dark");
+  try {
+    for (const path of [
+      "/home",
+      "/me",
+      "/support",
+      `/planner/${state().crowdedId}`,
+    ]) {
+      await page.goto(path);
+      await page.waitForLoadState("networkidle");
+      const { violations } = await new AxeBuilder({ page })
+        .withRules(["color-contrast"])
+        .analyze();
+      expect(violations, path).toEqual([]);
+    }
+  } finally {
+    await useTheme("winter");
+  }
+});

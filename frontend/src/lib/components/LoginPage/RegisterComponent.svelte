@@ -33,7 +33,7 @@
   }
 </script>
 
-<div class="alert alert-soft text-center alert-warning">
+<div class="alert text-center alert-warning">
   Please use a personal email (not a school or company one), and check your spam
   folder for the confirmation email.
 </div>

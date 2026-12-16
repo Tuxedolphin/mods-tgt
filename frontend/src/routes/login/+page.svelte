@@ -6,7 +6,7 @@
 <svelte:head><title>Log in · Mods Together</title></svelte:head>
 
 <ModTogetherHero>
-  <div class="alert alert-soft text-center alert-error">
+  <div class="alert text-center alert-warning">
     <span>⚠️ </span>
     Mods Together is in Beta. Timetable information might be lost during certain version
     changes. Remember to always keep a safe copy with you. Happy Modding!

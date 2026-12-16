@@ -147,7 +147,7 @@
       {LESSON_TYPE_ABBREV[lesson.lesson.lessonType] ?? lesson.lesson.lessonType}
       {lesson.lesson.classNo}
     </div>
-    <div class="hidden truncate text-[10px] opacity-70 @[5rem]:block">
+    <div class="hidden truncate text-[10px] text-neutral-900/85 @[5rem]:block">
       {lesson.lesson.venue}
     </div>
   </div>

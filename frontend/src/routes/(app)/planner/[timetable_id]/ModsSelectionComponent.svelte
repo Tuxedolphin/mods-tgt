@@ -58,7 +58,7 @@
     <div
       class="flex items-center gap-2 {user_info?.profile.colour
         ? user_info?.profile.colour
-        : default_colour_fallback} rounded-full p-1 pr-3"
+        : default_colour_fallback} rounded-full p-1 pr-3 text-neutral-900"
     >
       <UserAvatarComponent user_info={user_info?.profile}></UserAvatarComponent>
       <p>@{user_info?.profile.handle}'s Mod List</p>
@@ -69,7 +69,7 @@
 {:else}
   <div class="divider">
     <div
-      class="flex items-center gap-2 {$currentUserInformation.colour} rounded-full p-1 pr-3"
+      class="flex items-center gap-2 {$currentUserInformation.colour} rounded-full p-1 pr-3 text-neutral-900"
     >
       <UserAvatarComponent></UserAvatarComponent>
       <div>Your Mod List</div>

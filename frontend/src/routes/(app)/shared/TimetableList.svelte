@@ -88,7 +88,7 @@
       <div class="card-body flex-row items-center gap-2 p-3">
         <a class="min-w-0 flex-1" href={plannerLink(timetable.id)}>
           <p class="truncate font-semibold">{timetable.name}</p>
-          <p class="text-sm opacity-70">
+          <p class="text-sm text-base-content/80">
             {format_AY_name(timetable.academicYear)} · {format_semester_name(
               timetable.semester,
             )} · {@render owner(timetable)}
@@ -104,7 +104,7 @@
 <div class="hidden md:block">
   <table class="table">
     <thead>
-      <tr>
+      <tr class="text-base-content/80">
         <th>Name</th>
         <th>Academic Year</th>
         <th>Semester</th>

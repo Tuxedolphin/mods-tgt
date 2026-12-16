@@ -59,7 +59,7 @@
 <fieldset class="fieldset">
   <legend class="fieldset-legend">Your handle</legend>
   <label class="input">
-    <span class="opacity-60">@</span>
+    <span class="text-base-content/80">@</span>
     <input
       aria-label="Your handle"
       type="text"

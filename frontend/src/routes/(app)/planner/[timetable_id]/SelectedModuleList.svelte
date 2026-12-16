@@ -68,7 +68,7 @@
         <div>
           <div>{mods[0]}</div>
           {#await getFullModInfo(mods[0], acadYear) then mod_info}
-            <div class="text-xs font-semibold uppercase opacity-60">
+            <div class="text-xs font-semibold text-base-content/80 uppercase">
               {mod_info.title}
             </div>
           {:catch}

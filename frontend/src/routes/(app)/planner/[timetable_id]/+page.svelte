@@ -141,7 +141,7 @@
       <h1 class="min-w-0 truncate text-lg font-semibold">
         {timetable_metadata.name}
       </h1>
-      <h2 class="min-w-0 truncate text-xs uppercase opacity-60">
+      <h2 class="min-w-0 truncate text-xs text-base-content/80 uppercase">
         {format_AY_name(timetable_metadata.academicYear)} - {format_semester_name(
           timetable_metadata.semester,
         )}

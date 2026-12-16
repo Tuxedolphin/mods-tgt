@@ -216,7 +216,9 @@
   >
 </fieldset>
 
-<p class="mt-2 text-xl font-semibold text-error">DANGER ZONE!</p>
+<h2 class="mt-2 border-l-4 border-error pl-2 text-xl font-semibold">
+  Danger zone
+</h2>
 <hr class="my-2 h-px border-0 bg-gray-200" />
 
 <fieldset class="fieldset">

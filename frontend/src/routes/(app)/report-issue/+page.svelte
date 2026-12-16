@@ -14,21 +14,19 @@
 <ul class="list m-2 list-disc">
   <li>
     Open an issue on <a
-      class="link link-primary link-hover"
+      class="link"
       target="_blank"
       href="https://github.com/Tuxedolphin/mods-tgt/issues">Github</a
     >
   </li>
   <li>
-    Report it using <a
-      href="https://forms.gle/xe9v1qxjZo28kgT66"
-      class="link link-primary link-hover">Google Forms</a
+    Report it using <a href="https://forms.gle/xe9v1qxjZo28kgT66" class="link"
+      >Google Forms</a
     >
   </li>
   <li>
-    Send us an email: <a
-      href="mailto:help@mods-tgt.com"
-      class="link link-primary link-hover">help@mods-tgt.com</a
+    Send us an email: <a href="mailto:help@mods-tgt.com" class="link"
+      >help@mods-tgt.com</a
     >
   </li>
 </ul>

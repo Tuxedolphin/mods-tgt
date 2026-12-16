@@ -99,24 +99,23 @@
   <div class="bg-base-200">
     <footer class="container mx-auto grow-0 p-8 text-center">
       <div class="p-2">
-        <a href={resolve("/(app)/report-issue")} class="link link-primary"
-          >Report an Issue</a
+        <a href={resolve("/(app)/report-issue")} class="link">Report an Issue</a
         >
         •
         <a
           href="https://github.com/Tuxedolphin/mods-tgt"
-          class="link link-primary"
+          class="link"
           target="_blank"
           rel="noopener">Github</a
         >
         •
-        <a href={resolve("/(app)/credits")} class="link link-primary"
+        <a href={resolve("/(app)/credits")} class="link"
           >Credits & Attributions</a
         >
       </div>
       <div>
         Module Data provided by the amazing team behind <a
-          class="link link-primary"
+          class="link"
           href="https://nusmods.com/"
           target="_blank"
           rel="noopener">NUSMods</a
@@ -124,7 +123,7 @@
         through the
         <a
           href="https://api.nusmods.com/v2/"
-          class="link link-primary"
+          class="link"
           target="_blank"
           rel="noopener">NUSMods API</a
         >
@@ -132,21 +131,21 @@
       <div>
         Built with much ❤️ by <a
           href="https://github.com/Tuxedolphin"
-          class="link link-primary"
+          class="link"
           target="_blank"
           rel="noopener">Zhuzhen</a
         >
         and
         <a
           href="https://github.com/Jyodann"
-          class="link link-primary"
+          class="link"
           target="_blank"
           rel="noopener">Jordan</a
         >
         for
         <a
           href="https://nusskylab-v2-dev.comp.nus.edu.sg/projects"
-          class="link link-primary"
+          class="link"
           target="_blank"
           rel="noopener">Orbital 2026</a
         >
@@ -155,7 +154,7 @@
       <div>
         Copyright © 2026, Zhun • ModsTogether v{PUBLIC_VERSION_NUMBER}
         (<a
-          class="link link-primary"
+          class="link"
           target="_blank"
           rel="noopener"
           href="https://github.com/Tuxedolphin/mods-tgt/commit/{PUBLIC_GITHUB_SHA_VALUE}"
