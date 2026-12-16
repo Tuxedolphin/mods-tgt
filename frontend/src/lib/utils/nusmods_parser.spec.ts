@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parse_mods_link } from "./nusmods_parser";
+import { readShareLink, parse_mods_link } from "./nusmods_parser";
 
 const parse = (link: string) => parse_mods_link(link, "bg-sky-400").unwrap();
 const lessons = (link: string) =>
@@ -62,5 +62,49 @@ describe("parse_mods_link", () => {
       ).isErr(),
     ).toBe(true);
     expect(parse_mods_link("not a link", "").isErr()).toBe(true);
+  });
+
+  it.each([
+    ["https://nusmods.link/abc123", /Short nusmods.link links/],
+    [
+      "https://example.com/timetable/sem-1/share?CS2100=LEC:1",
+      /isn't a NUSMods link/,
+    ],
+    ["javascript:alert(1)", /isn't a link/],
+    [
+      "https://nusmods.com/timetable/sem-9/share?CS2100=LEC:1",
+      /semester Mods Together doesn't know/,
+    ],
+  ])("explains what's wrong with %s", (link, message) => {
+    const result = parse_mods_link(link, "");
+    expect(result.isErr() && result.error).toMatch(message);
+  });
+});
+
+describe("readShareLink", () => {
+  const link =
+    "https://nusmods.com/timetable/sem-2/share?CS2100=LEC:1,TUT:3&MA1521=LEC:2";
+
+  it("lists the modules found", () => {
+    const result = readShareLink(link, "bg-sky-400");
+    expect(result.isOk() && result.value).toMatchObject({
+      semester: 2,
+      moduleCodes: ["CS2100", "MA1521"],
+    });
+  });
+
+  it("refuses a link for a different semester", () => {
+    const result = readShareLink(link, "bg-sky-400", 1);
+    expect(result.isErr() && result.error).toBe(
+      "That link is for Semester 2, but this timetable is for Semester 1.",
+    );
+  });
+
+  it("refuses a link with no modules", () => {
+    const result = readShareLink(
+      "https://nusmods.com/timetable/sem-1/share",
+      "",
+    );
+    expect(result.isErr() && result.error).toMatch(/no modules/);
   });
 });

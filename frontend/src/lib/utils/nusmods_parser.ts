@@ -1,5 +1,6 @@
 import { Err, Ok, type Result } from "ts-results-es";
 import type { TimetableModule } from "$lib/types/db_raw_types";
+import { format_semester_name } from "$lib/utils/formatting_utils";
 
 type lessonTypeAbbrev = { [lessonType: string]: string };
 
@@ -41,14 +42,26 @@ export function parse_mods_link(
 
   const url = URL.parse(link);
 
-  if (!url) return Err("Missing Url / Problematic Url!");
+  if (!url || !/^https?:$/.test(url.protocol)) {
+    return Err(
+      "That isn't a link. On NUSMods, open your timetable, press Share/Sync and copy the link.",
+    );
+  }
+  if (url.hostname === "nusmods.link") {
+    return Err(
+      "Short nusmods.link links can't be read. Open it, then copy the full nusmods.com address from your browser.",
+    );
+  }
+  if (!url.hostname.endsWith("nusmods.com")) {
+    return Err("That isn't a NUSMods link.");
+  }
 
   const path_name = url?.pathname.split("/");
 
   // Look for sem- / st-?
   const sem = path_name.find((x) => x.startsWith("sem") || x.startsWith("st"));
 
-  if (!sem) return Err("Missing semester information / Problematic Url");
+  if (!sem) return Err("The link doesn't say which semester it's for.");
 
   const sem_number_result = parse_sem_string(sem);
 
@@ -95,17 +108,53 @@ export function parse_mods_link(
   });
 }
 
+const UNKNOWN_SEMESTER =
+  "The link is for a semester Mods Together doesn't know.";
+
 // Takes a sem-string (i.e., sem-1, sem-2, st-i) and returns the
 // semester number
 function parse_sem_string(sem_string: string): Result<number, string> {
   const sem_number = sem_string.split("-");
 
-  if (sem_number.length != 2) return Err("Invalid/Empty String");
+  if (sem_number.length != 2) return Err(UNKNOWN_SEMESTER);
 
   if (sem_number[1] === "1") return Ok(1);
   if (sem_number[1] === "2") return Ok(2);
   if (sem_number[1] === "i") return Ok(3);
   if (sem_number[1] === "ii") return Ok(4);
 
-  return Err("Invalid String");
+  return Err(UNKNOWN_SEMESTER);
+}
+
+export interface ShareLinkContents {
+  semester: number;
+  modules: TimetableModule[];
+  moduleCodes: string[];
+}
+
+/**
+ * Reads a pasted NUSMods share link for an import preview. With `semester`, a link for another
+ * semester is refused: its class numbers would land in the wrong timetable.
+ */
+export function readShareLink(
+  link: string,
+  colour: string,
+  semester?: number,
+): Result<ShareLinkContents, string> {
+  const parsed = parse_mods_link(link.trim(), colour);
+  if (parsed.isErr()) return parsed;
+  const { semester_no, mods_info } = parsed.value;
+  if (semester !== undefined && semester_no !== semester) {
+    return Err(
+      `That link is for ${format_semester_name(semester_no)}, but this timetable is for ${format_semester_name(semester)}.`,
+    );
+  }
+  if (mods_info.length === 0) {
+    return Err("The link has no modules in it.");
+  }
+  return Ok({
+    semester: semester_no,
+    modules: mods_info,
+    moduleCodes: [...new Set(mods_info.map((m) => m.moduleCode))],
+  });
 }

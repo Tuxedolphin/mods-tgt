@@ -19,7 +19,7 @@
     update_user_preferences,
     update_user_profile,
   } from "$lib/utils/db_operations";
-  import GenericDialog from "../GenericDialog.svelte";
+  import GenericDialog from "$lib/components/GenericDialog.svelte";
   import ProfilePictureChangeComponent from "../ProfilePictureChangeComponent.svelte";
   import HandleField from "$lib/components/Profile/HandleField.svelte";
   import { colours } from "$lib/utils/formatting_utils";
@@ -103,7 +103,9 @@
     if (result.isOk()) {
       const username = get(currentUserInformation).username;
       clearUserData();
-      goto(resolve(`/forget-me-not?user=${username}`));
+      goto(
+        `${resolve("/forget-me-not")}?user=${encodeURIComponent(username ?? "")}`,
+      );
     } else {
       delete_error = result.error;
     }
@@ -245,7 +247,7 @@
   >
 </fieldset>
 
-<GenericDialog bind:dialog={change_image_dialog}>
+<GenericDialog bind:dialog={change_image_dialog} label="Change profile picture">
   <ProfilePictureChangeComponent parentDialog={change_image_dialog}
   ></ProfilePictureChangeComponent>
 </GenericDialog>

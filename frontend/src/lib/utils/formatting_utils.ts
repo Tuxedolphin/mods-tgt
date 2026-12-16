@@ -42,8 +42,7 @@ export const colours = new Set([
   "bg-teal-200",
   "bg-red-100",
 ]);
-// Returns semester numbers as "Special term I" and "Special term II"
-// if 3 and 4
+// Returns semester numbers as "Special term 1" and "Special term 2" if 3 and 4
 export function format_semester_name(number: number): string {
   let semester_name = "";
   switch (number) {
@@ -53,7 +52,7 @@ export function format_semester_name(number: number): string {
       break;
     case 3:
     case 4:
-      semester_name = `Special Term ${number - 2}`;
+      semester_name = `Special term ${number - 2}`;
       break;
     default:
       break;
@@ -65,4 +64,28 @@ export function format_semester_name(number: number): string {
 export function format_AY_name(ay_string: string): string {
   const year_split = ay_string.split("-");
   return `AY${year_split[0]}/${year_split[1]}`;
+}
+
+const ayName = (start: number) => `${start}-${start + 1}`;
+
+/**
+ * Sensible choices when creating a timetable: NUS years start in August, and from May students
+ * plan the coming year, whose data NUSMods publishes around then. Dates are local time.
+ */
+export function planningDefaults(today = new Date()): {
+  academicYear: string;
+  semester: number;
+  academicYears: string[];
+} {
+  const month = today.getMonth();
+  const currentStart =
+    month >= 7 ? today.getFullYear() : today.getFullYear() - 1;
+  const lookingAhead = month >= 4 && month <= 6;
+  const start = lookingAhead ? currentStart + 1 : currentStart;
+  return {
+    academicYear: ayName(start),
+    // From December, people are planning semester 2
+    semester: month === 11 || month <= 3 ? 2 : 1,
+    academicYears: [ayName(start), ayName(start - 1), ayName(start - 2)],
+  };
 }

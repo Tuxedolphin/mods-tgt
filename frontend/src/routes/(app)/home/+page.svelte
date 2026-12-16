@@ -1,67 +1,50 @@
 <script lang="ts">
-  import { onDestroy, onMount } from "svelte";
+  import { untrack } from "svelte";
   import GreetingComponent from "$lib/components/GreetingComponent.svelte";
   import ImportFromNUSMods from "$lib/components/ImportFromNUSMods.svelte";
   import {
     currentUserInformation,
-    timetable_list_should_be_refreshed,
+    refreshTimetableLists,
+    timetableListVersion,
   } from "$lib/shared/shared.svelte";
-  import CreateNewTimetableButton from "../../../lib/components/CreateNewTimetableButton.svelte";
+  import CreateNewTimetableButton from "$lib/components/CreateNewTimetableButton.svelte";
   import LoadError from "$lib/components/UtilityComponents/LoadError.svelte";
-
-  import type { Unsubscriber } from "svelte/store";
+  import TimetableListSkeleton from "$lib/components/UtilityComponents/TimetableListSkeleton.svelte";
   import { get_timetables } from "$lib/utils/db_operations";
   import TimetableList from "../shared/TimetableList.svelte";
   import mods_tgt_thinking from "$lib/assets/mods_tgt_thinking.png?enhanced";
   import { CirclePlus, Import } from "@lucide/svelte";
   import type { SharedTimetableSummaryResponse } from "$lib/types/db_raw_types";
+
   let availableTimetables: SharedTimetableSummaryResponse[] = $state([]);
-  let loading = $state(false);
+  // The list stays up while it reloads, so focus returned by a dialog isn't lost
+  let loaded = $state(false);
   let load_error = $state("");
-  let unsubscribe_from_refresh: Unsubscriber;
-  onMount(async () => {
-    unsubscribe_from_refresh = timetable_list_should_be_refreshed.subscribe(
-      async (should_be_refreshed) => {
-        if (!should_be_refreshed) return;
-        loading = true;
-        load_error = "";
-        const current_user = $state.snapshot($currentUserInformation);
-        const timetable_request = await get_timetables();
-        if (timetable_request.isErr()) {
-          load_error = timetable_request.error;
-        } else {
-          const new_timetables: SharedTimetableSummaryResponse[] = [];
-          timetable_request.value.forEach((x) => {
-            new_timetables.push({
-              academicYear: x.academicYear,
-              createdAt: x.createdAt,
-              id: x.id,
-              name: x.name,
-              semester: x.semester,
-              profile: current_user,
-            });
-          });
-          availableTimetables = new_timetables;
-        }
-        loading = false;
+  let latest = 0;
 
-        timetable_list_should_be_refreshed.set(false);
-      },
-    );
-
-    timetable_list_should_be_refreshed.set(true);
-  });
-
-  onDestroy(() => {
-    if (unsubscribe_from_refresh) {
-      unsubscribe_from_refresh();
+  async function load() {
+    const ticket = ++latest;
+    const result = await get_timetables();
+    if (ticket !== latest) return;
+    if (result.isErr()) {
+      load_error = result.error;
+    } else {
+      load_error = "";
+      const profile = $state.snapshot($currentUserInformation);
+      availableTimetables = result.value.map((t) => ({ ...t, profile }));
     }
+    loaded = true;
+  }
+
+  $effect(() => {
+    void $timetableListVersion;
+    untrack(() => void load());
   });
 </script>
 
 <svelte:head><title>Home · Mods Together</title></svelte:head>
 
-{#if !loading}
+{#if loaded}
   <div class="mt-2 flex items-center justify-between">
     <GreetingComponent></GreetingComponent>
     <div class="flex gap-2">
@@ -83,10 +66,7 @@
   <hr class="my-2 h-px border-0 bg-gray-200" />
 
   {#if load_error}
-    <LoadError
-      message={load_error}
-      onretry={() => timetable_list_should_be_refreshed.set(true)}
-    />
+    <LoadError message={load_error} onretry={refreshTimetableLists} />
   {:else if availableTimetables.length === 0}
     <div class="flex flex-col items-center">
       <enhanced:img class="w-64" src={mods_tgt_thinking} alt="" />
@@ -112,10 +92,5 @@
     ></TimetableList>
   {/if}
 {:else}
-  <div class="flex justify-center p-8">
-    <span
-      class="loading loading-lg loading-spinner"
-      aria-label="Loading timetables"
-    ></span>
-  </div>
+  <TimetableListSkeleton />
 {/if}

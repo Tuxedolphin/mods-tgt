@@ -8,7 +8,7 @@
     currentUserInformation,
   } from "$lib/shared/shared.svelte";
   import { logout_db } from "$lib/utils/db_operations";
-  import GenericDialog from "./GenericDialog.svelte";
+  import GenericDialog from "$lib/components/GenericDialog.svelte";
   import ProfilePictureChangeComponent from "./ProfilePictureChangeComponent.svelte";
 
   // svelte-ignore non_reactive_update
@@ -28,7 +28,7 @@
   <UserAvatarComponent {size}></UserAvatarComponent>
 </button>
 
-<GenericDialog bind:dialog>
+<GenericDialog bind:dialog label="Account">
   <div class="flex w-full flex-col items-center align-middle">
     <div class="relative">
       <UserAvatarComponent size={128}></UserAvatarComponent>
@@ -59,14 +59,14 @@
         class="btn w-1/2 btn-error"
         onclick={async () => {
           await logout_db();
-          await sendToLogin("You have been logged out.");
-        }}>Logout</button
+          await sendToLogin("You have been logged out.", { returnHere: false });
+        }}>Log out</button
       >
     </div>
   </div>
 </GenericDialog>
 
-<GenericDialog bind:dialog={change_image_dialog}>
+<GenericDialog bind:dialog={change_image_dialog} label="Change profile picture">
   <ProfilePictureChangeComponent parentDialog={change_image_dialog}
   ></ProfilePictureChangeComponent>
 </GenericDialog>

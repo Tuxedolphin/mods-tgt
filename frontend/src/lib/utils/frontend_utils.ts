@@ -45,11 +45,11 @@ export function sleep(ms: number) {
 export function get_room_visibility_description(role: RoomVisibility): string {
   switch (role) {
     case "publicEdit":
-      return "Allow anyone with a ModsTgt account to add their timetable";
+      return "Anyone with the link and a Mods Together account can join and edit.";
     case "publicView":
-      return "Allow anyone with a ModsTgt account to view this timetable";
+      return "Anyone with the link and a Mods Together account can view.";
     case "restricted":
-      return "Only allow those on the list above to access this timetable";
+      return "Only the people above can open it.";
   }
 
   return "Invalid";
@@ -58,9 +58,9 @@ export function get_room_visibility_description(role: RoomVisibility): string {
 export function format_room_visibility_to_string(role: RoomVisibility): string {
   switch (role) {
     case "publicEdit":
-      return "Editable by anyone";
+      return "Anyone with the link can edit";
     case "publicView":
-      return "Viewable by anyone";
+      return "Anyone with the link can view";
     case "restricted":
       return "Restricted";
   }

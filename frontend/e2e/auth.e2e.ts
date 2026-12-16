@@ -1,5 +1,5 @@
 import { API_URL } from "../playwright.config";
-import { expect, logIn, state, test } from "./support";
+import { expect, logIn, PASSWORD, state, test } from "./support";
 
 test("asks you to log in, as a notice rather than an error", async ({
   page,
@@ -9,7 +9,25 @@ test("asks you to log in, as a notice rather than an error", async ({
   await expect(page.getByText("Please log in to continue.")).toHaveClass(
     /text-info/,
   );
-  await expect(page).toHaveURL(/\/login$/);
+  // The message is cleared from the address; where to go back to stays
+  await expect(page).toHaveURL(/\/login\?next=%2Fhome$/);
+});
+
+test("logging in from a shared link opens that timetable", async ({ page }) => {
+  await page.goto(`/planner/${state().sharedId}`);
+  await expect(page).toHaveURL(/\/login\?next=/);
+  await page.getByLabel("Email").fill(state().owner.email);
+  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByLabel("Password").press("Enter");
+  await expect(page).toHaveURL(new RegExp(`/planner/${state().sharedId}$`));
+});
+
+test("ignores a return address that leaves the site", async ({ page }) => {
+  await page.goto("/login?next=%2F%2Fevil.example");
+  await page.getByLabel("Email").fill(state().owner.email);
+  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByLabel("Password").press("Enter");
+  await expect(page).toHaveURL(/\/home$/);
 });
 
 test("keeps you signed in across reloads without storing tokens in the page", async ({
@@ -30,7 +48,7 @@ test("keeps you signed in across reloads without storing tokens in the page", as
 test("logging out ends the session", async ({ page }) => {
   await logIn(page);
   await page.getByRole("button", { name: "Account menu" }).click();
-  await page.getByRole("button", { name: "Logout" }).click();
+  await page.getByRole("button", { name: "Log out" }).click();
   await expect(page.getByText("You have been logged out.")).toBeVisible();
 
   await page.goto("/home");

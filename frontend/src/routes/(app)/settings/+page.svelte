@@ -12,7 +12,8 @@
   import { daisy_ui_themes } from "$lib/utils/frontend_utils";
 
   let current_user_info: Profile | undefined = $state();
-  let previous_user_info: Profile | undefined = $state();
+  // The last saved settings, restored on leaving so an unsaved theme preview doesn't stick
+  let saved_theme: Profile["defaultTheme"] | undefined;
   let loading = $state(false);
   let current_themes = $derived(daisy_ui_themes.toSorted());
   onMount(async () => {
@@ -20,7 +21,7 @@
 
     if (user_info.isOk()) {
       current_user_info = user_info.value;
-      previous_user_info = user_info.value;
+      saved_theme = user_info.value.defaultTheme;
     } else {
       notify.error(user_info.error);
     }
@@ -39,12 +40,14 @@
       return;
     }
 
-    previous_user_info = current_user_info;
+    saved_theme = current_user_info?.defaultTheme;
     notify.success("Settings saved.");
   }
 
   onDestroy(() => {
-    $currentUserInformation.defaultTheme = previous_user_info?.defaultTheme;
+    if (saved_theme !== undefined) {
+      $currentUserInformation.defaultTheme = saved_theme;
+    }
   });
 </script>
 

@@ -8,7 +8,8 @@
     closeHandler?: () => void;
     /** Use "alertdialog" for confirmations that need an answer. */
     role?: "dialog" | "alertdialog";
-    label?: string;
+    /** The dialog's accessible name; usually the same as its heading. */
+    label: string;
     children: Snippet;
   }
   let {

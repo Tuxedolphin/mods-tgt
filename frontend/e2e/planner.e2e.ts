@@ -237,3 +237,63 @@ test("adds a module from the search box with the keyboard", async ({
     await resetSpare();
   }
 });
+
+test("creates a timetable and copies another one into it", async ({ page }) => {
+  await resetSpare();
+  await logIn(page);
+  await page.goto("/home");
+  await page.getByRole("button", { name: "New timetable" }).click();
+  const dialog = page.getByRole("dialog", { name: "Create a timetable" });
+  await dialog.getByLabel("Name").fill("Copy target");
+  await dialog.getByLabel("Academic year").selectOption("2026-2027");
+  await dialog.getByLabel("Semester").selectOption("1");
+  await dialog.getByRole("button", { name: "Create" }).click();
+  await expect(page).toHaveURL(/\/planner\//);
+  const createdId = page.url().split("/").pop()!;
+
+  try {
+    await page
+      .getByRole("button", { name: "Copy from another timetable" })
+      .click();
+    const copy = page.getByRole("dialog", {
+      name: "Copy from another timetable",
+    });
+    const spare = copy.locator("option", { hasText: /^Spare ·/ });
+    await copy
+      .getByLabel("Timetable")
+      .selectOption((await spare.getAttribute("value"))!);
+    await copy.getByRole("button", { name: "Copy" }).click();
+    await expect(copy).toBeHidden();
+    await expect(lessons(page)).toHaveCount(2);
+  } finally {
+    await api(
+      `/timetable/${createdId}`,
+      { method: "DELETE" },
+      await apiLogIn(),
+    );
+  }
+});
+
+test("previews a NUSMods link before importing, and refuses the wrong semester", async ({
+  page,
+}) => {
+  await logIn(page);
+  await page.goto("/home");
+  await page.getByRole("button", { name: "Import from NUSMods" }).click();
+  const dialog = page.getByRole("dialog", { name: "Import from NUSMods" });
+  const link = dialog.getByLabel("NUSMods share link");
+
+  await link.fill("https://nusmods.link/abc");
+  await expect(dialog.getByText(/Short nusmods.link links/)).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Import" })).toBeDisabled();
+
+  await link.fill(
+    "https://nusmods.com/timetable/sem-1/share?CS2100=LEC:1,TUT:01&MA1521=LEC:1",
+  );
+  await expect(
+    dialog.getByText("Found 2 modules for Semester 1: CS2100, MA1521"),
+  ).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Import" })).toBeEnabled();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+});
