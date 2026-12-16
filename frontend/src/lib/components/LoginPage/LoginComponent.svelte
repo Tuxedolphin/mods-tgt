@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
 
-  import { goto } from "$app/navigation";
+  import { goto, replaceState } from "$app/navigation";
   import { resolve } from "$app/paths";
   import LoginButton from "./LoginButton.svelte";
 
@@ -9,28 +9,26 @@
   let passwordInput = $state("");
   let errorMessage = $state("");
   let successMessage = $state("");
+  let infoMessage = $state("");
   onMount(() => {
-    for (const [key, value] of new URLSearchParams(window.location.hash)) {
-      if (key.includes("error_description")) {
-        errorMessage = value;
-      }
-
-      if (key.includes("success_message")) {
-        successMessage = value;
-      }
-    }
-
-    for (const [key, value] of new URLSearchParams(window.location.search)) {
-      if (key.includes("error_description")) {
-        errorMessage = value;
-      }
-
+    const hash = new URLSearchParams(window.location.hash.slice(1));
+    errorMessage = hash.get("error_description") ?? "";
+    successMessage = hash.get("success_message") ?? "";
+    infoMessage = hash.get("info_message") ?? "";
+    // Drop the message from the address bar so a reload doesn't show it again
+    if (window.location.hash) {
+      replaceState(window.location.pathname + window.location.search, {});
     }
   });
 </script>
 
-<div class="text-success">{successMessage}</div>
-<div class="text-error">{errorMessage}</div>
+<div role="status">
+  {#if successMessage}<p class="text-success">{successMessage}</p>{/if}
+  {#if infoMessage}<p class="text-info">{infoMessage}</p>{/if}
+</div>
+<div role="alert">
+  {#if errorMessage}<p class="text-error">{errorMessage}</p>{/if}
+</div>
 <fieldset
   class="fieldset bg-base-200 border-base-300 rounded-box w-xs border p-4"
 >

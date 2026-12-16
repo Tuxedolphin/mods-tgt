@@ -13,10 +13,8 @@
     colours,
     default_colour_fallback,
   } from "$lib/utils/formatting_utils";
-  import {
-    daisy_ui_themes,
-    query_available_handle,
-  } from "$lib/utils/frontend_utils";
+  import HandleField from "$lib/components/Profile/HandleField.svelte";
+  import { daisy_ui_themes } from "$lib/utils/frontend_utils";
   import { Check } from "@lucide/svelte";
   import { onMount } from "svelte";
   let welcome_back = $state(false);
@@ -50,12 +48,10 @@
     } else {
       notify.error(user_info.error);
     }
-
-    await check_handle_safe();
   });
 
   async function update_account() {
-    handle_error = change_error = "";
+    change_error = "";
     loading = true;
     const change = await update_user_profile(current_user_info);
     if (change.isErr()) {
@@ -77,25 +73,7 @@
     goto(resolve("/(app)/home"));
   }
 
-  async function check_handle_safe() {
-    check_handle_state = handle_success = handle_error = "";
-    check_handle_state = "Checking Handle availability...";
-    query_available_handle(
-      current_user_info.handle!,
-      (fail) => {
-        check_handle_state = handle_success = handle_error = "";
-        handle_error = fail;
-      },
-      (success) => {
-        check_handle_state = handle_success = handle_error = "";
-        handle_success = success;
-      },
-    );
-  }
-
-  let handle_error = $state("");
-  let handle_success = $state("");
-  let check_handle_state = $state("");
+  let handle_invalid = $state(false);
   let change_error = $state("");
 </script>
 
@@ -119,29 +97,10 @@
     {/if}
   </fieldset>
 
-  <fieldset class="fieldset">
-    <legend class="fieldset-legend">Your Handle</legend>
-
-    <input
-      type="text"
-      class="input"
-      bind:value={current_user_info.handle}
-      oninput={async () => {
-        check_handle_safe();
-      }}
-    />
-    {#if handle_error}
-      <p class="text-error">{handle_error}</p>
-    {/if}
-
-    {#if check_handle_state}
-      <p class="italic">{check_handle_state}</p>
-    {/if}
-
-    {#if handle_success}
-      <p class="text-success">{handle_success}</p>
-    {/if}
-  </fieldset>
+  <HandleField
+    bind:value={current_user_info.handle!}
+    bind:invalid={handle_invalid}
+  />
   <fieldset class="fieldset">
     <legend class="fieldset-legend">What's your favorite colour?</legend>
     <div class="grid grid-cols-8 gap-1">
@@ -167,7 +126,7 @@
         await update_account();
       }}
       class="btn btn-primary max-w-xs"
-      disabled={loading}
+      disabled={loading || handle_invalid}
       >Save Changes</button
     >
   </fieldset>

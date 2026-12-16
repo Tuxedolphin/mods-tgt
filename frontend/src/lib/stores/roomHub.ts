@@ -113,7 +113,7 @@ const createRoomHub = function () {
       if (get(session) === "signed-out") {
         clearUserData();
         await goto(
-          `${resolve("/login")}#error_description=${encodeURIComponent("Your session has expired. Please log in again.")}`,
+          `${resolve("/login")}#info_message=${encodeURIComponent("Your session has expired. Please log in again.")}`,
         );
       }
       throw error;

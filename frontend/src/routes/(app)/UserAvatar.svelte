@@ -69,7 +69,7 @@
           await logout_db();
           clearUserData();
           await goto(
-            `${resolve("/login")}#success_message=${encodeURIComponent("You have been logged out.")}`,
+            `${resolve("/login")}#info_message=${encodeURIComponent("You have been logged out.")}`,
           );
         }}>Logout</button
       >

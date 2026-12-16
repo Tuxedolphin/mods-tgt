@@ -1,7 +1,6 @@
 <script lang="ts">
   import { notify } from "$lib/stores/toasts";
   import { Check, Pencil } from "@lucide/svelte";
-  import { debounce } from "es-toolkit/function";
   import { onMount } from "svelte";
   import { get } from "svelte/store";
   import { goto } from "$app/navigation";
@@ -13,7 +12,6 @@
   } from "$lib/shared/shared.svelte";
   import type { Profile } from "$lib/types/db_raw_types";
   import {
-    check_handle,
     delete_user,
     get_user_info,
     update_user_password,
@@ -23,7 +21,7 @@
   import GenericDialog from "../GenericDialog.svelte";
   import ProfilePictureChangeComponent from "../ProfilePictureChangeComponent.svelte";
   import type { PageProps } from "./$types";
-  import { query_available_handle } from "$lib/utils/frontend_utils";
+  import HandleField from "$lib/components/Profile/HandleField.svelte";
   import { colours } from "$lib/utils/formatting_utils";
 
   let current_user_info = $state({} as Profile);
@@ -46,9 +44,8 @@
   });
 
   // Handle:
-  let handle_error = $state("");
-  let handle_success = $state("");
-  let check_handle_state = $state("");
+  let save_error = $state("");
+  let handle_invalid = $state(false);
 
   let password_error = $state("");
   let password_success = $state("");
@@ -72,11 +69,11 @@
   }
 
   async function update_account() {
-    handle_error = "";
+    save_error = "";
     loading = true;
     const change = await update_user_profile(current_user_info);
     if (change.isErr()) {
-      handle_error = change.error;
+      save_error = change.error;
       loading = false;
       return;
     }
@@ -102,7 +99,7 @@
 
   async function delete_account() {
     if (!handleConfirmed) return;
-    handle_error = "";
+    delete_error = "";
     loading = true;
     const result = await delete_user();
 
@@ -141,41 +138,13 @@
   <input type="text" class="input" bind:value={current_user_info.username} />
 </fieldset>
 
-<fieldset class="fieldset">
-  <legend class="fieldset-legend">Your Handle</legend>
-
-  <input
-    type="text"
-    class="input"
-    bind:value={current_user_info.handle}
-    oninput={async (new_text) => {
-      check_handle_state = handle_success = handle_error = "";
-      check_handle_state = "Checking Handle availability...";
-      query_available_handle(
-        current_user_info.handle!,
-        (fail) => {
-          check_handle_state = handle_success = handle_error = "";
-          handle_error = fail;
-        },
-        (success) => {
-          check_handle_state = handle_success = handle_error = "";
-          handle_success = success;
-        },
-      );
-    }}
-  />
-  {#if handle_error}
-    <p class="text-error">{handle_error}</p>
-  {/if}
-
-  {#if check_handle_state}
-    <p class="italic">{check_handle_state}</p>
-  {/if}
-
-  {#if handle_success}
-    <p class="text-success">{handle_success}</p>
-  {/if}
-</fieldset>
+<HandleField
+  bind:value={current_user_info.handle!}
+  bind:invalid={handle_invalid}
+/>
+{#if save_error}
+  <p class="text-error text-sm">{save_error}</p>
+{/if}
 
 <fieldset class="fieldset">
   <legend class="fieldset-legend">What's your favorite colour?</legend>
@@ -201,7 +170,7 @@
       await update_account();
     }}
     class="btn btn-primary max-w-xs"
-      disabled={loading}
+    disabled={loading || handle_invalid}
     >Save Changes</button
   >
 </fieldset>

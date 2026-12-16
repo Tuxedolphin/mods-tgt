@@ -109,4 +109,8 @@
         {availableTimetables}
       ></TimetableList>
     {/if}
+{:else}
+  <div class="flex justify-center p-8">
+    <span class="loading loading-spinner loading-lg" aria-label="Loading timetables"></span>
+  </div>
 {/if}

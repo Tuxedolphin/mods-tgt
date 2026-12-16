@@ -64,7 +64,7 @@ const api = publicApi.extend({
 async function sendToLogin(message: string) {
   clearUserData();
   await goto(
-    `${resolve("/login")}#error_description=${encodeURIComponent(message)}`,
+    `${resolve("/login")}#info_message=${encodeURIComponent(message)}`,
   );
 }
 

@@ -1,5 +1,3 @@
-import { debounce } from "es-toolkit";
-import { check_handle } from "./db_operations";
 import type {
   RoomRole,
   RoomVisibility,
@@ -99,45 +97,3 @@ export function format_room_role_to_string(role: RoomRole): string {
 
   return "Invalid";
 }
-
-export const query_available_handle = debounce(
-  async (
-    handle: string,
-    on_fail: (fail_text: string) => void,
-    on_success: (success_text: string) => void,
-  ) => {
-    const result = await check_handle(handle);
-
-    if (result.isOk()) {
-      if (!result.value.available) {
-        switch (result.value.reason) {
-          case "invalidFormat":
-            on_fail("Handle is in an invalid format, please try again");
-            return;
-          case "reserved":
-            on_fail("Handle has already been reserved. Please try another");
-            return;
-          case "taken":
-            on_fail("Handle is taken, please try another.");
-            return;
-          case "tooLong":
-            on_fail("Handle is too long, please try another.");
-            return;
-          case "tooShort":
-            on_fail("Handle is too short, must be at least 4 characters.");
-            return;
-          default:
-            break;
-        }
-        return;
-      }
-
-      on_success("Handle is available!");
-    }
-
-    if (result.isErr()) {
-      on_fail(result.error);
-    }
-  },
-  500,
-);

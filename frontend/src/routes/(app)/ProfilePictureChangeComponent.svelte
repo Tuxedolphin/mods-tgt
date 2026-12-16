@@ -7,9 +7,6 @@
     update_user_profile_photo,
   } from "$lib/utils/db_operations";
 
-  // taken from cropper documentation:
-  // https://valentinh.github.io/react-easy-crop/docs/examples/output
-
   interface ProfilePictureChangeComponentProps {
     parentDialog: HTMLDialogElement;
   }
@@ -30,81 +27,28 @@
     x: 0,
     y: 0,
   });
-  async function getCroppedImg(
-    imageSrc: string,
-    pixelCrop: CropArea,
-    rotation = 0,
-    flip = { horizontal: false, vertical: false },
-  ) {
+  // The server stores 256px avatars and rejects anything not exactly square, so send a
+  // small square instead of the full photo
+  const UPLOAD_SIZE = 512;
+
+  async function getCroppedImg(imageSrc: string, pixelCrop: CropArea) {
     const image = await createImage(imageSrc);
+    const side = Math.max(1, Math.round(Math.min(pixelCrop.width, pixelCrop.height)));
+    const size = Math.min(side, UPLOAD_SIZE);
+
     const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = size;
     const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
 
-    if (!ctx) {
-      return null;
-    }
-
-    const rotRad = getRadianAngle(rotation);
-    const { width: bBoxWidth, height: bBoxHeight } = rotateSize(
-      image.width,
-      image.height,
-      rotation,
-    );
-
-    canvas.width = bBoxWidth;
-    canvas.height = bBoxHeight;
-
-    ctx.translate(bBoxWidth / 2, bBoxHeight / 2);
-    ctx.rotate(rotRad);
-    ctx.scale(flip.horizontal ? -1 : 1, flip.vertical ? -1 : 1);
-    ctx.translate(-image.width / 2, -image.height / 2);
-    ctx.drawImage(image, 0, 0);
-
-    const croppedCanvas = document.createElement("canvas");
-    const croppedCtx = croppedCanvas.getContext("2d");
-
-    if (!croppedCtx) {
-      return null;
-    }
-
-    croppedCanvas.width = pixelCrop.width;
-    croppedCanvas.height = pixelCrop.height;
-
-    croppedCtx.drawImage(
-      canvas,
-      pixelCrop.x,
-      pixelCrop.y,
-      pixelCrop.width,
-      pixelCrop.height,
-      0,
-      0,
-      pixelCrop.width,
-      pixelCrop.height,
-    );
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(image, pixelCrop.x, pixelCrop.y, side, side, 0, 0, size, size);
 
     return new Promise<Blob | null>((resolve) => {
-      croppedCanvas.toBlob((file) => {
-        resolve(file ? file : null);
-      }, "image/jpeg");
+      canvas.toBlob(resolve, "image/jpeg", 0.9);
     });
   }
 
-  function getRadianAngle(degreeValue: number) {
-    return (degreeValue * Math.PI) / 180;
-  }
-
-  function rotateSize(width: number, height: number, rotation: number) {
-    const rotRad = getRadianAngle(rotation);
-
-    return {
-      width:
-        Math.abs(Math.cos(rotRad) * width) +
-        Math.abs(Math.sin(rotRad) * height),
-      height:
-        Math.abs(Math.sin(rotRad) * width) +
-        Math.abs(Math.cos(rotRad) * height),
-    };
-  }
   function createImage(url: string) {
     return new Promise<HTMLImageElement>((resolve, reject) => {
       const image = new Image();
@@ -123,13 +67,12 @@
   <div>
     <input
       type="file"
-      accept="image/png, image/jpeg, .png, .jpg, .jpeg"
+      accept="image/png, image/jpeg, image/webp, .png, .jpg, .jpeg, .webp"
       class="file-input w-full"
       bind:files={image_files}
-      onchange={async () => {
-        if (image_files) {
-          image = URL.createObjectURL(image_files[0]);
-        }
+      onchange={() => {
+        if (image) URL.revokeObjectURL(image as string);
+        image = image_files?.[0] ? URL.createObjectURL(image_files[0]) : "";
       }}
     />
     {#if image}
@@ -147,14 +90,20 @@
 
       <button
         class="btn btn-accent my-1 w-full"
-      disabled={loading}
+        disabled={loading}
         onclick={async () => {
           error = "";
           loading = true;
           const cropped_image = await getCroppedImg(image as string, crop_area);
-          const result = await update_user_profile_photo(cropped_image!);
+          if (!cropped_image) {
+            error = "Couldn't read that image. Please try another one.";
+            loading = false;
+            return;
+          }
+          const result = await update_user_profile_photo(cropped_image);
 
           if (result.isOk()) {
+            URL.revokeObjectURL(image as string);
             image = "";
             crop_area = {
               height: 0,
@@ -183,12 +132,11 @@
 
   <button
     class="btn btn-error"
-      disabled={loading}
+    disabled={loading}
     onclick={async () => {
       loading = true;
       error = "";
-      const delete_request = await delete_user_profile_photo(
-      );
+      const delete_request = await delete_user_profile_photo();
 
       if (delete_request.isErr()) {
         loading = false;

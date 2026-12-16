@@ -4,17 +4,26 @@
   import { resolve } from "$app/paths";
   import { restoreSession, session } from "$lib/auth/session";
   import { clearUserData } from "$lib/shared/shared.svelte";
+  import { get_user_info } from "$lib/utils/db_operations";
 
   let { children }: { children: Snippet } = $props();
   let unreachable = $state(false);
+  let profileLoaded = false;
 
   async function check() {
     unreachable = false;
     try {
-      if ($session === "signed-in" || (await restoreSession())) return;
+      if ($session === "signed-in" || (await restoreSession())) {
+        // The stored profile may be from another device's edits; refresh it once per visit
+        if (!profileLoaded) {
+          profileLoaded = true;
+          void get_user_info();
+        }
+        return;
+      }
       clearUserData();
       await goto(
-        `${resolve("/login")}#error_description=${encodeURIComponent("Please log in to continue.")}`,
+        `${resolve("/login")}#info_message=${encodeURIComponent("Please log in to continue.")}`,
       );
     } catch {
       unreachable = true;
