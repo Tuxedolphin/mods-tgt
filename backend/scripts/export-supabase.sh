@@ -3,9 +3,15 @@
 set -euo pipefail
 
 out="${1:?output directory required}"
+# psql's \copy takes the path inside single quotes
+if [[ "$out" == *"'"* ]]; then
+  echo "output directory must not contain a single quote" >&2
+  exit 1
+fi
+
+umask 077
 mkdir -p "$out/avatars"
 chmod 700 "$out"
-umask 077
 
 export PGDATABASE="${PGDATABASE:-postgres}" PGSSLMODE="${PGSSLMODE:-require}" PGTZ=UTC
 

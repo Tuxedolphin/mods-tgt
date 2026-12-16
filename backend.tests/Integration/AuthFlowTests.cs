@@ -386,6 +386,36 @@ public class AuthFlowTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task UpdatePassword_SignsOutOtherSessionsButKeepsThisOne()
+    {
+        var email = NewEmail();
+        var current = await factory.RegisterConfirmAndLoginAsync(_client, email);
+        var otherLogin = await LoginAsync(email, "password1");
+        var other = (await otherLogin.Content.ReadFromJsonAsync<AuthResponse>())!;
+        var request = ApiFactory.Authorised(
+            HttpMethod.Post,
+            "/auth/update-password",
+            current.AccessToken
+        );
+        request.Content = JsonContent.Create(
+            new { oldPassword = "password1", newPassword = "new-password" }
+        );
+
+        (await _client.SendAsync(request)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        var otherRefresh = await _client.PostAsJsonAsync(
+            "/auth/refresh",
+            new { refreshToken = other.RefreshToken }
+        );
+        var currentRefresh = await _client.PostAsJsonAsync(
+            "/auth/refresh",
+            new { refreshToken = current.RefreshToken }
+        );
+        otherRefresh.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        currentRefresh.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
     public async Task ImportedSupabaseUser_LogsInWithOldPassword_AndHashIsUpgraded()
     {
         var email = NewEmail();

@@ -4,6 +4,10 @@ using Microsoft.Extensions.Options;
 
 namespace Backend.Services.Storage;
 
+/// <summary>
+/// Stores each avatar as <c>{AvatarDirectory}/{userId}/avatar.webp</c>. Writes go to a temp file
+/// first and are moved into place, so readers never see a half-written image.
+/// </summary>
 public class LocalAvatarStorage(IOptions<AppSettings> settings) : IAvatarStorage
 {
     public const string FileName = "avatar.webp";
@@ -24,8 +28,20 @@ public class LocalAvatarStorage(IOptions<AppSettings> settings) : IAvatarStorage
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            File.Delete(temp);
+            TryDelete(temp);
             throw new ExternalServiceException("Avatar storage is unavailable.", ex);
+        }
+    }
+
+    private static void TryDelete(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Leaving a stray temp file is better than hiding the original error
         }
     }
 

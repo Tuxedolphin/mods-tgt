@@ -36,6 +36,8 @@ public class ApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("App:FrontendUrl", FrontendUrl);
         builder.UseSetting("App:AuthRequestsPerMinute", "10000");
         builder.UseSetting("App:AuthEmailCooldownSeconds", EmailCooldownSeconds.ToString());
+        builder.UseSetting("Smtp:Host", "smtp.invalid");
+        builder.UseSetting("Smtp:FromAddress", "noreply@example.com");
         builder.UseSetting("Jwt:SigningKey", "integration-test-signing-key-0123456789abcdef");
 
         builder.ConfigureTestServices(services =>

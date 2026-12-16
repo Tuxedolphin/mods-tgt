@@ -12,13 +12,26 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace Backend.Services.Auth;
 
+/// <summary>
+/// Issues access tokens and rotating refresh tokens. Every sign-in starts a session; each refresh
+/// revokes the presented token and issues a new one in the same session.
+/// </summary>
 public interface ITokenService
 {
     Task<AuthResponse> CreateSessionAsync(AppUser user);
+
+    /// <summary>
+    /// Exchanges a refresh token for a new pair. Presenting an already rotated token outside the
+    /// short reuse window revokes the whole session, since it suggests the token was stolen.
+    /// </summary>
+    /// <exception cref="AuthException">The token is unknown, expired or reused.</exception>
     Task<AuthResponse> RefreshAsync(string refreshToken);
+
     Task<bool> IsSessionActiveAsync(Guid sessionId);
     Task RevokeSessionAsync(Guid userId, Guid sessionId);
-    Task RevokeAllSessionsAsync(Guid userId);
+
+    /// <summary>Signs the user out everywhere, optionally keeping <paramref name="exceptSessionId"/>.</summary>
+    Task RevokeAllSessionsAsync(Guid userId, Guid? exceptSessionId = null);
 }
 
 public class TokenService(AppDbContext context, IOptions<JwtSettings> jwt, TimeProvider time)
@@ -90,11 +103,13 @@ public class TokenService(AppDbContext context, IOptions<JwtSettings> jwt, TimeP
             .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, now));
     }
 
-    public async Task RevokeAllSessionsAsync(Guid userId)
+    public async Task RevokeAllSessionsAsync(Guid userId, Guid? exceptSessionId = null)
     {
         var now = Now;
         await _context
-            .RefreshTokens.Where(t => t.UserId == userId && t.RevokedAt == null)
+            .RefreshTokens.Where(t =>
+                t.UserId == userId && t.RevokedAt == null && t.SessionId != exceptSessionId
+            )
             .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, now));
     }
 

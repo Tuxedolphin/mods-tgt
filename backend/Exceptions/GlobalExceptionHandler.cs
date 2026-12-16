@@ -3,6 +3,10 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Backend.Exceptions;
 
+/// <summary>
+/// Turns the application exceptions in <c>AppExceptions.cs</c> into problem details with matching status
+/// codes. Anything else becomes a 500 with a generic message so internals never leak.
+/// </summary>
 public class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger) : IExceptionHandler
 {
     private readonly ILogger<GlobalExceptionHandler> _logger = logger;
@@ -13,11 +17,14 @@ public class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger) : IE
         CancellationToken cancellationToken
     )
     {
+        // The client went away, so there is nobody to answer and nothing went wrong
+        if (exception is OperationCanceledException && context.RequestAborted.IsCancellationRequested)
+            return true;
+
         var (statusCode, message, errorCode) = exception switch
         {
             BadRequestException ex => (400, ex.Message, (string?)null),
             AuthException ex => (ex.StatusCode, ex.Message, ex.ErrorCode),
-            UnauthorizedAccessException ex => (401, ex.Message, null),
             NotFoundException ex => (404, ex.Message, null),
             ForbiddenException ex => (403, ex.Message, null),
             ConflictException ex => (409, ex.Message, null),

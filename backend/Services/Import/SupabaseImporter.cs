@@ -3,6 +3,7 @@ using System.Text.Json;
 using Backend.Data;
 using Backend.DTOs;
 using Backend.Models;
+using Backend.Services.Storage;
 using Backend.Settings;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -115,10 +116,11 @@ public class SupabaseImporter(
         await context.SaveChangesAsync();
 
         // Copies point at other timetables, so link them once every row exists
+        var timetablesById = timetables.ToDictionary(t => t.Id);
         foreach (var row in timetableRows)
         {
             if (Guid.TryParse(row["OriginalTimetableId"], out var original) && timetableIds.Contains(original))
-                timetables.Single(t => t.Id == Guid.Parse(row["Id"])).OriginalTimetableId = original;
+                timetablesById[Guid.Parse(row["Id"])].OriginalTimetableId = original;
         }
         await context.SaveChangesAsync();
 
@@ -143,7 +145,7 @@ public class SupabaseImporter(
 
         foreach (var profile in profiles.Where(p => p.AvatarUpdatedAt is not null))
         {
-            var source = Path.Combine(directory, "avatars", profile.Id.ToString(), "avatar.webp");
+            var source = Path.Combine(directory, "avatars", profile.Id.ToString(), LocalAvatarStorage.FileName);
             if (!File.Exists(source))
             {
                 logger.LogWarning("Avatar missing for {UserId}, clearing it", profile.Id);
@@ -153,7 +155,7 @@ public class SupabaseImporter(
 
             var target = Path.Combine(settings.Value.AvatarDirectory, profile.Id.ToString());
             Directory.CreateDirectory(target);
-            File.Copy(source, Path.Combine(target, "avatar.webp"), overwrite: true);
+            File.Copy(source, Path.Combine(target, LocalAvatarStorage.FileName), overwrite: true);
             copied++;
         }
 

@@ -28,6 +28,9 @@ public class AuthService(
     private readonly IEmailQueue _emailQueue = emailQueue;
     private readonly EmailThrottle _emailThrottle = emailThrottle;
     private readonly AppSettings _appSettings = appSettings.Value;
+    private readonly Lazy<string> _dummyPasswordHash = new(() =>
+        userManager.PasswordHasher.HashPassword(new AppUser(), Guid.NewGuid().ToString())
+    );
 
     public async Task<RegisterResponse> RegisterAsync(RegisterRequest request)
     {
@@ -36,6 +39,10 @@ public class AuthService(
 
         if (existing is not null)
         {
+            // Hash anyway so the response takes as long as a real sign-up and does not reveal
+            // that the address is registered
+            _userManager.PasswordHasher.HashPassword(existing, request.Password);
+
             // Either sign-up could be someone else's, so neither password is trusted:
             // earlier links die and the inbox owner picks the password
             if (
@@ -97,7 +104,18 @@ public class AuthService(
     {
         var user = await _userManager.FindByEmailAsync(request.Email.Trim());
 
-        if (user is null || !await _userManager.CheckPasswordAsync(user, request.Password))
+        if (user is null)
+        {
+            // Verify against a throwaway hash so unknown emails take as long as wrong passwords
+            _userManager.PasswordHasher.VerifyHashedPassword(
+                new AppUser(),
+                _dummyPasswordHash.Value,
+                request.Password
+            );
+            throw AuthErrors.InvalidCredentials();
+        }
+
+        if (!await _userManager.CheckPasswordAsync(user, request.Password))
             throw AuthErrors.InvalidCredentials();
 
         if (!user.EmailConfirmed)
@@ -135,7 +153,11 @@ public class AuthService(
         await _tokenService.RevokeAllSessionsAsync(user.Id);
     }
 
-    public async Task UpdatePasswordAsync(UpdatePasswordRequest request, Guid userId)
+    public async Task UpdatePasswordAsync(
+        UpdatePasswordRequest request,
+        Guid userId,
+        Guid currentSessionId
+    )
     {
         if (request.OldPassword == request.NewPassword)
             throw AuthErrors.SamePassword();
@@ -147,6 +169,7 @@ public class AuthService(
         await ThrowIfFailed(
             _userManager.ChangePasswordAsync(user, request.OldPassword, request.NewPassword)
         );
+        await _tokenService.RevokeAllSessionsAsync(user.Id, exceptSessionId: currentSessionId);
     }
 
     public Task LogoutAsync(Guid userId, Guid sessionId) =>

@@ -36,10 +36,8 @@ public class DatabaseMaintenanceService(
         await using var scope = scopeFactory.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
-        var cutoff = now.AddDays(-7);
-        await context
-            .RefreshTokens.Where(t => t.ExpiresAt < now || t.RevokedAt < cutoff)
-            .ExecuteDeleteAsync();
+        // Rotated tokens are kept until they expire so a replayed one is still recognised as reuse
+        await context.RefreshTokens.Where(t => t.ExpiresAt < now).ExecuteDeleteAsync();
 
         var path = await backup.SnapshotAsync(context, "daily");
         logger.LogInformation("Database backed up to {Path}", path);

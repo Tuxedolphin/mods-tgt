@@ -51,13 +51,16 @@ jobs:
           remote_key: ${{ secrets.REMOTE_PRIVATE_KEY }}
       - name: Restart Mod-tgt Service
         uses: appleboy/ssh-action@v1.0.3
+        env:
+          SUDO_PASSWORD: ${{ secrets.REMOTE_PSWD }}
         with:
           host: ${{ secrets.REMOTE_HOST }}
           username: ${{ secrets.REMOTE_USER }}
           key: ${{ secrets.REMOTE_PRIVATE_KEY }}
-          port: 22
+          port: ${{ secrets.REMOTE_PORT }}
+          envs: SUDO_PASSWORD
           script: |
-            echo ${{secrets.REMOTE_PSWD}} | sudo -S systemctl restart mod-tgt
+            printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' systemctl restart mod-tgt
 
   deploy-frontend:
     runs-on: ubuntu-latest

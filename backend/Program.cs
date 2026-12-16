@@ -83,7 +83,7 @@ if (string.IsNullOrWhiteSpace(appSettings.FrontendUrl))
 if (Encoding.UTF8.GetByteCount(jwtSettings.SigningKey) < 32)
     throw new InvalidOperationException("Jwt:SigningKey must be at least 32 bytes.");
 if (
-    builder.Environment.IsProduction()
+    !builder.Environment.IsDevelopment()
     && importDirectory is null
     && (string.IsNullOrWhiteSpace(smtpSettings.Host) || string.IsNullOrWhiteSpace(smtpSettings.FromAddress))
 )
@@ -141,6 +141,21 @@ builder.Services.AddRateLimiter(options =>
                 _ => new FixedWindowRateLimiterOptions
                 {
                     PermitLimit = appSettings.AuthRequestsPerMinute,
+                    Window = TimeSpan.FromMinutes(1),
+                    QueueLimit = 0,
+                }
+            )
+    );
+
+    // Every open tab refreshes on its own schedule, so this gets a larger budget than sign-in
+    options.AddPolicy(
+        "token",
+        httpContext =>
+            RateLimitPartition.GetFixedWindowLimiter(
+                httpContext.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = appSettings.AuthRequestsPerMinute * 3,
                     Window = TimeSpan.FromMinutes(1),
                     QueueLimit = 0,
                 }

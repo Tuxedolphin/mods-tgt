@@ -132,7 +132,7 @@ public partial class ProfileService(
         {
             await _avatarStorage.DeleteAsync(userId);
         }
-        catch (IOException ex)
+        catch (ExternalServiceException ex)
         {
             LogAvatarCleanupFailed(_logger, ex, userId);
         }

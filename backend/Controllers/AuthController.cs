@@ -32,6 +32,7 @@ public class AuthController(IAuthService authService, IOptions<AppSettings> appS
     }
 
     [HttpGet("confirm-email")]
+    [EnableRateLimiting("token")]
     public async Task<IActionResult> ConfirmEmailAsync(
         [FromQuery] Guid userId,
         [FromQuery] string token
@@ -53,6 +54,7 @@ public class AuthController(IAuthService authService, IOptions<AppSettings> appS
     }
 
     [HttpPost("refresh")]
+    [EnableRateLimiting("token")]
     public async Task<ActionResult<AuthResponse>> RefreshTokenAsync(
         [FromBody] RefreshTokenRequest request
     )
@@ -97,7 +99,11 @@ public class AuthController(IAuthService authService, IOptions<AppSettings> appS
     [Authorize]
     public async Task<IActionResult> UpdatePasswordAsync([FromBody] UpdatePasswordRequest request)
     {
-        await _authService.UpdatePasswordAsync(request, GetUserId());
+        await _authService.UpdatePasswordAsync(
+            request,
+            GetUserId(),
+            ClaimsHelper.GetSessionId(User)
+        );
         return NoContent();
     }
 }
