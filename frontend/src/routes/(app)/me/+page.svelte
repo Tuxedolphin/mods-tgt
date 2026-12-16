@@ -114,7 +114,7 @@
 </script>
 
 <PageHeading title="Profile" />
-<hr class="my-2 h-px border-0 bg-gray-200" />
+<hr class="my-2 border-base-300" />
 
 <fieldset class="fieldset flex">
   <div class="relative">
@@ -178,7 +178,7 @@
 </fieldset>
 
 <h2 class="mt-10 text-xl font-semibold">Account security</h2>
-<hr class="my-2 h-px border-0 bg-gray-200" />
+<hr class="my-2 border-base-300" />
 
 <fieldset class="fieldset">
   <legend class="fieldset-legend">Change password</legend>
@@ -220,7 +220,7 @@
 <h2 class="mt-10 border-l-4 border-error pl-2 text-xl font-semibold">
   Danger zone
 </h2>
-<hr class="my-2 h-px border-0 bg-gray-200" />
+<hr class="my-2 border-base-300" />
 
 <fieldset class="fieldset">
   <legend class="fieldset-legend">Confirm your handle</legend>

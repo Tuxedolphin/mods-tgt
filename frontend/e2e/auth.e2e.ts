@@ -59,7 +59,7 @@ test("wrong password says so", async ({ page }) => {
   await page.goto("/login");
   await page.getByLabel("Email").fill(state().owner.email);
   await page.getByLabel("Password").fill("not-the-password");
-  await page.getByRole("button", { name: "Login" }).click();
+  await page.getByRole("button", { name: "Log in" }).click();
   await expect(page.getByRole("alert").filter({ hasText: /./ })).toBeVisible();
   await expect(page).toHaveURL(/\/login/);
 });

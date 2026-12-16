@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import { SvelteSet } from "svelte/reactivity";
+  import { MediaQuery, SvelteSet } from "svelte/reactivity";
   import {
     chooseModState,
     NO_CHOICE,
@@ -12,6 +12,7 @@
   import { canEditRoom } from "$lib/timetable/permissions";
   import {
     buildLessons,
+    moduleColours,
     visibleDays,
     visibleHours,
     type ColourMode,
@@ -112,25 +113,40 @@
       colourMode,
       choice: $chooseModState,
       currentUserId: $currentUserInformation.userId,
+      colours: moduleColours(timetables),
     }),
   );
   const hours = $derived(visibleHours(lessons));
   const dayCount = $derived(visibleDays(lessons));
+
+  // A phone shows one day at a time, like a calendar app's day view: a week squeezed into 390px
+  // leaves every lesson unreadable, and scrolling sideways hides the clashes people look for
+  const phone = new MediaQuery("max-width: 767px", false);
+  const today = new Date().getDay() - 1;
+  let chosenDay = $state(today >= 0 && today < 6 ? today : 0);
+  const shownDays = $derived(
+    phone.current
+      ? [Math.min(chosenDay, dayCount - 1)]
+      : Array.from({ length: dayCount }, (_, day) => day),
+  );
   const days = $derived(
-    Array.from({ length: dayCount }, (_, day) =>
-      layoutDay(
+    shownDays.map((day) => ({
+      day,
+      placements: layoutDay(
         lessons.filter((l) => l.day === day),
         (l) => l,
       ),
-    ),
+    })),
   );
+  const lessonsOn = (day: number) => lessons.some((l) => l.day === day);
 
-  // A day with a big clash gets more room so its lessons stay readable; capped so quiet days stay usable
-  // Narrow screens scroll sideways instead of squeezing a clash below a readable width
-  const MIN_LESSON_REM = 2.75;
+  // A day with a big clash gets more room so its lessons stay readable; capped so quiet days stay usable.
+  // Screens too narrow for that minimum scroll sideways rather than squeeze lessons below it
+  // Fits a seven-character code at the 8px floor LessonBlock scales down to; longer codes wrap
+  const MIN_LESSON_REM = 3.25;
   const MIN_DAY_REM = 4;
   const dayColumns = $derived(
-    days.map((placements) => {
+    days.map(({ placements }) => {
       const columns = Math.max(1, ...placements.map((p) => p.columns));
       const share = Math.min(Math.max(1, columns / 2), 3);
       const min = Math.max(MIN_DAY_REM, columns * MIN_LESSON_REM);
@@ -159,7 +175,10 @@
 <svelte:window onkeydown={(e) => e.key === "Escape" && stopChoosing()} />
 
 {#if failedModules.length > 0}
-  <div role="alert" class="mb-2 alert alert-soft text-sm alert-warning">
+  <div
+    role="alert"
+    class="mb-2 alert alert-soft text-sm alert-warning text-base-content"
+  >
     <span>
       Couldn't load {failedModules.join(", ")} from NUSMods, so
       {failedModules.length === 1 ? "it isn't" : "they aren't"} shown.
@@ -170,8 +189,21 @@
   </div>
 {/if}
 
-{#if people.length > 1}
-  <div class="mb-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
+<!-- One row whose height doesn't change, so choosing a class doesn't push the grid down -->
+<div class="mb-2 flex min-h-8 flex-wrap items-center gap-x-4 gap-y-2 text-xs">
+  {#if $chooseModState.lessonType}
+    <div role="status" class="flex flex-1 items-center gap-2">
+      <span>
+        Choose a new {$chooseModState.moduleCode}
+        {$chooseModState.lessonType.toLowerCase()} from the faded classes{phone.current
+          ? ""
+          : ", or press Esc"}.
+      </span>
+      <button type="button" class="btn btn-xs" onclick={stopChoosing}
+        >Cancel</button
+      >
+    </div>
+  {:else if people.length > 1}
     <div
       class="flex flex-wrap items-center gap-1.5"
       role="group"
@@ -183,17 +215,21 @@
           type="button"
           class="btn btn-xs {shown
             ? 'btn-soft'
-            : 'btn-ghost text-base-content/60 line-through'} gap-1.5 rounded-full"
+            : 'btn-ghost text-base-content/60 line-through'} gap-1.5 rounded-full pl-0.5"
           aria-pressed={shown}
           title="{shown ? 'Hide' : 'Show'} {personName(person)}'s lessons"
           onclick={() => toggle(person.userId)}
         >
+          <!-- The same initial as the badges on lessons, so the two are easy to match up -->
           <span
-            class="size-2.5 rounded-full ring-1 ring-neutral-900/30 {shown
+            class="grid size-4 place-items-center rounded-full text-[9px] font-bold text-neutral-900 ring-1 ring-neutral-900/30 {shown
               ? (person.colour ?? default_colour_fallback)
               : 'bg-transparent'}"
             aria-hidden="true"
-          ></span>
+            >{(person.username ?? person.handle ?? "?")
+              .charAt(0)
+              .toUpperCase()}</span
+          >
           {personName(person)}
         </button>
       {/each}
@@ -222,15 +258,30 @@
         </div>
       </div>
     {/if}
-  </div>
-{/if}
+  {/if}
+</div>
 
-{#if $chooseModState.lessonType}
-  <p class="mb-2 text-xs" role="status">
-    Choose a new {$chooseModState.moduleCode}
-    {$chooseModState.lessonType.toLowerCase()} from the faded options, or press Esc
-    to cancel.
-  </p>
+{#if phone.current}
+  <div class="join mb-2 flex w-full" role="group" aria-label="Day">
+    {#each { length: dayCount }, day (day)}
+      <button
+        type="button"
+        class="btn join-item flex-1 btn-sm {shownDays[0] === day
+          ? 'btn-active btn-primary'
+          : ''}"
+        aria-pressed={shownDays[0] === day}
+        onclick={() => (chosenDay = day)}
+      >
+        {dayName(day)}
+        {#if lessonsOn(day) && shownDays[0] !== day}
+          <span
+            class="size-1.5 rounded-full bg-current opacity-60"
+            aria-hidden="true"
+          ></span>
+        {/if}
+      </button>
+    {/each}
+  </div>
 {/if}
 
 {#if loadingModules && modules.size === 0}
@@ -244,7 +295,7 @@
       style:grid-template-columns="2.5rem {dayColumns.join(' ')}"
     >
       <div class="sticky left-0 z-10 bg-base-100"></div>
-      {#each { length: dayCount }, day (day)}
+      {#each days as { day } (day)}
         <div class="flex h-6 items-center justify-center bg-base-200">
           {dayName(day)}
         </div>
@@ -257,19 +308,19 @@
       >
         {#each { length: hours.end - hours.start }, i (i)}
           <span
-            class="absolute right-1 -translate-y-1/2 text-base-content/80"
+            class="absolute right-1 pt-0.5 text-base-content/80"
             style:top="{(i / (hours.end - hours.start)) * 100}%"
-            >{i === 0 ? "" : hourLabel(hours.start + i)}</span
+            >{hourLabel(hours.start + i)}</span
           >
         {/each}
       </div>
 
-      {#each days as placements, day (day)}
+      {#each days as { day, placements }, column (day)}
         <!-- Clicking empty space cancels a lesson change; Esc does the same from the keyboard -->
         <!-- svelte-ignore a11y_click_events_have_key_events -->
         <!-- svelte-ignore a11y_no_static_element_interactions -->
         <div
-          class="relative border-l border-base-300 {day === dayCount - 1
+          class="relative border-l border-base-300 {column === days.length - 1
             ? 'border-r'
             : ''} border-b"
           onclick={(e) => e.target === e.currentTarget && stopChoosing()}

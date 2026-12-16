@@ -51,14 +51,22 @@ export function toMinutes(time: string): number {
   return Number(time.slice(0, 2)) * 60 + Number(time.slice(2, 4));
 }
 
-/** Colour of a module in a timetable, by the order modules were added so it stays stable. */
-export function moduleColour(
-  timetable: TimetableDetailedResponse,
-  moduleCode: string,
-): string {
-  const codes = [...new Set(timetable.metaData.map((m) => m.moduleCode))];
-  const index = Math.max(codes.indexOf(moduleCode), 0);
-  return module_palette[index % module_palette.length];
+/**
+ * One colour per module across a room, by the order modules appear so they stay stable as
+ * lessons change. Built from every timetable, so hiding someone doesn't recolour the rest.
+ */
+export function moduleColours(
+  timetables: readonly TimetableDetailedResponse[],
+): Map<string, string> {
+  const codes = new Set(
+    timetables.flatMap((t) => t.metaData.map((m) => m.moduleCode)),
+  );
+  return new Map(
+    [...codes].map((code, i) => [
+      code,
+      module_palette[i % module_palette.length],
+    ]),
+  );
 }
 
 interface BuildOptions {
@@ -70,6 +78,8 @@ interface BuildOptions {
   choice?: LessonInfo;
   /** The viewer, whose timetable a shared class edits. */
   currentUserId?: string;
+  /** Room-wide module colours; defaults to those of `timetables`. */
+  colours?: ReadonlyMap<string, string>;
 }
 
 /** Every lesson to draw this week. Modules whose NUSMods data is missing are skipped. */
@@ -80,6 +90,7 @@ export function buildLessons({
   colourMode,
   choice,
   currentUserId,
+  colours = moduleColours(timetables),
 }: BuildOptions): GridLesson[] {
   const lessons: GridLesson[] = [];
   // One block per class: people sharing a class share it, and NUSMods listing a class twice at
@@ -137,7 +148,7 @@ export function buildLessons({
       timetableId: timetable.id,
       colour:
         colourMode === "module"
-          ? moduleColour(timetable, moduleCode)
+          ? (colours.get(moduleCode) ?? module_palette[0])
           : personColour(timetable.profile),
       isChoice,
     };

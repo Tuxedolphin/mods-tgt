@@ -50,6 +50,6 @@
   }
 </script>
 
-<button class="btn mt-4 btn-neutral" type="submit" disabled={loading}>
-  {loading ? "Logging in…" : "Login"}
+<button class="btn mt-4 btn-primary" type="submit" disabled={loading}>
+  {loading ? "Logging in…" : "Log in"}
 </button>

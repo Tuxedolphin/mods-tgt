@@ -37,7 +37,7 @@
 </script>
 
 <PageHeading title="Shared with me" />
-<hr class="my-2 h-px border-0 bg-gray-200" />
+<hr class="my-2 border-base-300" />
 {#if loaded}
   {#if load_error}
     <LoadError message={load_error} onretry={refreshTimetableLists} />

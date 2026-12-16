@@ -11,11 +11,23 @@
   let successMessage = $state("");
   let infoMessage = $state("");
   let loginButton: LoginButton | undefined = $state();
+
+  // Anyone can craft a link to this page, so only show the messages the app itself sends
+  const KNOWN_MESSAGES = new Set([
+    "Email confirmed! You can now log in.",
+    "This confirmation link is invalid or has expired. Register again to get a new one.",
+    "Please log in to continue.",
+    "Your session has expired. Please log in again.",
+    "You have been logged out.",
+  ]);
+  const known = (message: string | null) =>
+    message && KNOWN_MESSAGES.has(message) ? message : "";
+
   onMount(() => {
     const hash = new URLSearchParams(window.location.hash.slice(1));
-    errorMessage = hash.get("error_description") ?? "";
-    successMessage = hash.get("success_message") ?? "";
-    infoMessage = hash.get("info_message") ?? "";
+    errorMessage = known(hash.get("error_description"));
+    successMessage = known(hash.get("success_message"));
+    infoMessage = known(hash.get("info_message"));
     // Drop the message from the address bar so a reload doesn't show it again
     if (window.location.hash) {
       replaceState(window.location.pathname + window.location.search, {});
@@ -27,9 +39,6 @@
   {#if successMessage}<p class="text-success-text">{successMessage}</p>{/if}
   {#if infoMessage}<p class="text-info-text">{infoMessage}</p>{/if}
 </div>
-<div role="alert">
-  {#if errorMessage}<p class="text-error-text">{errorMessage}</p>{/if}
-</div>
 <form
   onsubmit={(e) => {
     e.preventDefault();
@@ -39,7 +48,15 @@
   <fieldset
     class="fieldset w-xs rounded-box border border-base-300 bg-base-200 p-4"
   >
-    <legend class="fieldset-legend">Login</legend>
+    <legend class="fieldset-legend">Log in</legend>
+
+    <div role="alert">
+      {#if errorMessage}
+        <p class="alert alert-soft text-sm alert-error text-base-content">
+          {errorMessage}
+        </p>
+      {/if}
+    </div>
 
     <label class="label" for="login-email">Email</label>
     <input
@@ -48,6 +65,7 @@
       autocomplete="email"
       required
       bind:value={emailInput}
+      aria-invalid={errorMessage ? true : undefined}
       class="validator input"
       placeholder="Email"
     />
@@ -59,6 +77,7 @@
       autocomplete="current-password"
       required
       bind:value={passwordInput}
+      aria-invalid={errorMessage ? true : undefined}
       class="input"
       placeholder="Password"
     />

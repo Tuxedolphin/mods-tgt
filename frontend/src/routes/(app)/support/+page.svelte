@@ -4,7 +4,7 @@
 </script>
 
 <PageHeading title="Support" heading="Support Mods Together" />
-<hr class="my-2 h-px border-0 bg-gray-200" />
+<hr class="my-2 border-base-300" />
 
 <div class="text-wrap">
   Mods Together is a free service that allows you to plan your timetables with

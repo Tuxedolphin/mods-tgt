@@ -3,7 +3,7 @@ import type { TimetableDetailedResponse } from "$lib/types/db_raw_types";
 import type { Module } from "$lib/types/modules";
 import {
   buildLessons,
-  moduleColour,
+  moduleColours,
   SHARED_LESSON_COLOUR,
   visibleDays,
   visibleHours,
@@ -118,7 +118,7 @@ describe("buildLessons", () => {
       colourMode: "module",
     });
     expect(new Set(byModule.map((l) => l.colour)).size).toBe(2);
-    expect(byModule[0].colour).toBe(moduleColour(mine, "CS2100"));
+    expect(byModule[0].colour).toBe(moduleColours([mine]).get("CS2100"));
 
     const byPerson = buildLessons({
       timetables: [mine, friend],
@@ -252,5 +252,13 @@ describe("visible range", () => {
     });
     expect(visibleHours(lessons)).toEqual({ start: 8, end: 21 });
     expect(visibleDays(lessons)).toBe(6);
+  });
+});
+
+describe("moduleColours", () => {
+  it("gives a module the same colour in everyone's timetable", () => {
+    const colours = moduleColours([mine, friend]);
+    expect([...colours.keys()]).toEqual(["CS2100", "MA1521"]);
+    expect(colours.get("CS2100")).not.toBe(colours.get("MA1521"));
   });
 });

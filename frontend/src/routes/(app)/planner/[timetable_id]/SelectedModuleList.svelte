@@ -8,7 +8,7 @@
   } from "$lib/shared/shared.svelte";
   import { roomHub } from "$lib/stores/roomHub";
   import { canEditRoom } from "$lib/timetable/permissions";
-  import { moduleColour } from "$lib/timetable/week";
+  import { moduleColours } from "$lib/timetable/week";
   import type { RoomProfile, RoomVisibility } from "$lib/types/db_raw_types";
   import { getFullModInfo } from "$lib/utils/fetch_from_cache";
   import { removeModEntry } from "$lib/utils/format_db_information";
@@ -36,6 +36,14 @@
 
   const timetable = $derived(
     $currentlySelectedMods.find((x) => x.id === timetable_id),
+  );
+  // The same colours as the grid, which colours modules across the whole room
+  const colours = $derived(
+    moduleColours(
+      $currentlySelectedMods.filter(
+        (t) => t.academicYear === acadYear && t.semester === semester,
+      ),
+    ),
   );
   const moduleCodes = $derived([
     ...new Set(timetable?.metaData.map((m) => m.moduleCode)),
@@ -68,8 +76,7 @@
 {#snippet swatch(code: string)}
   {#if timetable && $grid_colour_mode === "module"}
     <span
-      class="size-3 shrink-0 rounded-sm ring-1 ring-neutral-900/20 {moduleColour(
-        timetable,
+      class="size-3 shrink-0 rounded-sm ring-1 ring-neutral-900/20 {colours.get(
         code,
       )}"
       aria-hidden="true"

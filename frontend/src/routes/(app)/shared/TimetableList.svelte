@@ -160,7 +160,10 @@
   label="Delete timetable"
 >
   <h3 class="text-lg font-bold">Delete “{selected_timetable_name}”?</h3>
-  <p class="py-4">This can't be undone.</p>
+  <p class="py-4">
+    Anyone you shared it with loses access too, along with the classes they
+    added to it. This can't be undone.
+  </p>
 
   <div class="modal-action">
     <!-- In a modal, focus should start on the safe choice (MDN <dialog>) -->

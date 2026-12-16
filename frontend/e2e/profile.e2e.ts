@@ -38,15 +38,23 @@ test("a large photo uploads as a small square avatar", async ({ page }) => {
 test("handle checks wait for typing and explain the rule", async ({ page }) => {
   await logIn(page);
   await page.goto("/me");
-  const status = page.locator("#handle-status");
-  await expect(status).toHaveText("");
+  const handle = page.getByRole("textbox", { name: /handle/i }).first();
+  await expect(handle).toHaveAccessibleDescription("");
 
-  await page
-    .getByRole("textbox", { name: /handle/i })
-    .first()
-    .fill("ab");
-  await expect(status).toHaveText("Handles need at least 4 characters.");
+  await handle.fill("ab");
+  await expect(handle).toHaveAccessibleDescription(
+    "Handles need at least 4 characters.",
+  );
   await expect(
     page.getByRole("button", { name: "Save changes" }),
   ).toBeDisabled();
+});
+
+test("the welcome page sends someone signed out to log in", async ({
+  page,
+}) => {
+  await page.goto("/welcome");
+  await expect(page).toHaveURL(/\/login\?next=%2Fwelcome/);
+  await expect(page.getByText("Please log in to continue.")).toBeVisible();
+  await expect(page.getByText("Couldn't load your profile")).toHaveCount(0);
 });

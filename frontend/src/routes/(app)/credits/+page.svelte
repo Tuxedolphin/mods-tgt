@@ -8,10 +8,10 @@
 </script>
 
 <PageHeading title="Credits" />
-<hr class="my-2 h-px border-0 bg-gray-200" />
+<hr class="my-2 border-base-300" />
 
 <p class="mt-2 font-semibold">About</p>
-<hr class="my-2 h-px border-0 bg-gray-200" />
+<hr class="my-2 border-base-300" />
 
 <div class="text-justify text-wrap wrap-break-word">
   <div class="flex flex-col gap-2">
@@ -31,7 +31,7 @@
   </div>
 
   <p class="mt-2 font-semibold">Core team</p>
-  <hr class="my-2 h-px border-0 bg-gray-200" />
+  <hr class="my-2 border-base-300" />
   <div class="flex p-4">
     <div>
       <enhanced:img
@@ -89,7 +89,7 @@
   </div>
 
   <p class="mt-2 font-semibold">Special thanks</p>
-  <hr class="my-2 h-px border-0 bg-gray-200" />
+  <hr class="my-2 border-base-300" />
 
   <div class="flex p-4">
     <div>

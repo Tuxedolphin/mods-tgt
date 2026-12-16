@@ -40,7 +40,7 @@
       path: planner_path,
       match: "/planner",
     },
-    { icon: Share2, title: "Shared with me", path: "/shared" },
+    { icon: Share2, title: "Shared with me", short: "Shared", path: "/shared" },
     { icon: UserRound, title: "Profile", path: "/me" },
     { icon: Settings2, title: "Settings", path: "/settings" },
     { icon: Heart, title: "Support", path: "/support" },
@@ -48,7 +48,7 @@
 </script>
 
 <div class="flex min-h-screen flex-col">
-  <div class="grow-0 bg-base-200 px-2 shadow-sm md:px-0">
+  <div class="grow-0 bg-base-200 px-4 shadow-sm">
     <div class="container mx-auto flex justify-between">
       <div class="flex items-center">
         <a href={resolve("/(app)/home")} aria-label="Mods Together home">
@@ -69,23 +69,23 @@
     <div>
       <nav
         aria-label="Main"
-        class="flex w-full items-center justify-between px-2 pt-1 md:hidden"
+        class="flex w-full items-center justify-between pt-1 md:hidden"
       >
-        {#each navigation_items as item}
+        {#each navigation_items as item (item.title)}
           <NavItemLargeScreen information={item}></NavItemLargeScreen>
         {/each}
       </nav>
     </div>
   </div>
 
-  <div class="container mx-auto grow px-2 md:px-0">
+  <div class="container mx-auto grow px-4">
     <div class="flex w-full flex-col">
       <div class="flex grow">
         <nav
           aria-label="Main"
-          class="mt-4 hidden w-4 flex-col gap-1 md:flex md:min-w-16 xl:min-w-48"
+          class="mt-4 hidden w-4 flex-col gap-1 md:flex md:min-w-16 lg:min-w-48"
         >
-          {#each navigation_items as item}
+          {#each navigation_items as item (item.title)}
             <NavItemLargeScreen information={item}></NavItemLargeScreen>
           {/each}
         </nav>

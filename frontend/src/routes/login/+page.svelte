@@ -6,19 +6,18 @@
 <svelte:head><title>Log in · Mods Together</title></svelte:head>
 
 <ModTogetherHero>
-  <div class="alert text-center alert-warning">
-    <span>⚠️ </span>
-    Mods Together is in Beta. Timetable information might be lost during certain version
-    changes. Remember to always keep a safe copy with you. Happy Modding!
+  <div class="alert alert-soft text-sm alert-warning text-base-content">
+    Mods Together is in beta, so keep your own copy of anything important, such
+    as a NUSMods link.
   </div>
 
-  <div class="py-2">
-    <div class="rounded-2xl bg-info p-2 text-info-content">
-      You may report any issues <a
-        class="underline"
-        href="https://forms.gle/Aggf9kMYjaLchtrPA">here</a
-      >
-    </div>
-  </div>
+  <p class="py-2 text-sm">
+    Found a problem? <a
+      class="link"
+      href="https://forms.gle/Aggf9kMYjaLchtrPA"
+      target="_blank"
+      rel="noopener">Tell us about it</a
+    >.
+  </p>
   <LoginComponent></LoginComponent>
 </ModTogetherHero>

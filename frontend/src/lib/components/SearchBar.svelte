@@ -57,6 +57,15 @@
   );
   const showList = $derived(open && query.trim().length > 0);
   const offered = (mod: ModSummary) => mod.semesters.includes(semester);
+  const addedCodes = $derived(
+    new Set(
+      $currentlySelectedMods
+        .find((t) => t.id === timetable_id)
+        ?.metaData.map((m) => m.moduleCode) ?? [],
+    ),
+  );
+  const available = (mod: ModSummary) =>
+    offered(mod) && !addedCodes.has(mod.moduleCode);
   const optionId = (i: number) => `${listId}-${i}`;
 
   function onInput() {
@@ -86,7 +95,7 @@
   }
 
   async function add(mod: ModSummary) {
-    if (!offered(mod) || adding) return;
+    if (!available(mod) || adding) return;
     adding = true;
     try {
       await addModule(mod);
@@ -205,7 +214,7 @@
       id={listId}
       role="listbox"
       aria-label="Modules"
-      class="absolute inset-x-0 top-full z-20 mt-1 max-h-72 overflow-y-auto rounded-box border border-base-300 bg-base-100 p-1 shadow-lg"
+      class="absolute top-full left-0 z-20 mt-1 max-h-72 w-max max-w-[min(32rem,calc(100vw-2rem))] min-w-full overflow-y-auto rounded-box border border-base-300 bg-base-100 p-1 shadow-lg"
     >
       {#if loadFailed}
         <li class="flex items-center justify-between gap-2 p-2 text-sm">
@@ -233,7 +242,7 @@
             id={optionId(i)}
             role="option"
             aria-selected={i === active}
-            aria-disabled={!offered(mod)}
+            aria-disabled={!available(mod)}
             class="flex cursor-pointer items-baseline gap-2 rounded-field px-2 py-1.5 text-sm {i ===
             active
               ? 'bg-base-200'
@@ -244,11 +253,15 @@
           >
             <span class="shrink-0 font-semibold">{mod.moduleCode}</span>
             <span
-              class="min-w-0 truncate {offered(mod)
+              class="line-clamp-2 min-w-0 {available(mod)
                 ? ''
                 : 'text-base-content/70'}">{mod.title}</span
             >
-            {#if !offered(mod)}
+            {#if addedCodes.has(mod.moduleCode)}
+              <span class="ml-auto shrink-0 text-xs text-base-content/70"
+                >Added</span
+              >
+            {:else if !offered(mod)}
               <span class="ml-auto shrink-0 text-xs text-base-content/70"
                 >Not this semester</span
               >

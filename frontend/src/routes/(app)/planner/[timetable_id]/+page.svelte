@@ -123,12 +123,15 @@
 </svelte:head>
 
 {#if is_timetable_loaded && $hubStatus === "reconnecting"}
-  <div role="status" class="mt-2 alert alert-soft alert-warning">
+  <div
+    role="status"
+    class="mt-2 alert alert-soft alert-warning text-base-content"
+  >
     <span class="loading loading-sm loading-spinner"></span>
     <span>Connection lost. Reconnecting… Changes made now won't be saved.</span>
   </div>
 {:else if is_timetable_loaded && $hubStatus === "disconnected"}
-  <div role="alert" class="mt-2 alert alert-soft alert-error">
+  <div role="alert" class="mt-2 alert alert-soft alert-error text-base-content">
     <span>You're offline. Changes can't be saved until you reconnect.</span>
     <button class="btn btn-sm" onclick={() => roomHub.reconnect()}
       >Reconnect</button
@@ -142,8 +145,8 @@
       <h1 class="min-w-0 truncate text-lg font-semibold">
         {timetable_metadata.name}
       </h1>
-      <h2 class="min-w-0 truncate text-xs text-base-content/80 uppercase">
-        {format_AY_name(timetable_metadata.academicYear)} - {format_semester_name(
+      <h2 class="min-w-0 truncate text-sm text-base-content/80">
+        {format_AY_name(timetable_metadata.academicYear)} · {format_semester_name(
           timetable_metadata.semester,
         )}
       </h2>

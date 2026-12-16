@@ -52,7 +52,7 @@
 </script>
 
 <PageHeading title="Settings" />
-<hr class="my-2 h-px border-0 bg-gray-200" />
+<hr class="my-2 border-base-300" />
 
 {#if current_user_info}
   <fieldset class="fieldset">
