@@ -8,22 +8,16 @@ info:
 http:
   method: POST
   url: "{{baseUrl}}/auth/refresh"
-  body:
-    type: json
-    data: |-
-      {
-        "refreshToken": "{{refreshToken}}"
-      }
   auth: none
 
 runtime:
   scripts:
     - type: after-response
       code: |-
+        // The refresh token arrives as the HttpOnly mt_refresh cookie, which Bruno keeps
         const data = res.getBody();
-        if (res.getStatus() === 200 && data.accessToken && data.refreshToken) {
+        if (res.getStatus() === 200 && data.accessToken) {
           bru.setVar("accessToken", data.accessToken);
-          bru.setVar("refreshToken", data.refreshToken);
         }
 
 settings:
@@ -34,16 +28,10 @@ settings:
 
 examples:
   - name: 200 Tokens refreshed
-    description: Returns a rotated access and refresh token pair.
+    description: Returns a new access token and rotates the refresh cookie.
     request:
       url: "{{baseUrl}}/auth/refresh"
       method: POST
-      body:
-        type: json
-        data: |-
-          {
-            "refreshToken": "example-refresh-token"
-          }
     response:
       status: 200
       statusText: OK
@@ -55,7 +43,6 @@ examples:
         data: |-
           {
             "accessToken": "eyJhbGciOiJIUzI1NiJ9.rotated-access-token",
-            "refreshToken": "rotated-refresh-token",
             "expiresIn": 3600,
             "tokenType": "bearer"
           }

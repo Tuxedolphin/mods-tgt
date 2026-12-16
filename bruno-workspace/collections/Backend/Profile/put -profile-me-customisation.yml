@@ -33,7 +33,7 @@ examples:
         type: json
         data: |-
           {
-            "colour": "#FF5733",
+            "colour": "bg-sky-400",
             "defaultTheme": "dark"
           }
     response:

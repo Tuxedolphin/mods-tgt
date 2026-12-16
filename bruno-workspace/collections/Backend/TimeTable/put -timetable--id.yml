@@ -22,7 +22,7 @@ http:
             "moduleCode": "CS2103T",
             "lessonNo": "T02",
             "lessonType": "Tutorial",
-            "colour": "#8B5CF6"
+            "colour": "bg-violet-400"
           }
         ]
       }
@@ -54,7 +54,7 @@ examples:
                 "moduleCode": "CS2103T",
                 "lessonNo": "T02",
                 "lessonType": "Tutorial",
-                "colour": "#8B5CF6"
+                "colour": "bg-violet-400"
               }
             ]
           }

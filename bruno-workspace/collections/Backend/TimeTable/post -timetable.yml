@@ -20,13 +20,13 @@ http:
             "moduleCode": "CS2103T",
             "lessonNo": "T01",
             "lessonType": "Tutorial",
-            "colour": "#3B82F6"
+            "colour": "bg-sky-400"
           },
           {
             "moduleCode": "CS2103T",
             "lessonNo": "L1",
             "lessonType": "Lecture",
-            "colour": "#3B82F6"
+            "colour": "bg-sky-400"
           }
         ]
       }
@@ -65,7 +65,7 @@ examples:
                 "moduleCode": "CS2103T",
                 "lessonNo": "T01",
                 "lessonType": "Tutorial",
-                "colour": "#3B82F6"
+                "colour": "bg-sky-400"
               }
             ]
           }
@@ -91,7 +91,7 @@ examples:
                 "moduleCode": "CS2103T",
                 "lessonNo": "T01",
                 "lessonType": "Tutorial",
-                "colour": "#3B82F6"
+                "colour": "bg-sky-400"
               }
             ]
           }

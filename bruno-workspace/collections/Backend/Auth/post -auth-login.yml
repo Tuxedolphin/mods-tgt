@@ -21,10 +21,10 @@ runtime:
   scripts:
     - type: after-response
       code: |-
+        // The refresh token arrives as the HttpOnly mt_refresh cookie, which Bruno keeps
         const data = res.getBody();
-        if (res.getStatus() === 200 && data.accessToken && data.refreshToken) {
+        if (res.getStatus() === 200 && data.accessToken) {
           bru.setVar("accessToken", data.accessToken);
-          bru.setVar("refreshToken", data.refreshToken);
         }
 
 settings:
@@ -35,7 +35,7 @@ settings:
 
 examples:
   - name: 200 Authenticated
-    description: Returns a new access and refresh token pair.
+    description: Returns an access token and sets the refresh cookie.
     request:
       url: "{{baseUrl}}/auth/login"
       method: POST
@@ -57,7 +57,6 @@ examples:
         data: |-
           {
             "accessToken": "eyJhbGciOiJIUzI1NiJ9.example-access-token",
-            "refreshToken": "example-refresh-token",
             "expiresIn": 3600,
             "tokenType": "bearer"
           }

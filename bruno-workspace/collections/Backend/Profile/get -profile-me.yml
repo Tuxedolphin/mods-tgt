@@ -35,9 +35,9 @@ examples:
             "userId": "7d444840-9dc0-11d1-b245-5ffdce74fad2",
             "username": "Ada Lovelace",
             "handle": "ada-lovelace",
-            "colour": "#3B82F6",
+            "colour": "bg-sky-400",
             "defaultTheme": "dark",
-            "avatarUrl": "https://project.supabase.co/storage/v1/object/public/avatars/7d444840-9dc0-11d1-b245-5ffdce74fad2/avatar.webp?v=1784592000"
+            "avatarUrl": "http://localhost:5233/avatars/7d444840-9dc0-11d1-b245-5ffdce74fad2/avatar.webp?v=639011234567890000"
           }
   - name: 200 Uninitialised profile
     description: Stable profile keys use null when a value has not been configured.
