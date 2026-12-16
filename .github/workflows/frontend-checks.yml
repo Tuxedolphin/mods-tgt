@@ -6,10 +6,10 @@ name: Frontend Checks
 on:
   push:
     branches: ["main"]
-    paths: ["frontend/**"]
+    paths: ["frontend/**", "backend/**"]
   pull_request:
     branches: ["main"]
-    paths: ["frontend/**"]
+    paths: ["frontend/**", "backend/**"]
 
 jobs:
   sveltekit-build-test:
