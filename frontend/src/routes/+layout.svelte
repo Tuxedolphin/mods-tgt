@@ -1,9 +1,5 @@
 <script lang="ts">
   import "./layout.css";
-  import favicon_apple from "$lib/assets/favicons/apple-touch-icon.png";
-  import favicon_ico from "$lib/assets/favicons/favicon.ico";
-  import favicon_svg from "$lib/assets/favicons/favicon.svg";
-  import favicon96 from "$lib/assets/favicons/favicon-96x96.png";
 
   import { ModeWatcher } from "mode-watcher";
   import Toasts from "$lib/components/UtilityComponents/Toasts.svelte";
@@ -29,11 +25,15 @@
 </script>
 
 <svelte:head>
-  <link rel="icon" type="image/png" href={favicon96} sizes="96x96" />
-  <link rel="icon" type="image/svg+xml" href={favicon_svg} />
-  <link rel="shortcut icon" href={favicon_ico} />
-  <link rel="apple-touch-icon" sizes="180x180" href={favicon_apple} />
-  <meta name="apple-mobile-web-app-title" content="Mods Together!" />
+  <link rel="icon" href="/favicon.ico" sizes="48x48" />
+  <link rel="icon" type="image/png" href="/favicon-96x96.png" sizes="96x96" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="manifest" href="/site.webmanifest" />
+  <meta name="apple-mobile-web-app-title" content="Mods Together" />
+  <meta
+    name="description"
+    content="Plan your NUS timetable with friends, live. Import from NUSMods and see everyone's lessons side by side."
+  />
 </svelte:head>
 <ModeWatcher defaultTheme="winter"></ModeWatcher>
 {@render children()}
