@@ -55,7 +55,7 @@
 
 <GenericDialog bind:dialog>
   <h3 class="text-lg font-bold">Copy from another timetable</h3>
-  <p class="text-error">
+  <p class="text-error-text">
     Copying from timetables is a feature that is work in progress. It currently
     does not work with certain timetable configurations (like empty timetables),
     and sometimes requires refreshing the page and copying again for it to work.
@@ -97,12 +97,12 @@
         >
       </div>
     {:else}
-      <p class="text-error">
+      <p class="text-error-text">
         You do not have any other timetables created in the same semester and
         academic year.
       </p>
     {/if}
   {:else}
-    <p class="text-error">Couldn't load your timetables.</p>
+    <p class="text-error-text">Couldn't load your timetables.</p>
   {/if}
 </GenericDialog>

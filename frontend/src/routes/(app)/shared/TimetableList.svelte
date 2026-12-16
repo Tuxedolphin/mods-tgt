@@ -60,7 +60,7 @@
   {/if}
   {#if deletion_allowed}
     <button
-      class="btn btn-square btn-ghost hover:text-error"
+      class="btn btn-square btn-ghost hover:text-error-text"
       aria-label="Delete {timetable.name}"
       title="Delete"
       onclick={(e) => {
@@ -204,7 +204,7 @@
       <span>New name</span>
       <input class="input w-full" bind:value={new_tt_name} autofocus required />
     </label>
-    <p class="text-error" role="alert">{edit_error}</p>
+    <p class="text-error-text" role="alert">{edit_error}</p>
     <div class="modal-action">
       <button type="button" class="btn" onclick={() => editing_dialog?.close()}
         >Cancel</button

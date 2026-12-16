@@ -77,9 +77,9 @@
     {#if status.kind === "checking"}
       <span class="italic">Checking…</span>
     {:else if status.kind === "error"}
-      <span class="text-error">{status.message}</span>
+      <span class="text-error-text">{status.message}</span>
     {:else if status.kind === "ok"}
-      <span class="text-success">That handle is available.</span>
+      <span class="text-success-text">That handle is available.</span>
     {/if}
   </p>
 </fieldset>

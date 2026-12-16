@@ -125,17 +125,6 @@ describe("buildLessons", () => {
     ).toEqual(["bg-red-400"]);
   });
 
-  it("leaves out people who are hidden", () => {
-    const lessons = buildLessons({
-      timetables: [mine, friend],
-      modules,
-      semester: 1,
-      colourMode: "person",
-      hiddenUserIds: ["friend"],
-    });
-    expect(lessons.every((l) => l.owner?.userId === "me")).toBe(true);
-  });
-
   it("adds the other classes of the lesson being changed as choices", () => {
     const lessons = buildLessons({
       timetables: [mine],
@@ -155,7 +144,7 @@ describe("buildLessons", () => {
     expect(new Set(lessons.map((l) => l.key)).size).toBe(lessons.length);
   });
 
-  it("gives each lesson its own key when a class meets twice at the same time", () => {
+  it("draws a class listed twice at the same time once, with both venues", () => {
     // NUSMods lists some classes twice at one time, e.g. for different weeks or venues
     const twice = new Map<string, Module>([
       [
@@ -166,8 +155,14 @@ describe("buildLessons", () => {
             {
               semester: 1,
               timetable: [
-                slot("Lecture", "1", "Wednesday", "1200", "1400"),
-                slot("Lecture", "1", "Wednesday", "1200", "1400"),
+                {
+                  ...slot("Lecture", "1", "Wednesday", "1200", "1400"),
+                  venue: "LT19",
+                },
+                {
+                  ...slot("Lecture", "1", "Wednesday", "1200", "1400"),
+                  venue: "LT27",
+                },
               ],
             },
           ],
@@ -182,8 +177,8 @@ describe("buildLessons", () => {
       semester: 1,
       colourMode: "module",
     });
-    expect(lessons).toHaveLength(2);
-    expect(new Set(lessons.map((l) => l.key)).size).toBe(2);
+    expect(lessons).toHaveLength(1);
+    expect(lessons[0].lesson.venue).toBe("LT19, LT27");
   });
 
   it("skips modules whose details haven't loaded", () => {

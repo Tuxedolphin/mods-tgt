@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageHeading from "$lib/components/PageHeading.svelte";
   import { notify } from "$lib/stores/toasts";
   import { onDestroy, onMount } from "svelte";
   import {
@@ -47,9 +48,7 @@
   });
 </script>
 
-<svelte:head><title>Settings · Mods Together</title></svelte:head>
-
-<h1 class="mt-2 text-xl font-semibold">Settings</h1>
+<PageHeading title="Settings" />
 <hr class="my-2 h-px border-0 bg-gray-200" />
 
 {#if current_user_info}

@@ -76,7 +76,7 @@
 <div class="flex flex-col">
   <p class="mb-1 text-lg font-bold">Change your photo</p>
 
-  <p class="text-error">{error}</p>
+  <p class="text-error-text">{error}</p>
   <div>
     <input
       type="file"

@@ -98,8 +98,10 @@ public class RoomHub(ILogger<RoomHub> logger, IRoomService roomService) : Hub<IR
             await _roomService.GetRoomInformationAsync(roomId, userId)
             ?? throw new NotFoundException("Room not found.");
 
-        await Clients.Group(roomId.ToString()).ReceiveRoomMembersUpdate(roomInformation.Members);
-        await Clients.Caller.ReceiveTimetableUpdate(roomInformation.Timetables);
+        // The caller gets the room from the return value; only the others need telling
+        await Clients
+            .OthersInGroup(roomId.ToString())
+            .ReceiveRoomMembersUpdate(roomInformation.Members);
 
         return roomInformation;
     }
@@ -126,13 +128,8 @@ public class RoomHub(ILogger<RoomHub> logger, IRoomService roomService) : Hub<IR
     {
         var roomId = GetCurrentRoomId();
 
-        if (
-            _roomService.HandleCreateTimetable(roomId, GetUserId(), request)
-            != CreateTimetableResult.Success
-        )
-        {
+        if (!_roomService.HandleCreateTimetable(roomId, GetUserId(), request))
             throw new NotFoundException("Room not found.");
-        }
 
         await SendTimetablesAsync(roomId);
     }

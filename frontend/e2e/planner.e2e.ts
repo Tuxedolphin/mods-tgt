@@ -1,6 +1,6 @@
 import * as signalR from "@microsoft/signalr";
 import { API_URL } from "../playwright.config";
-import { expect, logIn, PASSWORD, state, test } from "./support";
+import { api, apiLogIn, expect, logIn, state, test } from "./support";
 
 const lessons = (page: import("@playwright/test").Page) =>
   page.locator("button[title*='·']");
@@ -102,13 +102,7 @@ test("says which modules NUSMods couldn't load, and retries", async ({
 
 /** Resets the spare timetable to one module, MA1521 Lecture 1, which meets twice a week. */
 async function resetSpare() {
-  const { accessToken } = await (
-    await fetch(`${API_URL}/auth/login`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: state().owner.email, password: PASSWORD }),
-    })
-  ).json();
+  const accessToken = await apiLogIn();
   const hub = new signalR.HubConnectionBuilder()
     .withUrl(`${API_URL}/hubs/room`, { accessTokenFactory: () => accessToken })
     .build();
@@ -166,13 +160,10 @@ test("renaming from the list keeps the modules and updates an open planner", asy
     await planner.reload();
     await expect(lessons(planner)).toHaveCount(2);
   } finally {
-    await fetch(`${API_URL}/timetable/${state().spareId}`, {
-      method: "PUT",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${accessToken}`,
-      },
-      body: JSON.stringify({ name: "Spare" }),
-    });
+    await api(
+      `/timetable/${state().spareId}`,
+      { method: "PUT", body: JSON.stringify({ name: "Spare" }) },
+      accessToken,
+    );
   }
 });

@@ -39,14 +39,14 @@
 </div>
 
 {#if success}
-  <p class="text-wrap text-success" role="status">{success}</p>
+  <p class="text-wrap text-success-text" role="status">{success}</p>
 {:else}
   <form onsubmit={register}>
     <fieldset
       class="fieldset w-xs rounded-box border border-base-300 bg-base-200 p-4"
     >
       <legend class="fieldset-legend">Register</legend>
-      <p class="text-wrap text-error" role="alert">{error}</p>
+      <p class="text-wrap text-error-text" role="alert">{error}</p>
 
       <label class="label" for="register-email">Email</label>
       <input

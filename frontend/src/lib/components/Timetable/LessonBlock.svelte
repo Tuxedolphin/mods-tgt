@@ -2,6 +2,7 @@
   import { get } from "svelte/store";
   import {
     chooseModState,
+    NO_CHOICE,
     currentlySelectedMods,
     currentUserInformation,
   } from "$lib/shared/shared.svelte";
@@ -59,13 +60,7 @@
   );
 
   function resetChoice() {
-    $chooseModState = {
-      classNo: "",
-      colour: "",
-      lessonType: "",
-      moduleCode: "",
-      selectedTimetableId: "",
-    };
+    $chooseModState = NO_CHOICE;
   }
 
   async function onclick() {

@@ -24,11 +24,11 @@
 </script>
 
 <div role="status">
-  {#if successMessage}<p class="text-success">{successMessage}</p>{/if}
-  {#if infoMessage}<p class="text-info">{infoMessage}</p>{/if}
+  {#if successMessage}<p class="text-success-text">{successMessage}</p>{/if}
+  {#if infoMessage}<p class="text-info-text">{infoMessage}</p>{/if}
 </div>
 <div role="alert">
-  {#if errorMessage}<p class="text-error">{errorMessage}</p>{/if}
+  {#if errorMessage}<p class="text-error-text">{errorMessage}</p>{/if}
 </div>
 <form
   onsubmit={(e) => {

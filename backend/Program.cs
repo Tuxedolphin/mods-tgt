@@ -133,50 +133,27 @@ builder.Services.AddRateLimiter(options =>
         }
     );
 
-    options.AddPolicy(
-        "auth",
-        httpContext =>
-            RateLimitPartition.GetFixedWindowLimiter(
-                httpContext.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
-                _ => new FixedWindowRateLimiterOptions
-                {
-                    PermitLimit = appSettings.AuthRequestsPerMinute,
-                    Window = TimeSpan.FromMinutes(1),
-                    QueueLimit = 0,
-                }
-            )
-    );
+    void AddPerIpPolicy(string name, int perMinute) =>
+        options.AddPolicy(
+            name,
+            httpContext =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    httpContext.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
+                    _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = perMinute,
+                        Window = TimeSpan.FromMinutes(1),
+                        QueueLimit = 0,
+                    }
+                )
+        );
 
+    AddPerIpPolicy("auth", appSettings.AuthRequestsPerMinute);
     // Links opened from emails; a larger budget than sign-in because mail scanners open them too
-    options.AddPolicy(
-        "token",
-        httpContext =>
-            RateLimitPartition.GetFixedWindowLimiter(
-                httpContext.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
-                _ => new FixedWindowRateLimiterOptions
-                {
-                    PermitLimit = appSettings.AuthRequestsPerMinute * 3,
-                    Window = TimeSpan.FromMinutes(1),
-                    QueueLimit = 0,
-                }
-            )
-    );
-
+    AddPerIpPolicy("token", appSettings.AuthRequestsPerMinute * 3);
     // Every page load refreshes, and a campus or dorm network puts many students behind one IP,
     // so this budget is far larger than sign-in's. The cookie can't be the key: it changes on every refresh.
-    options.AddPolicy(
-        "refresh",
-        httpContext =>
-            RateLimitPartition.GetFixedWindowLimiter(
-                httpContext.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
-                _ => new FixedWindowRateLimiterOptions
-                {
-                    PermitLimit = appSettings.AuthRequestsPerMinute * 30,
-                    Window = TimeSpan.FromMinutes(1),
-                    QueueLimit = 0,
-                }
-            )
-    );
+    AddPerIpPolicy("refresh", appSettings.AuthRequestsPerMinute * 30);
 
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 });

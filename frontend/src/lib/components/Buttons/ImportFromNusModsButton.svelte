@@ -54,7 +54,7 @@
   <div class="text-left">
     <h3 class="text-lg font-bold">Import from NUSMods</h3>
 
-    <h3 class="text-error">
+    <h3 class="text-error-text">
       Importing from NUSMods Share Link is currently work in progress, please
       check any errors after the import is complete!
     </h3>
@@ -105,14 +105,14 @@
     </div>
 
     {#if sucess_text}
-      <div class="text-success">
+      <div class="text-success-text">
         <p>The share link looks good.</p>
         <p>{sucess_text}</p>
         <p>Press Import again to confirm.</p>
       </div>
     {/if}
     {#if error}
-      <div class="text-error">
+      <div class="text-error-text">
         <p>Couldn't read the share link:</p>
         <p>Problem: {error}</p>
         <p>

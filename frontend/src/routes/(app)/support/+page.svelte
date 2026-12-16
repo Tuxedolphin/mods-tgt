@@ -1,10 +1,9 @@
 <script lang="ts">
+  import PageHeading from "$lib/components/PageHeading.svelte";
   import donate from "$lib/assets/mods_tgt_qr.png?enhanced";
 </script>
 
-<svelte:head><title>Support · Mods Together</title></svelte:head>
-
-<h1 class="mt-2 text-xl font-semibold">Support Mods Together</h1>
+<PageHeading title="Support" heading="Support Mods Together" />
 <hr class="my-2 h-px border-0 bg-gray-200" />
 
 <div class="text-wrap">

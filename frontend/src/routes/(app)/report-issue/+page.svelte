@@ -1,9 +1,8 @@
 <script lang="ts">
+  import PageHeading from "$lib/components/PageHeading.svelte";
 </script>
 
-<svelte:head><title>Report an issue · Mods Together</title></svelte:head>
-
-<h1 class="mt-2 text-xl font-semibold">Report an issue</h1>
+<PageHeading title="Report an issue" />
 <hr class="my-2 h-px border-0 bg-gray-200" />
 
 <p class="">

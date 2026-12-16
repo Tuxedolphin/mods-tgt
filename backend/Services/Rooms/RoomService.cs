@@ -254,18 +254,18 @@ public class RoomService(
 
     // === Timetables ===
 
-    public CreateTimetableResult HandleCreateTimetable(
+    public bool HandleCreateTimetable(
         Guid roomId,
         Guid userId,
         CreateTimetableRequest request
     )
     {
         if (!_roomTracker.RoomExists(roomId))
-            return CreateTimetableResult.RoomNotFound;
+            return false;
 
         RequireAccess(roomId, userId, a => a.CanEdit, "edit this room");
 
-        var added = _roomTracker.AddOrUpdateTimetable(
+        return _roomTracker.AddOrUpdateTimetable(
             new RoomTimetable
             {
                 Id = Guid.NewGuid(),
@@ -278,8 +278,6 @@ public class RoomService(
                 CreatedAt = DateTime.UtcNow,
             }
         );
-
-        return added ? CreateTimetableResult.Success : CreateTimetableResult.RoomNotFound;
     }
 
     public bool HandleUpdateTimetable(
@@ -516,10 +514,4 @@ public class RoomService(
 
     private bool IsOwner(Guid roomId, Guid userId) =>
         _roomTracker.GetTimetableById(roomId, roomId)?.UserId == userId;
-}
-
-public enum CreateTimetableResult
-{
-    Success,
-    RoomNotFound,
 }

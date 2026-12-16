@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageHeading from "$lib/components/PageHeading.svelte";
   import zhu_zhen from "$lib/assets/zhuzhen.jpg?enhanced";
   import xin_jie from "$lib/assets/xinjie.jpg?enhanced";
   import jordan from "$lib/assets/jordan.jpg?enhanced";
@@ -6,9 +7,7 @@
   import { HandHeart } from "@lucide/svelte";
 </script>
 
-<svelte:head><title>Credits · Mods Together</title></svelte:head>
-
-<h1 class="mt-2 text-xl font-semibold">Credits</h1>
+<PageHeading title="Credits" />
 <hr class="my-2 h-px border-0 bg-gray-200" />
 
 <p class="mt-2 font-semibold">About</p>

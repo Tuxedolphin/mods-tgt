@@ -1,4 +1,6 @@
 import { writable } from "svelte/store";
+import { goto } from "$app/navigation";
+import { resolve } from "$app/paths";
 import { persisted } from "svelte-persisted-store";
 import type {
   Profile,
@@ -40,13 +42,16 @@ export const currentWorkingTimetable = persisted(
   },
 );
 
-export const chooseModState = writable({
+/** No lesson being changed. */
+export const NO_CHOICE: LessonInfo = {
   moduleCode: "",
   lessonType: "",
   classNo: "",
   colour: "",
   selectedTimetableId: "",
-} as LessonInfo);
+};
+
+export const chooseModState = writable<LessonInfo>(NO_CHOICE);
 
 export interface LessonInfo {
   moduleCode: string;
@@ -61,4 +66,12 @@ export function clearUserData() {
   currentUserInformation.reset();
   currentWorkingTimetable.reset();
   currentlySelectedMods.reset();
+}
+
+/** Forgets the user and opens the login page with a notice. */
+export async function sendToLogin(message: string) {
+  clearUserData();
+  await goto(
+    `${resolve("/login")}#info_message=${encodeURIComponent(message)}`,
+  );
 }

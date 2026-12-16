@@ -2,6 +2,7 @@
   import { onMount, untrack } from "svelte";
   import {
     chooseModState,
+    NO_CHOICE,
     currentUserInformation,
     grid_colour_mode,
     users_to_hide,
@@ -83,11 +84,10 @@
 
   const lessons = $derived(
     buildLessons({
-      timetables,
+      timetables: visibleTimetables,
       modules,
       semester,
       colourMode,
-      hiddenUserIds: $users_to_hide,
       choice: $chooseModState,
     }),
   );
@@ -133,13 +133,7 @@
 
   function stopChoosing() {
     if (!$chooseModState.lessonType) return;
-    $chooseModState = {
-      classNo: "",
-      colour: "",
-      lessonType: "",
-      moduleCode: "",
-      selectedTimetableId: "",
-    };
+    $chooseModState = NO_CHOICE;
   }
 </script>
 

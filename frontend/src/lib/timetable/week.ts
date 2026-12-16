@@ -56,7 +56,6 @@ interface BuildOptions {
   modules: ReadonlyMap<string, Module>;
   semester: number;
   colourMode: ColourMode;
-  hiddenUserIds?: readonly string[];
   /** The lesson being changed; its other classes are added as choices. */
   choice?: LessonInfo;
 }
@@ -67,12 +66,11 @@ export function buildLessons({
   modules,
   semester,
   colourMode,
-  hiddenUserIds = [],
   choice,
 }: BuildOptions): GridLesson[] {
   const lessons: GridLesson[] = [];
-  // NUSMods lists some classes twice at the same time, so repeats are numbered to keep keys unique
-  const seen = new Map<string, number>();
+  // NUSMods lists some classes twice at the same time (different weeks or venues); draw them once
+  const byKey = new Map<string, GridLesson>();
 
   const add = (
     timetable: TimetableDetailedResponse,
@@ -91,10 +89,18 @@ export function buildLessons({
       lesson.startTime,
       isChoice,
     ].join("|");
-    const repeat = seen.get(key) ?? 0;
-    seen.set(key, repeat + 1);
-    lessons.push({
-      key: repeat ? `${key}|${repeat}` : key,
+    const existing = byKey.get(key);
+    if (existing) {
+      if (!existing.lesson.venue.split(", ").includes(lesson.venue)) {
+        existing.lesson = {
+          ...existing.lesson,
+          venue: `${existing.lesson.venue}, ${lesson.venue}`,
+        };
+      }
+      return;
+    }
+    const gridLesson: GridLesson = {
+      key,
       day,
       start: toMinutes(lesson.startTime),
       end: toMinutes(lesson.endTime),
@@ -108,12 +114,12 @@ export function buildLessons({
           ? moduleColour(timetable, moduleCode)
           : (timetable.profile.colour ?? default_colour_fallback),
       isChoice,
-    });
+    };
+    byKey.set(key, gridLesson);
+    lessons.push(gridLesson);
   };
 
   for (const timetable of timetables) {
-    if (hiddenUserIds.includes(timetable.profile.userId)) continue;
-
     for (const selected of timetable.metaData) {
       const slots = semesterLessons(modules.get(selected.moduleCode), semester);
       for (const lesson of slots) {

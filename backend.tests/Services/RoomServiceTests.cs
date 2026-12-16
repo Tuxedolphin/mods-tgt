@@ -235,7 +235,7 @@ public class RoomServiceTests : IAsyncLifetime
             Guid.NewGuid(),
             Guid.NewGuid(),
             CreateRequest());
-        result.ShouldBe(CreateTimetableResult.RoomNotFound);
+        result.ShouldBeFalse();
     }
 
     [Fact]
@@ -247,7 +247,7 @@ public class RoomServiceTests : IAsyncLifetime
 
         var result = _service.HandleCreateTimetable(roomId, userId, CreateRequest());
 
-        result.ShouldBe(CreateTimetableResult.Success);
+        result.ShouldBeTrue();
     }
 
     [Fact]

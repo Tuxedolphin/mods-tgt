@@ -1,30 +1,8 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
-import { API_URL } from "../playwright.config";
-import { PASSWORD, STATE_FILE, type E2EState } from "./support";
+import { api, PASSWORD, STATE_FILE, type E2EState } from "./support";
 
 const LOG_FILE = "e2e/.data/backend.log";
-
-async function api<T>(
-  path: string,
-  init: RequestInit = {},
-  token?: string,
-): Promise<T> {
-  const response = await fetch(`${API_URL}${path}`, {
-    ...init,
-    headers: {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...init.headers,
-    },
-  });
-  if (!response.ok) {
-    throw new Error(
-      `${init.method ?? "GET"} ${path} failed: ${response.status} ${await response.text()}`,
-    );
-  }
-  return (response.status === 204 ? undefined : await response.json()) as T;
-}
 
 /** The development backend logs emails instead of sending them; read the link from there. */
 async function confirmationLink(email: string): Promise<string> {

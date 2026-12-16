@@ -58,7 +58,8 @@ public interface IRoomService
     );
 
     /// <summary>Adds a new timetable, owned by the caller, to the room.</summary>
-    CreateTimetableResult HandleCreateTimetable(
+    /// <returns>False if the room is not open.</returns>
+    bool HandleCreateTimetable(
         Guid roomId,
         Guid userId,
         CreateTimetableRequest request

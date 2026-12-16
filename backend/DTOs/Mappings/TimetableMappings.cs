@@ -56,6 +56,13 @@ public static class TimetableMappings
             CreatedAt = timetable.CreatedAt,
         };
 
+    public static void ApplyUpdate(this Timetable timetable, UpdateTimetableRequest request)
+    {
+        timetable.Name = request.Name;
+        if (request.MetaData is { } metaData)
+            timetable.MetaData = [.. metaData];
+    }
+
     public static RoomTimetable ApplyUpdate(
         this RoomTimetable timetable,
         UpdateTimetableRequest request

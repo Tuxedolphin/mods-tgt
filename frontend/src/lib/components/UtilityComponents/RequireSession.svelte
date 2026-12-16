@@ -1,10 +1,8 @@
 <script lang="ts">
   import { isHTTPError } from "ky";
   import { onMount, type Snippet } from "svelte";
-  import { goto } from "$app/navigation";
-  import { resolve } from "$app/paths";
   import { restoreSession, session } from "$lib/auth/session";
-  import { clearUserData } from "$lib/shared/shared.svelte";
+  import { sendToLogin } from "$lib/shared/shared.svelte";
   import { get_user_info } from "$lib/utils/db_operations";
 
   let { children }: { children: Snippet } = $props();
@@ -22,10 +20,7 @@
         }
         return;
       }
-      clearUserData();
-      await goto(
-        `${resolve("/login")}#info_message=${encodeURIComponent("Please log in to continue.")}`,
-      );
+      await sendToLogin("Please log in to continue.");
     } catch (error) {
       problem =
         isHTTPError(error) && error.response.status === 429

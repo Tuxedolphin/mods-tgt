@@ -4,7 +4,7 @@
   import { resolve } from "$app/paths";
   import UserAvatarComponent from "$lib/components/Profile/UserAvatarComponent.svelte";
   import {
-    clearUserData,
+    sendToLogin,
     currentUserInformation,
   } from "$lib/shared/shared.svelte";
   import { logout_db } from "$lib/utils/db_operations";
@@ -59,10 +59,7 @@
         class="btn w-1/2 btn-error"
         onclick={async () => {
           await logout_db();
-          clearUserData();
-          await goto(
-            `${resolve("/login")}#info_message=${encodeURIComponent("You have been logged out.")}`,
-          );
+          await sendToLogin("You have been logged out.");
         }}>Logout</button
       >
     </div>

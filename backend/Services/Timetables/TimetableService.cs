@@ -95,9 +95,7 @@ public class TimetableService(
     {
         var timetable = await FindOwnedAsync(id, userId);
 
-        timetable.Name = request.Name;
-        if (request.MetaData is { } metaData)
-            timetable.MetaData = [.. metaData];
+        timetable.ApplyUpdate(request);
 
         await _context.SaveChangesAsync();
 

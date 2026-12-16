@@ -64,7 +64,7 @@
   </select>
 
   {#if error}
-    <p class="pt-4 text-error">{error}</p>
+    <p class="pt-4 text-error-text">{error}</p>
   {/if}
 
   <div class="modal-action">

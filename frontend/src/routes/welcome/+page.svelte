@@ -95,7 +95,7 @@
     <legend class="fieldset-legend">Your name:</legend>
     <input type="text" class="input" bind:value={current_user_info.username} />
     {#if change_error}
-      <p class="text-error">{change_error}</p>
+      <p class="text-error-text">{change_error}</p>
     {/if}
   </fieldset>
 

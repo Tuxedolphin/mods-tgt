@@ -1,7 +1,5 @@
 import ky from "ky";
 import { Err, Ok, type Result } from "ts-results-es";
-import { goto } from "$app/navigation";
-import { resolve } from "$app/paths";
 import { PUBLIC_DB_LINK } from "$env/static/public";
 import { problemMessage } from "$lib/api/problem";
 import {
@@ -10,10 +8,7 @@ import {
   refreshSession,
   startSession,
 } from "$lib/auth/session";
-import {
-  clearUserData,
-  currentUserInformation,
-} from "$lib/shared/shared.svelte";
+import { sendToLogin, currentUserInformation } from "$lib/shared/shared.svelte";
 import type {
   AuthResponse,
   HandleAvailabilityResponse,
@@ -60,13 +55,6 @@ const api = publicApi.extend({
     ],
   },
 });
-
-async function sendToLogin(message: string) {
-  clearUserData();
-  await goto(
-    `${resolve("/login")}#info_message=${encodeURIComponent(message)}`,
-  );
-}
 
 async function attempt<T>(
   request: () => Promise<T>,

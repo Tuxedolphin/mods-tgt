@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageHeading from "$lib/components/PageHeading.svelte";
   import { notify } from "$lib/stores/toasts";
   import { Check, Pencil } from "@lucide/svelte";
   import { onMount } from "svelte";
@@ -110,9 +111,7 @@
   }
 </script>
 
-<svelte:head><title>Profile · Mods Together</title></svelte:head>
-
-<h1 class="mt-2 text-xl font-semibold">Profile</h1>
+<PageHeading title="Profile" />
 <hr class="my-2 h-px border-0 bg-gray-200" />
 
 <fieldset class="fieldset flex">
@@ -144,7 +143,7 @@
   bind:invalid={handle_invalid}
 />
 {#if save_error}
-  <p class="text-sm text-error">{save_error}</p>
+  <p class="text-sm text-error-text">{save_error}</p>
 {/if}
 
 <fieldset class="fieldset">
@@ -201,11 +200,11 @@
   />
 
   {#if password_error}
-    <p class="text-error">{password_error}</p>
+    <p class="text-error-text">{password_error}</p>
   {/if}
 
   {#if password_success}
-    <p class="text-success">{password_success}</p>
+    <p class="text-success-text">{password_success}</p>
   {/if}
   <button
     onclick={async () => {
@@ -230,7 +229,7 @@
     placeholder="Type your handle"
     bind:value={confirm_delete}
   />
-  <p class="text-error">{delete_error}</p>
+  <p class="text-error-text">{delete_error}</p>
   <p class="label text-wrap">
     We're sorry to see you go. To delete your account, type your handle ({$currentUserInformation.handle})
     and press the delete button

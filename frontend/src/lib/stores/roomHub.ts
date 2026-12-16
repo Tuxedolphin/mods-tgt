@@ -1,10 +1,8 @@
 import * as signalR from "@microsoft/signalr";
 import { get, writable } from "svelte/store";
-import { goto } from "$app/navigation";
-import { resolve } from "$app/paths";
 import { PUBLIC_DB_LINK } from "$env/static/public";
 import { getAccessToken, refreshSession, session } from "$lib/auth/session";
-import { clearUserData } from "$lib/shared/shared.svelte";
+import { sendToLogin } from "$lib/shared/shared.svelte";
 import { notify } from "$lib/stores/toasts";
 import type {
   RoomInformation,
@@ -135,10 +133,7 @@ const createRoomHub = function () {
       status.set("disconnected");
       // Negotiation also fails when offline, so only a lost session counts as logged out
       if (get(session) === "signed-out") {
-        clearUserData();
-        await goto(
-          `${resolve("/login")}#info_message=${encodeURIComponent("Your session has expired. Please log in again.")}`,
-        );
+        await sendToLogin("Your session has expired. Please log in again.");
       }
       throw error;
     }
