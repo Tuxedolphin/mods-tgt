@@ -1,6 +1,6 @@
 import { HubConnectionState } from "@microsoft/signalr";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { RoomHandlers } from "./roomHub";
+import { createRoomHub, type RoomHandlers } from "./roomHub";
 
 /** Stands in for a SignalR connection whose start and reconnect the test finishes by hand. */
 class FakeConnection {
@@ -85,17 +85,16 @@ const handlers = (): RoomHandlers => ({
   onJoinFailed: vi.fn(),
 });
 
-async function freshHub() {
-  vi.resetModules();
+function freshHub() {
   fake = new FakeConnection();
-  return (await import("./roomHub")).roomHub;
+  return createRoomHub();
 }
 
 describe("roomHub.join", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("waits for a connection that is still starting", async () => {
-    const hub = await freshHub();
+    const hub = freshHub();
     const first = hub.join("room-a", handlers());
     const second = hub.join("room-b", handlers());
     await settle();
@@ -108,7 +107,7 @@ describe("roomHub.join", () => {
   });
 
   it("waits for a reconnect to finish before joining", async () => {
-    const hub = await freshHub();
+    const hub = freshHub();
     const opening = hub.join("room-a", handlers());
     await settle();
     fake.finishStart();

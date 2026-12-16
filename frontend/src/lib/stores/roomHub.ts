@@ -45,7 +45,8 @@ export function roomErrorMessage(error: unknown): string {
   return "Something went wrong. Please try again.";
 }
 
-const createRoomHub = function () {
+/** Exported for tests, which need a fresh hub each; the app uses the single `roomHub`. */
+export function createRoomHub() {
   const status = writable<HubStatus>("idle");
   let connection: signalR.HubConnection | null = null;
   let stopping = false;
@@ -254,6 +255,6 @@ const createRoomHub = function () {
     reconnect,
     disconnect,
   };
-};
+}
 
 export const roomHub = createRoomHub();
