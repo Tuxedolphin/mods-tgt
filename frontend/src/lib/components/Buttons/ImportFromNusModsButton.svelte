@@ -41,7 +41,7 @@
   class="btn btn-primary"
   onclick={async () => {
     reset();
-    dialog.show();
+    dialog.showModal();
   }}>Import from NUSMods Link (Beta)</button
 >
 

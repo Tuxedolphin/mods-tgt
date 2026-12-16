@@ -4,6 +4,8 @@
   let { data }: PageProps = $props();
 </script>
 
+<svelte:head><title>Support · Mods Together</title></svelte:head>
+
 <p class="mt-2 text-xl font-semibold">Support ModsTogether!</p>
 <hr class="my-2 h-px border-0 bg-gray-200" />
 
@@ -26,8 +28,10 @@
 </div>
 
 <div class="flex align-middle w-full justify-center">
-  <a href="https://www.buymeacoffee.com/modstgt"
+  <a href="https://www.buymeacoffee.com/modstgt" target="_blank" rel="noopener"
     ><img
+      alt="Buy us a coffee"
+      height="60"
       src="https://img.buymeacoffee.com/button-api/?text=Buy us a coffee&emoji=&slug=modstgt&button_colour=FFDD00&font_colour=000000&font_family=Cookie&outline_colour=000000&coffee_colour=ffffff"
     /></a
   >
@@ -36,5 +40,9 @@
 <div class="divider">OR</div>
 
 <div class="flex items-center justify-center">
-  <enhanced:img class="w-64" src={donate} />
+  <enhanced:img
+    class="w-64"
+    src={donate}
+    alt="QR code to donate to Mods Together"
+  />
 </div>

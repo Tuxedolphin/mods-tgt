@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
 
-  import { goto, replaceState } from "$app/navigation";
+  import { replaceState } from "$app/navigation";
   import { resolve } from "$app/paths";
   import LoginButton from "./LoginButton.svelte";
 
@@ -10,6 +10,7 @@
   let errorMessage = $state("");
   let successMessage = $state("");
   let infoMessage = $state("");
+  let loginButton: LoginButton | undefined = $state();
   onMount(() => {
     const hash = new URLSearchParams(window.location.hash.slice(1));
     errorMessage = hash.get("error_description") ?? "";
@@ -29,41 +30,52 @@
 <div role="alert">
   {#if errorMessage}<p class="text-error">{errorMessage}</p>{/if}
 </div>
-<fieldset
-  class="fieldset bg-base-200 border-base-300 rounded-box w-xs border p-4"
+<form
+  onsubmit={(e) => {
+    e.preventDefault();
+    loginButton?.login();
+  }}
 >
-  <legend class="fieldset-legend">Login</legend>
-
-  <!-- svelte-ignore a11y_label_has_associated_control -->
-  <label class="label">Email</label>
-  <input
-    type="email"
-    bind:value={emailInput}
-    class="input validator"
-    placeholder="Email"
-  />
-
-  <!-- svelte-ignore a11y_label_has_associated_control -->
-  <label class="label">Password</label>
-  <input
-    type="password"
-    bind:value={passwordInput}
-    class="input"
-    placeholder="Password"
-  />
-  <LoginButton email={emailInput} password={passwordInput} bind:errorMessage
-  ></LoginButton>
-</fieldset>
-<div>
-  <button
-    class="cursor-pointer underline"
-    onclick={() => goto(resolve("/forgot-password"))}>Forgot Password?</button
+  <fieldset
+    class="fieldset bg-base-200 border-base-300 rounded-box w-xs border p-4"
   >
+    <legend class="fieldset-legend">Login</legend>
+
+    <label class="label" for="login-email">Email</label>
+    <input
+      id="login-email"
+      type="email"
+      autocomplete="email"
+      required
+      bind:value={emailInput}
+      class="input validator"
+      placeholder="Email"
+    />
+
+    <label class="label" for="login-password">Password</label>
+    <input
+      id="login-password"
+      type="password"
+      autocomplete="current-password"
+      required
+      bind:value={passwordInput}
+      class="input"
+      placeholder="Password"
+    />
+    <LoginButton
+      bind:this={loginButton}
+      email={emailInput}
+      password={passwordInput}
+      bind:errorMessage
+    ></LoginButton>
+  </fieldset>
+</form>
+<div>
+  <a class="underline" href={resolve("/forgot-password")}>Forgot password?</a>
 </div>
 
 <div>
-  Don't have an account yet? Register <button
-    class="cursor-pointer underline"
-    onclick={() => goto(resolve("/register"))}>here</button
+  Don't have an account yet? <a class="underline" href={resolve("/register")}
+    >Register here</a
   >
 </div>

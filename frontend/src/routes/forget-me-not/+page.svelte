@@ -10,6 +10,8 @@
   });
 </script>
 
+<svelte:head><title>Goodbye · Mods Together</title></svelte:head>
+
 <ModTogetherHero attempt_redirect={false}>
   <p>Your account has been successfully deleted.</p>
 

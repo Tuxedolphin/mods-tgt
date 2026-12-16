@@ -60,6 +60,8 @@
   });
 </script>
 
+<svelte:head><title>Settings · Mods Together</title></svelte:head>
+
 <p class="mt-2 text-xl font-semibold">Settings</p>
 <hr class="my-2 h-px border-0 bg-gray-200" />
 
@@ -67,6 +69,7 @@
   <fieldset class="fieldset">
     <legend class="fieldset-legend">Your theme preference:</legend>
     <select
+      aria-label="Theme"
       class="select capitalize"
       bind:value={current_user_info.defaultTheme}
       onchange={() => {

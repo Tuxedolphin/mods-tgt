@@ -101,10 +101,15 @@
   );
 
   // A day with a big clash gets more room so its lessons stay readable; capped so quiet days stay usable
-  const dayWidths = $derived(
+  // Narrow screens scroll sideways instead of squeezing a clash below a readable width
+  const MIN_LESSON_REM = 2.75;
+  const MIN_DAY_REM = 4;
+  const dayColumns = $derived(
     days.map((placements) => {
       const columns = Math.max(1, ...placements.map((p) => p.columns));
-      return Math.min(Math.max(1, columns / 2), 3);
+      const share = Math.min(Math.max(1, columns / 2), 3);
+      const min = Math.max(MIN_DAY_REM, columns * MIN_LESSON_REM);
+      return `minmax(${min}rem, ${share}fr)`;
     }),
   );
 
@@ -169,13 +174,12 @@
   </p>
 {/if}
 
+<div class="overflow-x-auto overscroll-x-contain">
 <div
   class="grid text-xs"
-  style:grid-template-columns="2.5rem {dayWidths
-    .map((w) => `minmax(0, ${w}fr)`)
-    .join(' ')}"
+  style:grid-template-columns="2.5rem {dayColumns.join(' ')}"
 >
-  <div></div>
+  <div class="sticky left-0 z-10 bg-base-100"></div>
   {#each { length: dayCount }, day (day)}
     <div class="flex h-6 items-center justify-center bg-base-200">
       {dayName(day)}
@@ -183,7 +187,7 @@
   {/each}
 
   <div
-    class="relative"
+    class="sticky left-0 z-10 bg-base-100"
     style:height="{(hours.end - hours.start) * HOUR_HEIGHT_REM}rem"
     aria-hidden="true"
   >
@@ -230,4 +234,5 @@
       {/each}
     </div>
   {/each}
+</div>
 </div>

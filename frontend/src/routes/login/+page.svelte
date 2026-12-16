@@ -3,6 +3,8 @@
   import ModTogetherHero from "$lib/components/LoginPage/ModTogetherHero.svelte";
 </script>
 
+<svelte:head><title>Log in · Mods Together</title></svelte:head>
+
 <ModTogetherHero>
   <div class="alert alert-error alert-soft text-center">
     <span>⚠️ </span>

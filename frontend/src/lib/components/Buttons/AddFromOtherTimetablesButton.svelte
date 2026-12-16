@@ -49,15 +49,12 @@
       notify.error(available_timetables_req.error);
       return;
     }
-    dialog.show();
+    dialog.showModal();
   }}>Copy From Existing Timetable</button
 >
 
 <GenericDialog
   bind:dialog
-  closeHandler={() => {
-    /* Intentionally Left Empty */
-  }}
 >
   <h3 class="text-lg font-bold">Copy from existing timetables! (Beta)</h3>
   <p class="text-error">

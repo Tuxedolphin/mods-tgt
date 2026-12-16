@@ -22,31 +22,27 @@
   let change_image_dialog: HTMLDialogElement;
 </script>
 
-<!-- svelte-ignore a11y_click_events_have_key_events -->
-<!-- svelte-ignore a11y_no_static_element_interactions -->
-<div onclick={() => dialog.show()}>
+<button
+  class="cursor-pointer rounded-full"
+  aria-label="Account menu"
+  onclick={() => dialog.showModal()}
+>
   <UserAvatarComponent {size}></UserAvatarComponent>
-</div>
+</button>
 
 <GenericDialog
   bind:dialog
-  closeHandler={() => {
-    /* Intentionally Empty */
-  }}
 >
   <div class="flex flex-col items-center align-middle w-full">
     <div class="relative">
       <UserAvatarComponent size={128}></UserAvatarComponent>
-      <div
-        class="absolute bottom-0 right-1 w-10 h-10 bg-primary rounded-full flex items-center justify-center"
+      <button
+        class="absolute bottom-0 right-1 w-10 h-10 bg-primary rounded-full flex items-center justify-center cursor-pointer"
+        aria-label="Change profile picture"
+        onclick={() => change_image_dialog.showModal()}
       >
-        <Pencil
-          class="w-4 h-4"
-          onclick={() => {
-            change_image_dialog.show();
-          }}
-        ></Pencil>
-      </div>
+        <Pencil class="w-4 h-4" />
+      </button>
     </div>
 
     <h3 class="text-2xl font-bold">
@@ -79,9 +75,6 @@
 
 <GenericDialog
   bind:dialog={change_image_dialog}
-  closeHandler={() => {
-    /*Intentially Left Empty*/
-  }}
 >
   <ProfilePictureChangeComponent parentDialog={change_image_dialog}
   ></ProfilePictureChangeComponent>

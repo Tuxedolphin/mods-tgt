@@ -16,7 +16,7 @@
         <enhanced:img
           class="w-56"
           src={mods_tgt_logo}
-          alt="Mods Together Logo"
+          alt="Mods Together"
         />
       </div>
 

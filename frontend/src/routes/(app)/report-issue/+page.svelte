@@ -4,6 +4,8 @@
   let { data }: PageProps = $props();
 </script>
 
+<svelte:head><title>Report an issue · Mods Together</title></svelte:head>
+
 <p class="mt-2 text-xl font-semibold">I have an issue!</p>
 <hr class="my-2 h-px border-0 bg-gray-200" />
 

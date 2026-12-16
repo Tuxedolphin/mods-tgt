@@ -80,6 +80,9 @@
 
       {#if visibility === "publicEdit" || user_current_perms === "owner" || user_current_perms === "editor"}
         <button
+          class="btn btn-ghost btn-square btn-sm"
+          aria-label="Remove {mods[0]}"
+          title="Remove {mods[0]}"
           onclick={async () => {
             currentlySelectedMods.set(
               removeModEntry(

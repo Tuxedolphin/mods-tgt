@@ -114,28 +114,33 @@
   }
 </script>
 
+<svelte:head><title>Profile · Mods Together</title></svelte:head>
+
 <p class="mt-2 text-xl font-semibold">Customise your profile!</p>
 <hr class="my-2 h-px border-0 bg-gray-200" />
 
 <fieldset class="fieldset flex">
   <div class="relative">
     <UserAvatarComponent size={128}></UserAvatarComponent>
-    <!-- svelte-ignore a11y_click_events_have_key_events -->
-    <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div
-      class="absolute bottom-0 right-1 w-10 h-10 bg-primary rounded-full flex items-center justify-center"
-      onclick={() => {
-        change_image_dialog.show();
-      }}
+    <button
+      class="absolute bottom-0 right-1 w-10 h-10 bg-primary rounded-full flex items-center justify-center cursor-pointer"
+      aria-label="Change profile picture"
+      onclick={() => change_image_dialog.showModal()}
     >
-      <Pencil class="w-4 h-4"></Pencil>
-    </div>
+      <Pencil class="w-4 h-4" />
+    </button>
   </div>
 </fieldset>
 
 <fieldset class="fieldset">
-  <legend class="fieldset-legend">Your name:</legend>
-  <input type="text" class="input" bind:value={current_user_info.username} />
+  <legend class="fieldset-legend">Your name</legend>
+  <input
+    type="text"
+    class="input"
+    aria-label="Your name"
+    autocomplete="name"
+    bind:value={current_user_info.username}
+  />
 </fieldset>
 
 <HandleField
@@ -150,8 +155,9 @@
   <legend class="fieldset-legend">What's your favorite colour?</legend>
   <div class="grid grid-cols-8 gap-1 max-w-xs">
     {#each colours as colour (colour)}
-      <!-- svelte-ignore a11y_consider_explicit_label -->
-      <button
+            <button
+        aria-label={colour.slice(3, colour.lastIndexOf("-"))}
+        aria-pressed={current_user_info.colour === colour}
         onclick={() => {
           current_user_info.colour = colour;
         }}
@@ -179,11 +185,25 @@
 <hr class="my-2 h-px border-0 bg-gray-200" />
 
 <fieldset class="fieldset">
-  <legend class="fieldset-legend">Current password</legend>
-  <input type="password" class="input" bind:value={old_password} />
+  <legend class="fieldset-legend">Change password</legend>
+  <label class="label" for="current-password">Current password</label>
+  <input
+    id="current-password"
+    type="password"
+    class="input"
+    autocomplete="current-password"
+    bind:value={old_password}
+  />
 
-  <legend class="fieldset-legend">New password</legend>
-  <input type="password" class="input" bind:value={new_password} />
+  <label class="label" for="new-password">New password</label>
+  <input
+    id="new-password"
+    type="password"
+    class="input"
+    autocomplete="new-password"
+    minlength="6"
+    bind:value={new_password}
+  />
 
   {#if password_error}
     <p class="text-error">{password_error}</p>
@@ -208,6 +228,7 @@
 <fieldset class="fieldset">
   <legend class="fieldset-legend">Confirm your handle:</legend>
   <input
+    aria-label="Type your handle to confirm"
     type="text"
     class="input"
     placeholder="Type your handle"
@@ -231,9 +252,6 @@
 
 <GenericDialog
   bind:dialog={change_image_dialog}
-  closeHandler={() => {
-    /*Intentially Left Empty*/
-  }}
 >
   <ProfilePictureChangeComponent parentDialog={change_image_dialog}
   ></ProfilePictureChangeComponent>

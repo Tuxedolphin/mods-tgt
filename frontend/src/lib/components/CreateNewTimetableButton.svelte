@@ -38,20 +38,16 @@
   let { children } = $props();
 </script>
 
-<!-- svelte-ignore a11y_click_events_have_key_events -->
+<!-- Callers pass a real button; this only catches its click -->
 <!-- svelte-ignore a11y_click_events_have_key_events -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="cursor-pointer" onclick={() => dialog.show()}>
+<div class="contents" onclick={() => dialog.showModal()}>
   {@render children()}
 </div>
 
-<!-- Open the modal using ID.showModal() method -->
 
 <GenericDialog
   bind:dialog
-  closeHandler={() => {
-    /* Intentionally Left Empty */
-  }}
 >
   <h3 class="text-lg font-bold">Create new timetable</h3>
   <p class="py-4">Name your timetable:</p>

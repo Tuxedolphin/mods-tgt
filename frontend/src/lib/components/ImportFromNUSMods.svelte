@@ -88,9 +88,10 @@
   }
 </script>
 
+<!-- Callers pass a real button; this only catches its click -->
 <!-- svelte-ignore a11y_click_events_have_key_events -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="cursor-pointer" onclick={() => dialog.show()}>
+<div class="contents" onclick={() => dialog.showModal()}>
   {@render children()}
 </div>
 

@@ -20,7 +20,8 @@
     password,
   }: LoginButtonProps = $props();
 
-  async function login() {
+  export async function login() {
+    if (loading) return;
     const urlParams = new URLSearchParams(window.location.search);
     loading = true;
     const result = await login_to_db(email, password);
@@ -72,16 +73,6 @@
   }
 </script>
 
-{#if loading}
-  <button class="btn btn-disabled mt-4 btn-neutral" disabled type="submit"
-    >Logging in...</button
-  >
-{:else}
-  <button
-    class="btn mt-4 btn-neutral"
-    type="submit"
-    onclick={async () => {
-      await login();
-    }}>Login</button
-  >
-{/if}
+<button class="btn mt-4 btn-neutral" type="submit" disabled={loading}>
+  {loading ? "Logging in…" : "Login"}
+</button>

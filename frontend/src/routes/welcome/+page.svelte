@@ -77,6 +77,8 @@
   let change_error = $state("");
 </script>
 
+<svelte:head><title>Welcome · Mods Together</title></svelte:head>
+
 <ModTogetherHero attempt_redirect={false}>
   {#if welcome_back}
     <h1 class="font-semibold">
@@ -105,8 +107,9 @@
     <legend class="fieldset-legend">What's your favorite colour?</legend>
     <div class="grid grid-cols-8 gap-1">
       {#each colours as colour (colour)}
-        <!-- svelte-ignore a11y_consider_explicit_label -->
-        <button
+                <button
+          aria-label={colour.slice(3, colour.lastIndexOf("-"))}
+          aria-pressed={current_user_info.colour === colour}
           onclick={() => {
             current_user_info.colour = colour;
           }}

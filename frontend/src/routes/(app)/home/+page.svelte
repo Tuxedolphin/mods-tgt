@@ -62,15 +62,23 @@
   });
 </script>
 
+<svelte:head><title>Home · Mods Together</title></svelte:head>
+
 {#if !loading}
     <div class="flex items-center justify-between mt-2">
       <GreetingComponent></GreetingComponent>
       <div class="flex gap-2">
         <CreateNewTimetableButton>
-          <CirclePlus size={32}></CirclePlus>
+          <button class="btn btn-ghost" aria-label="New timetable">
+            <CirclePlus size={24} />
+            <span class="hidden sm:inline">New timetable</span>
+          </button>
         </CreateNewTimetableButton>
         <ImportFromNUSMods>
-          <Import size={32} class="cursor-pointer"></Import>
+          <button class="btn btn-ghost" aria-label="Import from NUSMods">
+            <Import size={24} />
+            <span class="hidden sm:inline">Import</span>
+          </button>
         </ImportFromNUSMods>
       </div>
     </div>
@@ -87,7 +95,7 @@
         <enhanced:img
           class="w-64"
           src={mods_tgt_thinking}
-          alt="Mods Together Logo"
+          alt=""
         />
         <div>Seems a little lonely here, create a timetable?</div>
 

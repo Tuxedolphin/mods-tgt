@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
   import ModTogetherHero from "$lib/components/LoginPage/ModTogetherHero.svelte";
   import { forgot_password } from "$lib/utils/db_operations";
@@ -8,56 +7,48 @@
   let loading = $state(false);
   let error = $state("");
   let success = $state("");
+
+  async function submit(e: SubmitEvent) {
+    e.preventDefault();
+    error = success = "";
+    loading = true;
+    const result = await forgot_password(emailInput);
+    loading = false;
+    if (result.isOk()) {
+      success =
+        "If you have an account with us, a reset email will arrive within 5 minutes. Please check your spam folder too.";
+    } else {
+      error = result.error;
+    }
+  }
 </script>
 
+<svelte:head><title>Reset your password · Mods Together</title></svelte:head>
+
 <ModTogetherHero>
-  <fieldset
-    class="fieldset bg-base-200 border-base-300 rounded-box w-xs border p-4"
-  >
-    <p class="text-error text-wrap break-after-all">
-      {error}
-    </p>
-    <p class="text-success text-wrap break-after-all">{success}</p>
-    <legend class="fieldset-legend">Reset Password!</legend>
-
-    <!-- svelte-ignore a11y_label_has_associated_control -->
-    <label class="label">Email</label>
-    <input
-      type="email"
-      bind:value={emailInput}
-      class="input"
-      placeholder="Email"
-    />
-
-    <button
-      class="btn btn-primary mt-4"
-      disabled={loading}
-      onclick={async () => {
-        loading = true;
-        error = success = "";
-        if (emailInput === "") {
-          loading = false;
-          error = "Please input email";
-          return;
-        }
-        const result = await forgot_password(emailInput);
-
-        if (result.isOk()) {
-          success =
-            "Reset Email request sent. If you have an account with us you will recieve an email within 5 minutes. Please check your spam as well.";
-        } else {
-          error = result.error;
-        }
-        loading = false;
-      }}
+  <form onsubmit={submit}>
+    <fieldset
+      class="fieldset bg-base-200 border-base-300 rounded-box w-xs border p-4"
     >
-      Reset Password!</button
-    >
-    <button
-      class="btn btn-secondary"
-      onclick={() => {
-        goto(resolve("/login"));
-      }}>Back to login</button
-    >
-  </fieldset>
+      <legend class="fieldset-legend">Reset password</legend>
+      <p class="text-error text-wrap" role="alert">{error}</p>
+      <p class="text-success text-wrap" role="status">{success}</p>
+
+      <label class="label" for="forgot-email">Email</label>
+      <input
+        id="forgot-email"
+        type="email"
+        autocomplete="email"
+        required
+        bind:value={emailInput}
+        class="input"
+        placeholder="Email"
+      />
+
+      <button class="btn btn-primary mt-4" disabled={loading}>
+        {loading ? "Sending…" : "Send reset email"}
+      </button>
+      <a class="btn btn-ghost" href={resolve("/login")}>Back to login</a>
+    </fieldset>
+  </form>
 </ModTogetherHero>

@@ -13,6 +13,30 @@
   let loading = $state(false);
   let error = $state("");
   let success = $state("");
+  async function submit(e: SubmitEvent) {
+    e.preventDefault();
+    error = success = "";
+    if (passwordInput.length < 6) {
+      error = "Passwords should be 6 characters or longer.";
+      return;
+    }
+    if (passwordInput !== confirmPasswordInput) {
+      error = "The passwords don't match.";
+      return;
+    }
+
+    loading = true;
+    const result = await reset_password(token_hash, passwordInput);
+    if (result.isErr()) {
+      error = result.error;
+      loading = false;
+      return;
+    }
+    success = "Your password has been changed. Taking you to login…";
+    await sleep(3000);
+    goto(resolve("/login"));
+  }
+
   onMount(() => {
     const search_params = new URLSearchParams(window.location.search);
 
@@ -32,73 +56,44 @@
   });
 </script>
 
+<svelte:head><title>Choose a new password · Mods Together</title></svelte:head>
+
 <ModTogetherHero>
-  <p class="text-error text-wrap break-after-all">
-    {error}
-  </p>
-  <p class="text-success text-wrap break-after-all">{success}</p>
-  <fieldset
-    class="fieldset bg-base-200 border-base-300 rounded-box w-xs border p-4"
-  >
-    <legend class="fieldset-legend">Reset Password!</legend>
-
-    <!-- svelte-ignore a11y_label_has_associated_control -->
-    <label class="label">Password</label>
-    <input
-      type="password"
-      bind:value={passwordInput}
-      class="input"
-      placeholder="Password"
-    />
-
-    <!-- svelte-ignore a11y_label_has_associated_control -->
-    <label class="label">Confirm Password</label>
-    <input
-      type="password"
-      bind:value={confirmPasswordInput}
-      class="input"
-      placeholder="Confirm Password"
-    />
-
-    <button
-      class="btn btn-primary mt-4"
-      disabled={loading}
-      onclick={async () => {
-        loading = true;
-        error = success = "";
-        if (passwordInput !== confirmPasswordInput) {
-          error = "Passwords should match!";
-          loading = false;
-          return;
-        }
-
-        if (passwordInput.length < 6) {
-          error = "Passwords should be 6 characters or longer";
-          loading = false;
-          return;
-        }
-        const result = await reset_password(token_hash, passwordInput);
-
-        if (result.isErr()) {
-          error = result.error;
-        } else {
-          success =
-            "Password has been sucessfully changed! Redirecting to login...";
-          await sleep(3000);
-
-          goto(resolve("/login"));
-        }
-        loading = false;
-      }}
+  <form onsubmit={submit}>
+    <fieldset
+      class="fieldset bg-base-200 border-base-300 rounded-box w-xs border p-4"
     >
-      Reset Password!</button
-    >
+      <legend class="fieldset-legend">Choose a new password</legend>
+      <p class="text-error text-wrap" role="alert">{error}</p>
+      <p class="text-success text-wrap" role="status">{success}</p>
 
-    <button
-      class="btn btn-secondary"
-      onclick={() => {
-        goto(resolve("/login"));
-      }}>Back to login</button
-    >
-  </fieldset>
+      <label class="label" for="reset-password">New password</label>
+      <input
+        id="reset-password"
+        type="password"
+        autocomplete="new-password"
+        minlength="6"
+        required
+        bind:value={passwordInput}
+        class="input"
+        placeholder="At least 6 characters"
+      />
+
+      <label class="label" for="reset-confirm">Confirm password</label>
+      <input
+        id="reset-confirm"
+        type="password"
+        autocomplete="new-password"
+        required
+        bind:value={confirmPasswordInput}
+        class="input"
+        placeholder="Confirm password"
+      />
+
+      <button class="btn btn-primary mt-4" disabled={loading}>
+        {loading ? "Saving…" : "Change password"}
+      </button>
+      <a class="btn btn-ghost" href={resolve("/login")}>Back to login</a>
+    </fieldset>
+  </form>
 </ModTogetherHero>

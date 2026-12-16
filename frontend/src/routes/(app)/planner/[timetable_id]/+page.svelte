@@ -117,6 +117,10 @@
   });
 </script>
 
+<svelte:head>
+  <title>{timetable_metadata.name || "Planner"} · Mods Together</title>
+</svelte:head>
+
 {#if is_timetable_loaded && $hubStatus === "reconnecting"}
   <div role="status" class="alert alert-warning alert-soft mt-2">
     <span class="loading loading-spinner loading-sm"></span>
@@ -147,7 +151,7 @@
     <div class="flex h-8 items-center gap-1">
       <CurrentlyViewingDocumentComponent {profiles}
       ></CurrentlyViewingDocumentComponent>
-      <button class="btn btn-accent" onclick={() => share_tt_dialog.show()}>
+      <button class="btn btn-accent" onclick={() => share_tt_dialog.showModal()}>
         Share Timetable
       </button>
       <CircleX

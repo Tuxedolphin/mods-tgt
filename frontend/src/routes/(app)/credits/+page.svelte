@@ -8,6 +8,8 @@
   let { data }: PageProps = $props();
 </script>
 
+<svelte:head><title>Credits · Mods Together</title></svelte:head>
+
 <p class="mt-2 text-xl font-semibold">Credits & Attributions!</p>
 <hr class="my-2 h-px border-0 bg-gray-200" />
 
@@ -37,6 +39,7 @@
     <div>
       <enhanced:img
         class="object-contain min-w-36 max-w-36 rounded-full"
+        alt=""
         src={zhu_zhen}
       />
     </div>
@@ -58,6 +61,7 @@
     <div>
       <enhanced:img
         class="object-contain min-w-36 max-w-36 rounded-full"
+        alt=""
         src={jordan}
       />
     </div>
@@ -98,6 +102,7 @@
     <div>
       <enhanced:img
         class="object-contain min-w-36 max-w-36 rounded-full"
+        alt=""
         src={xin_jie}
       />
     </div>
@@ -125,6 +130,7 @@
     <div>
       <enhanced:img
         class="object-contain min-w-36 max-w-36 rounded-full"
+        alt=""
         src={nus_mods_logo}
       />
     </div>
