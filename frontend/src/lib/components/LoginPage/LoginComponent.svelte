@@ -52,7 +52,7 @@
 
     <div role="alert">
       {#if errorMessage}
-        <p class="alert alert-soft text-sm alert-error text-base-content">
+        <p class="alert alert-soft text-sm alert-error">
           {errorMessage}
         </p>
       {/if}

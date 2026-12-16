@@ -51,6 +51,21 @@ pnpm dev
 
 Frontend runs at `http://localhost:5173`.
 
+**Where things live** (in `frontend/src/lib/`)
+
+| Path | What it holds |
+|---|---|
+| `timetable/week.ts` | Turns everyone's timetables into grid lessons: merges shared classes, picks colours, and holds the grid's sizing constants |
+| `timetable/layout.ts` | Places clashing lessons side by side within a day |
+| `timetable/modules.ts` | Adding, removing and switching classes, and `saveModules`, the one path that sends those edits to the room |
+| `timetable/room_context.ts` | What the open planner works out once (whether you can edit, module colours) for the components inside it |
+| `stores/roomHub.ts` | The SignalR connection to a room: live edits, members and presence |
+| `stores/toasts.ts` | Notifications. Errors stay until dismissed; others pause while hovered and can carry an action such as Undo |
+| `shared/` | App-wide state (the signed-in profile, the open timetable) and `timetableList`, which reloads when `refreshTimetableLists()` is called |
+| `utils/fetch_from_cache.ts` | NUSMods data, kept for a day in Cache Storage |
+| `utils/module_search.ts` | Ranked module search |
+| `theme/` | Applies the saved theme, including "Match my device" |
+
 ---
 
 ## Checks and tests

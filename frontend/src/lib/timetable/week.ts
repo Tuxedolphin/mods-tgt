@@ -23,6 +23,20 @@ export type ColourMode = "module" | "person";
 /** Drawn behind a class several people share when colouring by person; a strip of their colours tops it. */
 export const SHARED_LESSON_COLOUR = "bg-zinc-100";
 
+/** Height of one hour in the grid and its loading skeleton. */
+export const HOUR_HEIGHT_REM = 4.5;
+
+// A module code is scaled to fit its block on one line, between these sizes. The glyph width is the
+// widest semibold character measured in the default font; the padding is the block's border and inset
+export const CODE_GLYPH_EM = 0.72;
+export const CODE_MIN_PX = 8;
+export const CODE_MAX_PX = 12;
+export const BLOCK_PADDING_PX = 12;
+
+/** Narrowest lesson column that still fits a seven-character code at the smallest size; longer codes wrap. */
+export const MIN_LESSON_REM =
+  (7 * CODE_GLYPH_EM * CODE_MIN_PX + BLOCK_PADDING_PX) / 16;
+
 export interface LessonOwner {
   timetableId: string;
   profile: Profile;

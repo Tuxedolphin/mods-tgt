@@ -78,5 +78,5 @@ export interface TimetablePostTemplate {
   name: string;
   semester: number;
   academicYear: string;
-  metaData: never[];
+  metaData: TimetableModule[];
 }

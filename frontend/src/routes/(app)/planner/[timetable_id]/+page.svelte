@@ -25,6 +25,9 @@
   } from "$lib/utils/formatting_utils";
   import type { PageProps } from "./$types";
   import ShareTimetableDialog from "./ShareTimetableDialog.svelte";
+  import { canEditRoom } from "$lib/timetable/permissions";
+  import { setRoomView } from "$lib/timetable/room_context";
+  import { moduleColours } from "$lib/timetable/week";
   import ModsSelectionComponent from "./ModsSelectionComponent.svelte";
   import FriendsMods from "./FriendsMods.svelte";
   import CurrentlyViewingDocumentComponent from "./CurrentlyViewingDocumentComponent.svelte";
@@ -53,6 +56,18 @@
 
   let room_information: RoomInformation | undefined = $state();
   let visibility: RoomVisibility = $state("restricted");
+  const canEdit = $derived(
+    canEditRoom(visibility, profiles, $currentUserInformation.userId),
+  );
+  const colours = $derived(moduleColours(currentTimetableDisplay));
+  setRoomView({
+    get canEdit() {
+      return canEdit;
+    },
+    get colours() {
+      return colours;
+    },
+  });
   let error = $state("");
   const hubStatus = roomHub.status;
 
@@ -121,15 +136,12 @@
 </svelte:head>
 
 {#if is_timetable_loaded && $hubStatus === "reconnecting"}
-  <div
-    role="status"
-    class="mt-2 alert alert-soft alert-warning text-base-content"
-  >
+  <div role="status" class="mt-2 alert alert-soft alert-warning">
     <span class="loading loading-sm loading-spinner"></span>
     <span>Connection lost. Reconnecting… Changes made now won't be saved.</span>
   </div>
 {:else if is_timetable_loaded && $hubStatus === "disconnected"}
-  <div role="alert" class="mt-2 alert alert-soft alert-error text-base-content">
+  <div role="alert" class="mt-2 alert alert-soft alert-error">
     <span>You're offline. Changes can't be saved until you reconnect.</span>
     <button class="btn btn-sm" onclick={() => roomHub.reconnect()}
       >Reconnect</button
@@ -172,8 +184,6 @@
     <div class="flex flex-col lg:flex-row">
       <div class="min-w-0 flex-1 lg:w-[75%]">
         <TimetableGrid
-          room_profiles={profiles}
-          {visibility}
           timetable_name={timetable_metadata.name}
           timetables={currentTimetableDisplay}
           acadYear={timetable_metadata.academicYear}
@@ -181,20 +191,17 @@
         />
       </div>
 
-      <!-- This is the module seleciton view (your own) -->
       <div class="lg:w-[25%] lg:px-2">
         <ModsSelectionComponent
-          room_profiles={profiles}
           user_favourite_color={$currentUserInformation.colour!}
           timetable_name={timetable_metadata.name}
-          {visibility}
           acadYear={timetable_metadata.academicYear}
           semester={timetable_metadata.semester}
           timetable_id={user_tt?.id}
         ></ModsSelectionComponent>
       </div>
     </div>
-    <FriendsMods {visibility} room_profiles={profiles} />
+    <FriendsMods />
   </div>
 {/if}
 

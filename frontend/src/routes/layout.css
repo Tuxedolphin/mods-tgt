@@ -33,4 +33,8 @@
   .label {
     color: color-mix(in oklab, currentcolor 80%, transparent);
   }
+  /* Soft alerts colour their text with the status colour, unreadable on its own tint in light themes */
+  .alert-soft {
+    color: var(--color-base-content);
+  }
 }

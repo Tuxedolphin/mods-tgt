@@ -7,25 +7,19 @@
     currentlySelectedMods,
     currentUserInformation,
   } from "$lib/shared/shared.svelte";
-  import { canEditRoom } from "$lib/timetable/permissions";
-  import type { RoomProfile, RoomVisibility } from "$lib/types/db_raw_types";
-  import { default_colour_fallback } from "$lib/utils/formatting_utils";
+  import { getRoomView } from "$lib/timetable/room_context";
+  import {
+    default_colour_fallback,
+    displayName,
+  } from "$lib/utils/formatting_utils";
   import SelectedModuleList from "./SelectedModuleList.svelte";
-
-  interface FriendsModsProps {
-    visibility: RoomVisibility;
-    room_profiles: RoomProfile[];
-  }
-  let { room_profiles, visibility }: FriendsModsProps = $props();
 
   const friends = $derived(
     $currentlySelectedMods.filter(
       (x) => x.profile.userId !== $currentUserInformation.userId,
     ),
   );
-  const canEdit = $derived(
-    canEditRoom(visibility, room_profiles, $currentUserInformation.userId),
-  );
+  const room = getRoomView();
   // Adding for someone else is rare, so each search box stays closed until asked for
   const adding = new SvelteSet<string>();
 </script>
@@ -46,7 +40,7 @@
             </span>
             <div class="min-w-0 flex-1 leading-tight">
               <div class="truncate text-sm font-medium">
-                {profile.username ?? profile.handle}
+                {displayName(profile)}
               </div>
               {#if profile.handle}
                 <div class="truncate text-xs text-base-content/80">
@@ -54,7 +48,7 @@
                 </div>
               {/if}
             </div>
-            {#if canEdit}
+            {#if room.canEdit}
               <button
                 type="button"
                 class="btn btn-ghost btn-xs"
@@ -81,11 +75,8 @@
           {#if timetable.metaData.length > 0}
             <SelectedModuleList
               compact
-              {visibility}
-              {room_profiles}
               timetable_name={timetable.name}
               acadYear={timetable.academicYear}
-              semester={timetable.semester}
               timetable_id={timetable.id}
             />
           {:else}

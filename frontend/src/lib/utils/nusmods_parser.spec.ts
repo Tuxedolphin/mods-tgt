@@ -13,7 +13,7 @@ describe("parse_mods_link", () => {
       "https://nusmods.com/timetable/sem-1/share?CS2030S=REC:02,LAB:12A,LEC:1&CS2040S=LAB:12,LEC:1",
     );
     expect(result.semester_no).toBe(1);
-    expect(result.no_mods_detected).toBe(2);
+    expect(new Set(result.mods_info.map((m) => m.moduleCode)).size).toBe(2);
     expect(
       lessons(
         "https://nusmods.com/timetable/sem-1/share?CS2030S=REC:02,LAB:12A,LEC:1",
@@ -36,7 +36,9 @@ describe("parse_mods_link", () => {
     // Before, these became modules called "hidden" and "ta" with no lesson type
     const link =
       "https://nusmods.com/timetable/sem-2/share?CS2100=LEC:1,TUT:3&MA1521=LEC:1&hidden=MA1521&ta=CS2100(TUT:2,LAB:1)";
-    expect(parse(link).no_mods_detected).toBe(2);
+    expect(new Set(parse(link).mods_info.map((m) => m.moduleCode))).toEqual(
+      new Set(["CS2100", "MA1521"]),
+    );
     expect(lessons(link)).not.toContainEqual(
       expect.stringMatching(/^(hidden|ta) /),
     );

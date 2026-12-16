@@ -33,7 +33,6 @@ export function parse_mods_link(
 ): Result<
   {
     semester_no: number;
-    no_mods_detected: number;
     mods_info: TimetableModule[];
   },
   string
@@ -99,11 +98,8 @@ export function parse_mods_link(
     }
   }
 
-  const detected_mods = Object.groupBy(timetable_modules, (x) => x.moduleCode);
-
   return Ok({
     mods_info: timetable_modules,
-    no_mods_detected: Object.keys(detected_mods).length,
     semester_no: sem_number,
   });
 }

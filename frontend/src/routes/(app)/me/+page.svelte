@@ -1,7 +1,7 @@
 <script lang="ts">
   import PageHeading from "$lib/components/PageHeading.svelte";
   import { notify } from "$lib/stores/toasts";
-  import { Check, Pencil } from "@lucide/svelte";
+  import { Pencil } from "@lucide/svelte";
   import { onMount } from "svelte";
   import { get } from "svelte/store";
   import { goto } from "$app/navigation";
@@ -16,13 +16,12 @@
     delete_user,
     get_user_info,
     update_user_password,
-    update_user_preferences,
-    update_user_profile,
+    save_profile,
   } from "$lib/utils/db_operations";
   import GenericDialog from "$lib/components/GenericDialog.svelte";
   import ProfilePictureChangeComponent from "../ProfilePictureChangeComponent.svelte";
   import HandleField from "$lib/components/Profile/HandleField.svelte";
-  import { colours } from "$lib/utils/formatting_utils";
+  import ColourPicker from "$lib/components/Profile/ColourPicker.svelte";
 
   let current_user_info: Profile | undefined = $state();
 
@@ -72,25 +71,17 @@
     if (!current_user_info || saving || handle_invalid) return;
     save_error = "";
     saving = true;
-    const change = await update_user_profile(current_user_info);
-    if (change.isErr()) {
-      save_error = change.error;
-      saving = false;
-      return;
-    }
-
-    const change_preferences = await update_user_preferences(current_user_info);
-    // Refetch either way so the header shows whatever was actually saved
-    await get_user_info();
+    const saved = await save_profile(current_user_info);
     saving = false;
-
-    if (change_preferences.isErr()) {
+    if (saved.isErr()) {
+      save_error = saved.error;
+    } else if (saved.value.preferencesError) {
       notify.error(
-        `Your profile was saved, but your colour and theme weren't: ${change_preferences.error}`,
+        `Your profile was saved, but your colour and theme weren't: ${saved.value.preferencesError}`,
       );
-      return;
+    } else {
+      notify.success("Profile saved.");
     }
-    notify.success("Profile saved.");
   }
 
   const handleConfirmed = $derived(
@@ -161,26 +152,7 @@
       bind:invalid={handle_invalid}
     />
 
-    <fieldset class="fieldset">
-      <legend class="fieldset-legend">Favourite colour</legend>
-      <div class="grid max-w-xs grid-cols-8 gap-1">
-        {#each colours as colour (colour)}
-          <button
-            type="button"
-            aria-label={colour.slice(3, colour.lastIndexOf("-"))}
-            aria-pressed={current_user_info.colour === colour}
-            onclick={() => {
-              current_user_info!.colour = colour;
-            }}
-            class="flex items-center justify-around {colour} h-8 w-8 rounded-4xl text-black"
-          >
-            {#if current_user_info.colour === colour}
-              <Check aria-hidden="true"></Check>
-            {/if}
-          </button>
-        {/each}
-      </div>
-    </fieldset>
+    <ColourPicker bind:value={current_user_info.colour} />
 
     <div role="alert">
       {#if save_error}<p class="text-sm text-error-text">{save_error}</p>{/if}
