@@ -20,6 +20,14 @@ export const WEEKDAYS = [
 
 export type ColourMode = "module" | "person";
 
+/** Drawn behind a class several people share when colouring by person; a strip of their colours tops it. */
+export const SHARED_LESSON_COLOUR = "bg-zinc-100";
+
+export interface LessonOwner {
+  timetableId: string;
+  profile: Profile;
+}
+
 export interface GridLesson {
   key: string;
   /** Index into {@link WEEKDAYS}. */
@@ -30,8 +38,10 @@ export interface GridLesson {
   moduleCode: string;
   moduleName: string;
   lesson: RawLesson;
+  /** Everyone taking this class, in timetable order. */
+  owners: LessonOwner[];
+  /** The timetable a click changes: the viewer's own if they take this class. */
   timetableId: string;
-  owner: Profile | undefined;
   colour: string;
   /** Another class the user could switch to, shown faded while choosing. */
   isChoice: boolean;
@@ -58,6 +68,8 @@ interface BuildOptions {
   colourMode: ColourMode;
   /** The lesson being changed; its other classes are added as choices. */
   choice?: LessonInfo;
+  /** The viewer, whose timetable a shared class edits. */
+  currentUserId?: string;
 }
 
 /** Every lesson to draw this week. Modules whose NUSMods data is missing are skipped. */
@@ -67,10 +79,14 @@ export function buildLessons({
   semester,
   colourMode,
   choice,
+  currentUserId,
 }: BuildOptions): GridLesson[] {
   const lessons: GridLesson[] = [];
-  // NUSMods lists some classes twice at the same time (different weeks or venues); draw them once
+  // One block per class: people sharing a class share it, and NUSMods listing a class twice at
+  // the same time (different weeks or venues) adds the venue instead of a second block
   const byKey = new Map<string, GridLesson>();
+  const personColour = (profile: Profile) =>
+    profile.colour ?? default_colour_fallback;
 
   const add = (
     timetable: TimetableDetailedResponse,
@@ -81,14 +97,17 @@ export function buildLessons({
     const day = WEEKDAYS.indexOf(lesson.day as (typeof WEEKDAYS)[number]);
     if (day === -1) return;
     const key = [
-      timetable.id,
+      // Choices belong to the one timetable being changed
+      isChoice ? timetable.id : "",
       moduleCode,
       lesson.lessonType,
       lesson.classNo,
       lesson.day,
       lesson.startTime,
+      lesson.endTime,
       isChoice,
     ].join("|");
+    const owner = { timetableId: timetable.id, profile: timetable.profile };
     const existing = byKey.get(key);
     if (existing) {
       if (!existing.lesson.venue.split(", ").includes(lesson.venue)) {
@@ -96,6 +115,13 @@ export function buildLessons({
           ...existing.lesson,
           venue: `${existing.lesson.venue}, ${lesson.venue}`,
         };
+      }
+      if (!existing.owners.some((o) => o.timetableId === timetable.id)) {
+        existing.owners.push(owner);
+        if (timetable.profile.userId === currentUserId) {
+          existing.timetableId = timetable.id;
+        }
+        if (colourMode === "person") existing.colour = SHARED_LESSON_COLOUR;
       }
       return;
     }
@@ -107,12 +133,12 @@ export function buildLessons({
       moduleCode,
       moduleName: modules.get(moduleCode)?.title ?? "",
       lesson,
+      owners: [owner],
       timetableId: timetable.id,
-      owner: timetable.profile,
       colour:
         colourMode === "module"
           ? moduleColour(timetable, moduleCode)
-          : (timetable.profile.colour ?? default_colour_fallback),
+          : personColour(timetable.profile),
       isChoice,
     };
     byKey.set(key, gridLesson);

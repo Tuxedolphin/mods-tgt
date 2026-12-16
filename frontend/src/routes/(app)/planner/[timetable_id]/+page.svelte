@@ -1,9 +1,10 @@
 <script lang="ts">
-  import { CircleX, TriangleAlert } from "@lucide/svelte";
+  import { TriangleAlert, X } from "@lucide/svelte";
   import { onDestroy, untrack } from "svelte";
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
   import TimetableGrid from "$lib/components/Timetable/TimetableGrid.svelte";
+  import TimetableSkeleton from "$lib/components/Timetable/TimetableSkeleton.svelte";
   import {
     currentlySelectedMods,
     currentUserInformation,
@@ -157,13 +158,12 @@
       >
         Share
       </button>
-      <CircleX
-        class="min-w-6"
-        size={32}
-        onclick={() => {
-          goto(resolve("/(app)/home"));
-        }}
-      ></CircleX>
+      <a
+        class="btn btn-circle btn-ghost"
+        href={resolve("/(app)/home")}
+        aria-label="Close and go back to your timetables"
+        title="Close"><X /></a
+      >
     </div>
   </div>
   <div class="flex flex-col py-1">
@@ -184,7 +184,6 @@
       <div class="lg:w-[25%] lg:px-2">
         <ModsSelectionComponent
           room_profiles={profiles}
-          is_friend={false}
           user_favourite_color={$currentUserInformation.colour!}
           timetable_name={timetable_metadata.name}
           {visibility}
@@ -194,14 +193,7 @@
         ></ModsSelectionComponent>
       </div>
     </div>
-    {#if ((visibility === "publicEdit" || visibility === "publicView") && profiles.length > 0) || (visibility === "restricted" && profiles.length > 1)}
-      <!-- This is your friend's modules: -->
-      <div class="flex flex-col gap-2">
-        <FriendsMods {visibility} room_profiles={profiles}></FriendsMods>
-      </div>
-    {/if}
-
-    <div class="divider"></div>
+    <FriendsMods {visibility} room_profiles={profiles} />
   </div>
 {/if}
 
@@ -222,11 +214,23 @@
     </div>
   </div>
 {:else if !is_timetable_loaded}
-  <div class="flex justify-center p-8">
-    <span
-      class="loading loading-lg loading-spinner"
-      aria-label="Loading timetable"
-    ></span>
+  <!-- Mirrors the loaded layout so nothing jumps when the room arrives -->
+  <div role="status" aria-label="Loading timetable" class="pt-2">
+    <div class="flex items-center justify-between gap-2">
+      <div class="flex flex-col gap-1.5">
+        <div class="h-5 w-40 skeleton"></div>
+        <div class="h-3 w-28 skeleton"></div>
+      </div>
+      <div class="h-10 w-20 skeleton"></div>
+    </div>
+    <div class="flex flex-col gap-4 py-3 lg:flex-row">
+      <div class="lg:w-[75%]"><TimetableSkeleton /></div>
+      <div class="flex flex-col gap-2 lg:w-[25%] lg:px-2">
+        <div class="h-5 w-28 skeleton"></div>
+        <div class="h-10 w-full skeleton"></div>
+        <div class="h-40 w-full skeleton"></div>
+      </div>
+    </div>
   </div>
 {/if}
 

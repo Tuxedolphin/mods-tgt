@@ -8,7 +8,8 @@
   } from "$lib/shared/shared.svelte";
   import { roomHub } from "$lib/stores/roomHub";
   import type { Placement } from "$lib/timetable/layout";
-  import type { GridLesson } from "$lib/timetable/week";
+  import { SHARED_LESSON_COLOUR, type GridLesson } from "$lib/timetable/week";
+  import type { Profile } from "$lib/types/db_raw_types";
   import { modifyModEntry } from "$lib/utils/format_db_information";
   import { LESSON_TYPE_ABBREV } from "$lib/utils/nusmods_parser";
   import { default_colour_fallback } from "$lib/utils/formatting_utils";
@@ -39,10 +40,13 @@
   const left = $derived((placement.column / placement.columns) * 100);
   const width = $derived((placement.span / placement.columns) * 100);
 
-  const ownerName = $derived(
-    lesson.owner?.userId === $currentUserInformation.userId
+  const MAX_BADGES = 3;
+  const nameOf = (profile: Profile) =>
+    profile.userId === $currentUserInformation.userId
       ? "You"
-      : (lesson.owner?.username ?? lesson.owner?.handle ?? ""),
+      : (profile.username ?? profile.handle ?? "");
+  const ownerNames = $derived(
+    lesson.owners.map((o) => nameOf(o.profile)).filter(Boolean),
   );
   const time = (minutes: number) =>
     `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
@@ -52,7 +56,7 @@
       `${lesson.lesson.lessonType} ${lesson.lesson.classNo}`,
       `${time(lesson.start)}–${time(lesson.end)}`,
       lesson.lesson.venue,
-      ownerName,
+      ownerNames.join(", "),
       lesson.isChoice ? "click to switch to this class" : "",
     ]
       .filter(Boolean)
@@ -118,32 +122,54 @@
   {onclick}
 >
   <div
-    class="h-full w-full overflow-hidden rounded border px-1 py-0.5 leading-tight text-neutral-900 {lesson.colour}
+    class="flex h-full w-full flex-col overflow-hidden rounded border px-1 py-0.5 leading-tight text-neutral-900 {lesson.colour}
     {lesson.isChoice
       ? 'border-dashed border-neutral-900/60 opacity-50 hover:opacity-90'
       : 'border-black/10'}"
   >
-    <div class="flex items-start justify-between gap-0.5">
-      <span class="truncate text-[10px] font-semibold @[5rem]:text-xs"
-        >{lesson.moduleCode}</span
-      >
-      {#if showOwner && lesson.owner}
-        <span
-          class="hidden size-4 shrink-0 place-items-center rounded-full text-[9px] font-bold ring-1 ring-neutral-900/30 @[3.5rem]:grid {lesson
-            .owner.colour ?? default_colour_fallback}"
-          aria-hidden="true"
-          >{(lesson.owner.username ?? lesson.owner.handle ?? "?")
-            .charAt(0)
-            .toUpperCase()}</span
-        >
-      {/if}
-    </div>
-    <div class="truncate text-[10px]">
+    {#if lesson.colour === SHARED_LESSON_COLOUR}
+      <span class="-mx-1 -mt-0.5 mb-0.5 flex h-1 shrink-0" aria-hidden="true">
+        {#each lesson.owners as { profile } (profile.userId)}
+          <span class="flex-1 {profile.colour ?? default_colour_fallback}"
+          ></span>
+        {/each}
+      </span>
+    {/if}
+    <!-- Scaled to the column and the code's length so it fits on one line; "CS21…" can't be told
+         apart from its neighbours, so a code still too long wraps instead of truncating -->
+    <span
+      class="line-clamp-2 shrink-0 font-semibold break-all"
+      style:font-size="clamp(8px, calc((100cqw - 0.75rem) / {lesson.moduleCode
+        .length * 0.62}), 12px)">{lesson.moduleCode}</span
+    >
+    <span class="truncate text-[10px]">
       {LESSON_TYPE_ABBREV[lesson.lesson.lessonType] ?? lesson.lesson.lessonType}
       {lesson.lesson.classNo}
-    </div>
-    <div class="hidden truncate text-[10px] text-neutral-900/85 @[5rem]:block">
+    </span>
+    <span class="hidden truncate text-[10px] text-neutral-900/85 @[5rem]:block">
       {lesson.lesson.venue}
-    </div>
+    </span>
+    {#if showOwner}
+      <span
+        class="mt-auto hidden -space-x-1 pt-0.5 @[2.25rem]:flex"
+        aria-hidden="true"
+      >
+        {#each lesson.owners.slice(0, MAX_BADGES) as { profile } (profile.userId)}
+          <span
+            class="grid size-4 shrink-0 place-items-center rounded-full text-[9px] font-bold ring-1 ring-neutral-900/30 {profile.colour ??
+              default_colour_fallback}"
+            >{(profile.username ?? profile.handle ?? "?")
+              .charAt(0)
+              .toUpperCase()}</span
+          >
+        {/each}
+        {#if lesson.owners.length > MAX_BADGES}
+          <span
+            class="grid size-4 shrink-0 place-items-center rounded-full bg-neutral-900 text-[8px] font-bold text-white"
+            >+{lesson.owners.length - MAX_BADGES}</span
+          >
+        {/if}
+      </span>
+    {/if}
   </div>
 </button>

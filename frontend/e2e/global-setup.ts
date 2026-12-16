@@ -1,4 +1,6 @@
 import { readFileSync, writeFileSync } from "node:fs";
+import * as signalR from "@microsoft/signalr";
+import { API_URL } from "../playwright.config";
 import { setTimeout as sleep } from "node:timers/promises";
 import { api, PASSWORD, STATE_FILE, type E2EState } from "./support";
 
@@ -59,6 +61,23 @@ async function createUser(name: string) {
   return { email, handle, accessToken };
 }
 
+async function inRoom(
+  accessToken: string,
+  roomId: string,
+  act: (hub: signalR.HubConnection) => Promise<unknown>,
+) {
+  const hub = new signalR.HubConnectionBuilder()
+    .withUrl(`${API_URL}/hubs/room`, { accessTokenFactory: () => accessToken })
+    .build();
+  await hub.start();
+  try {
+    await hub.invoke("CreateOrJoinRoom", roomId);
+    await act(hub);
+  } finally {
+    await hub.stop();
+  }
+}
+
 export default async function globalSetup() {
   const owner = await createUser("owner");
   const crowded = JSON.parse(
@@ -79,10 +98,32 @@ export default async function globalSetup() {
       owner.accessToken,
     );
 
+  const sharedLecture = {
+    moduleCode: "MA1521",
+    lessonType: "Lecture",
+    lessonNo: "1",
+    colour: "bg-emerald-400",
+  };
+  const shared = await timetable("Study group", [sharedLecture]);
+  await inRoom(owner.accessToken, shared.id, (hub) =>
+    hub.invoke("UpdateRoomVisibility", shared.id, "publicEdit"),
+  );
+  // A second person taking the same lecture, so the planner has a class to share
+  const friend = await createUser("friend");
+  await inRoom(friend.accessToken, shared.id, (hub) =>
+    hub.invoke("CreateTimetable", {
+      name: "Study group",
+      semester: 1,
+      academicYear: "2026-2027",
+      metaData: [{ ...sharedLecture, colour: "bg-sky-400" }],
+    }),
+  );
+
   const state: E2EState = {
     owner: { email: owner.email, handle: owner.handle },
     crowdedId: (await timetable("Crowded Monday", crowded)).id,
     spareId: (await timetable("Spare", [])).id,
+    sharedId: shared.id,
   };
   writeFileSync(STATE_FILE, JSON.stringify(state));
 }

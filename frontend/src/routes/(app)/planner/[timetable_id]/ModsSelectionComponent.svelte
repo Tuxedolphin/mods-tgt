@@ -1,6 +1,4 @@
 <script lang="ts">
-  import ToggleVisibilityComponent from "./ToggleVisibilityComponent.svelte";
-
   import SearchBar from "$lib/components/SearchBar.svelte";
   import SelectedModuleList from "./SelectedModuleList.svelte";
   import {
@@ -9,21 +7,14 @@
   } from "$lib/shared/shared.svelte";
   import ImportFromNusModsButton from "$lib/components/Buttons/ImportFromNusModsButton.svelte";
   import AddFromOtherTimetablesButton from "$lib/components/Buttons/AddFromOtherTimetablesButton.svelte";
-  import type {
-    RoomProfile,
-    RoomRole,
-    RoomVisibility,
-  } from "$lib/types/db_raw_types";
-  import UserAvatarComponent from "$lib/components/Profile/UserAvatarComponent.svelte";
-  import { default_colour_fallback } from "$lib/utils/formatting_utils";
+  import type { RoomProfile, RoomVisibility } from "$lib/types/db_raw_types";
+  import { canEditRoom } from "$lib/timetable/permissions";
 
   interface ModsSelectionComponentProps {
     acadYear: string;
     semester: number;
     timetable_id: string | undefined;
-
     timetable_name: string;
-    is_friend: boolean;
     user_favourite_color: string;
     room_profiles: RoomProfile[];
     visibility: RoomVisibility;
@@ -37,95 +28,68 @@
     timetable_name,
     user_favourite_color,
     room_profiles,
-    is_friend = false,
   }: ModsSelectionComponentProps = $props();
 
-  let user_info = $derived(
-    $currentlySelectedMods.find((x) => x.id === timetable_id),
+  const moduleCount = $derived(
+    new Set(
+      $currentlySelectedMods
+        .find((x) => x.id === timetable_id)
+        ?.metaData.map((m) => m.moduleCode),
+    ).size,
   );
-  let selected_user_mods_list = $derived(user_info?.metaData || []);
-
-  let user_current_perms: "annon" | RoomRole = $derived(
-    room_profiles.find((x) => x.userId === $currentUserInformation.userId)
-      ?.role || "annon",
+  const canEdit = $derived(
+    canEditRoom(visibility, room_profiles, $currentUserInformation.userId),
   );
 </script>
 
-<!-- Logic to Show Searchbar: -->
-<!-- First Layer: Check for tt metadata-->
-{#if is_friend}
-  <div class="divider">
-    <div
-      class="flex items-center gap-2 {user_info?.profile.colour
-        ? user_info?.profile.colour
-        : default_colour_fallback} rounded-full p-1 pr-3 text-neutral-900"
-    >
-      <UserAvatarComponent user_info={user_info?.profile}></UserAvatarComponent>
-      <p>@{user_info?.profile.handle}'s Mod List</p>
-      <ToggleVisibilityComponent profile={user_info?.profile!}
-      ></ToggleVisibilityComponent>
-    </div>
-  </div>
-{:else}
-  <div class="divider">
-    <div
-      class="flex items-center gap-2 {$currentUserInformation.colour} rounded-full p-1 pr-3 text-neutral-900"
-    >
-      <UserAvatarComponent></UserAvatarComponent>
-      <div>Your modules</div>
-    </div>
-  </div>
-{/if}
+<section aria-labelledby="your-modules" class="flex flex-col gap-2">
+  <h2 id="your-modules" class="flex items-baseline justify-between pt-2">
+    <span class="font-semibold">Your modules</span>
+    {#if moduleCount > 0}
+      <span class="text-xs text-base-content/80">{moduleCount}</span>
+    {/if}
+  </h2>
 
-{#if visibility === "publicEdit" || user_current_perms === "owner" || user_current_perms === "editor"}
-  <SearchBar
-    {user_favourite_color}
-    {timetable_name}
-    {acadYear}
-    {semester}
-    {timetable_id}
-  ></SearchBar>
-{/if}
+  {#if canEdit}
+    <SearchBar
+      {user_favourite_color}
+      {timetable_name}
+      {acadYear}
+      {semester}
+      {timetable_id}
+    />
+  {/if}
 
-{#if selected_user_mods_list.length !== 0}
-  <SelectedModuleList
-    {visibility}
-    {room_profiles}
-    {timetable_name}
-    {acadYear}
-    {semester}
-    {timetable_id}
-    {is_friend}
-  ></SelectedModuleList>
-{:else}
-  <p class="my-2 text-center text-base-content/80">No modules yet.</p>
-  {#if !is_friend}
-    {#if visibility === "publicEdit" || user_current_perms === "owner" || user_current_perms === "editor"}
+  {#if moduleCount > 0}
+    <SelectedModuleList
+      {visibility}
+      {room_profiles}
+      {timetable_name}
+      {acadYear}
+      {semester}
+      {timetable_id}
+    />
+  {:else}
+    <p class="my-2 text-center text-sm text-base-content/80">No modules yet.</p>
+    {#if canEdit}
       <div class="flex flex-col text-center">
         <ImportFromNusModsButton
           user_favourite_colour={user_favourite_color}
           acad_year={acadYear}
           {semester}
           current_timetable_id={timetable_id}
-          timetable_name={$currentlySelectedMods[0].name}
-        ></ImportFromNusModsButton>
+          {timetable_name}
+        />
       </div>
-      <div class="divider">OR</div>
+      <div class="divider text-xs">or</div>
       <div class="w-full">
         <AddFromOtherTimetablesButton
           acad_year={acadYear}
           current_timetable_id={timetable_id}
-          timetable_name={$currentlySelectedMods[0].name}
+          {timetable_name}
           {semester}
-        ></AddFromOtherTimetablesButton>
+        />
       </div>
     {/if}
   {/if}
-{/if}
-
-{#if !is_friend}
-  <div class="py-2 text-center text-xs italic">
-    Your modules each get their own colour. In a shared room, you can colour
-    lessons by person instead.
-  </div>
-{/if}
+</section>

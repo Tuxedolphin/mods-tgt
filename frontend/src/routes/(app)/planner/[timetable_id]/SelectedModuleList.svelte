@@ -1,111 +1,137 @@
 <script lang="ts">
+  import { X } from "@lucide/svelte";
+  import { get } from "svelte/store";
   import {
     currentlySelectedMods,
     currentUserInformation,
     grid_colour_mode,
   } from "$lib/shared/shared.svelte";
-  import { moduleColour } from "$lib/timetable/week";
   import { roomHub } from "$lib/stores/roomHub";
-  import type {
-    RoomProfile,
-    RoomRole,
-    RoomVisibility,
-  } from "$lib/types/db_raw_types";
+  import { canEditRoom } from "$lib/timetable/permissions";
+  import { moduleColour } from "$lib/timetable/week";
+  import type { RoomProfile, RoomVisibility } from "$lib/types/db_raw_types";
   import { getFullModInfo } from "$lib/utils/fetch_from_cache";
   import { removeModEntry } from "$lib/utils/format_db_information";
-  import { X } from "@lucide/svelte";
-  import { groupBy } from "es-toolkit";
-  import { get } from "svelte/store";
 
-  interface ModsSelectionComponentProps {
+  interface SelectedModuleListProps {
     acadYear: string;
     semester: number;
     timetable_id: string | undefined;
     timetable_name: string;
     room_profiles: RoomProfile[];
     visibility: RoomVisibility;
-    is_friend: boolean;
+    /** Codes only, as chips: for other people's timetables below the grid. */
+    compact?: boolean;
   }
 
-  const timetable = $derived(
-    $currentlySelectedMods.find((x) => x.id === timetable_id),
-  );
-  let mods_list = $derived(
-    groupBy(timetable?.metaData || [], (moduleCode) => moduleCode.moduleCode),
-  );
-
-  let {
+  const {
     timetable_id,
     acadYear,
     semester,
     timetable_name,
     room_profiles,
     visibility,
-    is_friend,
-  }: ModsSelectionComponentProps = $props();
+    compact = false,
+  }: SelectedModuleListProps = $props();
 
-  let user_current_perms: "annon" | RoomRole = $derived(
-    room_profiles.find((x) => x.userId === $currentUserInformation.userId)
-      ?.role || "annon",
+  const timetable = $derived(
+    $currentlySelectedMods.find((x) => x.id === timetable_id),
   );
+  const moduleCodes = $derived([
+    ...new Set(timetable?.metaData.map((m) => m.moduleCode)),
+  ]);
+  const canEdit = $derived(
+    canEditRoom(visibility, room_profiles, $currentUserInformation.userId),
+  );
+
+  async function remove(moduleCode: string) {
+    if (!timetable_id) return;
+    currentlySelectedMods.set(
+      removeModEntry(
+        $currentlySelectedMods,
+        acadYear,
+        semester,
+        timetable_id,
+        moduleCode,
+      ),
+    );
+    const metaData = get(currentlySelectedMods).find(
+      (x) => x.id === timetable_id,
+    )?.metaData;
+    await roomHub.edit("UpdateTimetable", timetable_id, {
+      Name: timetable_name,
+      MetaData: metaData,
+    });
+  }
 </script>
 
-<!-- Mods List -->
-<ul
-  class="{is_friend
-    ? 'lg:grid-cols-3'
-    : 'lg:grid-cols-1'} grid rounded-box bg-base-100 shadow-md"
->
-  {#each Object.entries(mods_list) as mods (mods[0])}
-    <li class="flex items-center justify-between p-4">
-      <div class="flex items-center gap-2">
-        {#if timetable && $grid_colour_mode === "module"}
-          <span
-            class="size-4 shrink-0 rounded {moduleColour(timetable, mods[0])}"
-            aria-hidden="true"
-          ></span>
+{#snippet swatch(code: string)}
+  {#if timetable && $grid_colour_mode === "module"}
+    <span
+      class="size-3 shrink-0 rounded-sm ring-1 ring-neutral-900/20 {moduleColour(
+        timetable,
+        code,
+      )}"
+      aria-hidden="true"
+    ></span>
+  {/if}
+{/snippet}
+
+{#if compact}
+  <ul class="flex flex-wrap gap-1.5">
+    {#each moduleCodes as code (code)}
+      <li
+        class="badge gap-1.5 badge-outline font-medium {canEdit
+          ? 'pr-0.5'
+          : ''}"
+      >
+        {@render swatch(code)}
+        {#await getFullModInfo(code, acadYear)}
+          {code}
+        {:then info}
+          <span title={info.title}>{code}</span>
+        {:catch}
+          {code}
+        {/await}
+        {#if canEdit}
+          <button
+            type="button"
+            class="btn btn-circle size-5 min-h-0 btn-ghost btn-xs"
+            aria-label="Remove {code}"
+            title="Remove {code}"
+            onclick={() => remove(code)}><X size={12} /></button
+          >
         {/if}
-        <div>
-          <div>{mods[0]}</div>
-          {#await getFullModInfo(mods[0], acadYear) then mod_info}
-            <div class="text-xs font-semibold text-base-content/80 uppercase">
-              {mod_info.title}
+      </li>
+    {/each}
+  </ul>
+{:else}
+  <ul class="divide-y divide-base-300 rounded-box border border-base-300">
+    {#each moduleCodes as code (code)}
+      <li class="flex items-center gap-2 py-2 pr-1 pl-3">
+        {@render swatch(code)}
+        <div class="min-w-0 flex-1">
+          <div class="text-sm font-semibold">{code}</div>
+          {#await getFullModInfo(code, acadYear)}
+            <div class="mt-1 h-3 w-3/4 skeleton"></div>
+          {:then info}
+            <div class="truncate text-xs text-base-content/80">
+              {info.title}
             </div>
           {:catch}
             <!-- The grid already reports modules NUSMods couldn't load -->
           {/await}
         </div>
-      </div>
-
-      {#if visibility === "publicEdit" || user_current_perms === "owner" || user_current_perms === "editor"}
-        <button
-          class="btn btn-square btn-ghost btn-sm"
-          aria-label="Remove {mods[0]}"
-          title="Remove {mods[0]}"
-          onclick={async () => {
-            currentlySelectedMods.set(
-              removeModEntry(
-                $currentlySelectedMods,
-                acadYear,
-                semester,
-                timetable_id!,
-                mods[0],
-              ),
-            );
-
-            const new_data = get(currentlySelectedMods).find(
-              (x) => x.id === timetable_id,
-            )!.metaData;
-
-            await roomHub.edit("UpdateTimetable", timetable_id, {
-              Name: timetable_name,
-              MetaData: new_data,
-            });
-          }}
-        >
-          <X></X>
-        </button>
-      {/if}
-    </li>
-  {/each}
-</ul>
+        {#if canEdit}
+          <button
+            type="button"
+            class="btn btn-square btn-ghost btn-sm"
+            aria-label="Remove {code}"
+            title="Remove {code}"
+            onclick={() => remove(code)}><X size={16} /></button
+          >
+        {/if}
+      </li>
+    {/each}
+  </ul>
+{/if}

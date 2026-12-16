@@ -167,3 +167,73 @@ test("renaming from the list keeps the modules and updates an open planner", asy
     );
   }
 });
+
+test.describe("shared room", () => {
+  test.beforeEach(async ({ page }) => {
+    await logIn(page);
+    await page.goto(`/planner/${state().sharedId}`);
+  });
+
+  test("draws a class two people take once, naming both", async ({ page }) => {
+    // MA1521 Lecture 1 meets twice a week; both people take it
+    await expect(lessons(page)).toHaveCount(2);
+    await expect(lessons(page).first()).toHaveAttribute(
+      "title",
+      /You, E2E friend$/,
+    );
+  });
+
+  test("hides and shows a person's lessons", async ({ page }) => {
+    const people = page.getByRole("group", { name: "Show lessons for" });
+    await people.getByRole("button", { name: "E2E friend" }).click();
+    await expect(
+      people.getByRole("button", { name: "E2E friend" }),
+    ).toHaveAttribute("aria-pressed", "false");
+    await expect(lessons(page).first()).toHaveAttribute("title", /You$/);
+
+    await people.getByRole("button", { name: "You" }).click();
+    await expect(lessons(page)).toHaveCount(0);
+
+    await people.getByRole("button", { name: "Show everyone" }).click();
+    await expect(lessons(page).first()).toHaveAttribute(
+      "title",
+      /You, E2E friend$/,
+    );
+  });
+
+  test("lists everyone else's modules under the grid", async ({ page }) => {
+    const others = page.getByRole("region", { name: "Everyone else" });
+    await expect(others.getByText("E2E friend")).toBeVisible();
+    await expect(others.getByText("MA1521")).toBeVisible();
+  });
+});
+
+test("adds a module from the search box with the keyboard", async ({
+  page,
+}) => {
+  await resetSpare();
+  await logIn(page);
+  await page.goto(`/planner/${state().spareId}`);
+  await expect(lessons(page)).toHaveCount(2);
+
+  try {
+    const search = page.getByRole("combobox", { name: "Add a module" });
+    await search.fill("st23");
+    await expect(
+      page.getByRole("option", { name: /ST2334 Probability and Statistics/ }),
+    ).toBeVisible();
+    await search.press("ArrowDown");
+    await search.press("ArrowUp");
+    await search.press("Enter");
+
+    await expect(
+      page.getByRole("button", { name: "Remove ST2334" }),
+    ).toBeVisible();
+    await expect(search).toHaveValue("");
+    await expect(lessons(page).filter({ hasText: "ST2334" })).not.toHaveCount(
+      0,
+    );
+  } finally {
+    await resetSpare();
+  }
+});
