@@ -73,7 +73,7 @@ public record SuggestedTimetables(
 /// <summary>A lesson left as it is because NUSMods doesn't list the module or the class any more.</summary>
 public record SkippedLesson(Guid UserId, string ModuleCode, string LessonType);
 
-public record LessonClass(string ModuleCode, string LessonType, string ClassNo);
+public record LessonClass(string ModuleCode, string LessonType, string ClassNo, string? Slot = null);
 
 /// <summary>What a suggestion was worked out from, so a reader can tell whether it still holds.</summary>
 /// <param name="Timetables">Each timetable's classes, by timetable id.</param>

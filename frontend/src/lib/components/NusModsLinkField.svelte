@@ -39,8 +39,19 @@
         Found {result.value.moduleCodes.length}
         {result.value.moduleCodes.length === 1 ? "module" : "modules"} for {format_semester_name(
           result.value.semester,
-        )}: {result.value.moduleCodes.join(", ")}
+        )}: {result.value.moduleCodes
+          .map((code) =>
+            result.value.taCodes.includes(code) ? `${code} (TA)` : code,
+          )
+          .join(", ")}
       </p>
+      {#if result.value.outdated.length > 0}
+        <p class="text-xs text-base-content/80">
+          Left out, as the link is in an old NUSMods format: {result.value.outdated.join(
+            ", ",
+          )}. Open it on NUSMods and copy the new link to include them.
+        </p>
+      {/if}
       {#if result.value.withoutClasses.length > 0}
         <p class="text-xs text-base-content/80">
           Left out, as there are no classes to add: {result.value.withoutClasses.join(

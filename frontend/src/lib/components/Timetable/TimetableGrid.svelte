@@ -11,7 +11,9 @@
   import SegmentedControl from "#lib/components/SegmentedControl.svelte";
   import BlobHuddle from "#lib/components/Profile/BlobHuddle.svelte";
   import PersonBlob from "#lib/components/Profile/PersonBlob.svelte";
+  import { notify } from "#lib/stores/toasts.js";
   import { layoutDay } from "#lib/timetable/layout.js";
+  import { slotOf } from "#lib/timetable/slots.js";
   import { movedKey } from "#lib/timetable/better_fit.js";
   import {
     keepFree,
@@ -21,17 +23,28 @@
     lunchHour,
     overlapping,
   } from "#lib/timetable/kept_times.js";
+  import {
+    isTaught,
+    saveModules,
+    withClass,
+    withTaughtMeeting,
+  } from "#lib/timetable/modules.js";
   import { getRoomView } from "#lib/timetable/room_context.js";
   import {
     buildLessons,
+    classId,
+    classIdsOf,
     clock,
     HOUR_HEIGHT_REM,
     lunchesTogether,
     MIN_LESSON_REM,
+    semesterLessons,
     visibleDays,
     visibleHours,
     WEEKDAYS,
+    type ClassOption,
     type ColourMode,
+    type GridLesson,
   } from "#lib/timetable/week.js";
   import type {
     KeptTime,
@@ -40,6 +53,7 @@
   } from "#lib/types/db_raw_types.js";
   import type { Module } from "#lib/types/modules.js";
   import { loadModules } from "#lib/utils/fetch_from_cache.js";
+  import ClassChooser from "./ClassChooser.svelte";
   import LessonBlock from "./LessonBlock.svelte";
   import TimetableSkeleton from "./TimetableSkeleton.svelte";
 
@@ -248,13 +262,131 @@
     weekdayFormat.format(new Date(2026, 0, 26 + day));
   const hourLabel = (hour: number) => `${String(hour).padStart(2, "0")}:00`;
 
+  const teaching = $derived(
+    isTaught(
+      timetables.find((t) => t.id === $chooseModState.selectedTimetableId)
+        ?.metaData ?? [],
+      $chooseModState.moduleCode,
+    ),
+  );
+  let chooser: { lesson: GridLesson; anchor: DOMRect } | null = $state(null);
+  // Without a pointer to hover with, the chooser is what says where else a class meets
+  const noHover = new MediaQuery("hover: none", false);
+
+  // A class can meet several times a week, so pointing at one meeting lights up the rest. A block
+  // standing for many classes would light up nearly everything, which says nothing
+  const MAX_LINKED_CLASSES = 3;
+  let pointed: { key: string; classes: string[] } | null = $state(null);
+  function pointAt(lesson: GridLesson | null) {
+    if (!lesson) {
+      pointed = null;
+      return;
+    }
+    const { moduleCode } = lesson;
+    const classes = lesson.classNos.map((no) =>
+      classId(moduleCode, lesson.lesson.lessonType, no),
+    );
+    pointed =
+      classes.length <= MAX_LINKED_CLASSES
+        ? { key: lesson.key, classes }
+        : null;
+  }
+  // Classes being taught are picked meeting by meeting, so nothing follows from one of them
+  const isLinked = (lesson: GridLesson) =>
+    !!pointed &&
+    pointed.key !== lesson.key &&
+    !(teaching && lesson.isChoice) &&
+    classIdsOf(lesson).some((c) => pointed!.classes.includes(c));
+
   function stopChoosing() {
     if (!$chooseModState.lessonType) return;
     $chooseModState = NO_CHOICE;
+    pointed = null;
+  }
+
+  function press(lesson: GridLesson, block: HTMLElement) {
+    if (!$chooseModState.lessonType) {
+      const owner = lesson.owners.find(
+        (o) => o.timetableId === lesson.timetableId,
+      );
+      $chooseModState = {
+        lessonType: lesson.lesson.lessonType,
+        moduleCode: lesson.moduleCode,
+        classNo: owner?.classNo ?? lesson.lesson.classNo,
+        colour: lesson.colour,
+        selectedTimetableId: lesson.timetableId,
+      };
+      return;
+    }
+
+    const { options } = lesson;
+    if (
+      options.length > 1 ||
+      (options.length === 1 &&
+        options[0].alsoAt &&
+        !teaching &&
+        noHover.current)
+    ) {
+      chooser = { lesson, anchor: block.getBoundingClientRect() };
+    } else if (options.length === 1) {
+      void pick(lesson.moduleCode, options[0]);
+    } else if (
+      teaching &&
+      lesson.moduleCode === $chooseModState.moduleCode &&
+      lesson.owners.some(
+        (o) => o.timetableId === $chooseModState.selectedTimetableId,
+      )
+    ) {
+      void pick(lesson.moduleCode, {
+        classNo: lesson.lesson.classNo,
+        lessonType: lesson.lesson.lessonType,
+        slot: slotOf(lesson.lesson),
+        selected: true,
+      });
+    } else stopChoosing();
+  }
+
+  async function pick(
+    moduleCode: string,
+    option: Pick<ClassOption, "classNo" | "lessonType" | "slot" | "selected">,
+  ) {
+    const id = $chooseModState.selectedTimetableId;
+    if (!teaching) {
+      stopChoosing();
+      if (option.selected) return;
+      await saveModules(id, timetable_name, (metaData) =>
+        withClass(metaData, moduleCode, option.lessonType, option.classNo),
+      );
+      return;
+    }
+
+    const taught = lessons.filter(
+      (l) =>
+        l.moduleCode === moduleCode &&
+        l.owners.some((o) => o.timetableId === id),
+    );
+    if (option.selected && taught.length === 1) {
+      notify.info(
+        `This is the last ${moduleCode} class. To drop it, remove the module.`,
+      );
+      return;
+    }
+    // Stays in this mode, as a TA usually has more than one class to pick
+    await saveModules(id, timetable_name, (metaData) =>
+      withTaughtMeeting(
+        metaData,
+        moduleCode,
+        semesterLessons(modules.get(moduleCode), semester),
+        option,
+      ),
+    );
   }
 </script>
 
-<svelte:window onkeydown={(e) => e.key === "Escape" && stopChoosing()} />
+<!-- With the chooser open, Esc only closes that -->
+<svelte:window
+  onkeydown={(e) => e.key === "Escape" && !chooser && stopChoosing()}
+/>
 
 {#if failedModules.length > 0}
   <div role="alert" class="mb-2 alert alert-soft text-sm alert-warning">
@@ -275,13 +407,18 @@
   {#if $chooseModState.lessonType}
     <div role="status" class="flex flex-1 items-center gap-2">
       <span>
-        Choose a new {$chooseModState.moduleCode}
-        {$chooseModState.lessonType.toLowerCase()} from the faded classes{phone.current
-          ? ""
-          : ", or press Esc"}.
+        {#if teaching}
+          Pick the {$chooseModState.moduleCode} classes to teach from the faded ones.
+          Click one again to drop it.
+        {:else}
+          Choose a new {$chooseModState.moduleCode}
+          {$chooseModState.lessonType.toLowerCase()} from the faded classes{phone.current
+            ? ""
+            : ", or press Esc"}.
+        {/if}
       </span>
       <button type="button" class="btn btn-sm" onclick={stopChoosing}
-        >Cancel</button
+        >{teaching ? "Done" : "Cancel"}</button
       >
     </div>
   {:else if people.length > 1}
@@ -456,13 +593,39 @@
               )}
               moved={isMoved(placement.item)}
               showOwner={sharedView}
-              {timetable_name}
+              linked={isLinked(placement.item)}
+              onpress={press}
+              onpoint={pointAt}
             />
           {/each}
         </div>
       {/each}
     </div>
   </div>
+{/if}
+
+{#if chooser}
+  {@const { lesson, anchor } = chooser}
+  <ClassChooser
+    {lesson}
+    {anchor}
+    {teaching}
+    onpick={(option) => pick(lesson.moduleCode, option)}
+    onpoint={(option) =>
+      (pointed =
+        option && !teaching
+          ? {
+              key: lesson.key,
+              classes: [
+                classId(lesson.moduleCode, option.lessonType, option.classNo),
+              ],
+            }
+          : null)}
+    onclose={() => {
+      chooser = null;
+      pointed = null;
+    }}
+  />
 {/if}
 
 <style>

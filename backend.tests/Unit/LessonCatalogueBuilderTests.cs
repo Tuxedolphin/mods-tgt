@@ -89,4 +89,40 @@ public class LessonCatalogueBuilderTests
         SetupModule(Session("T01"));
         (await BuildAsync("T99")).Skipped.ShouldBe([expected]);
     }
+
+    [Fact]
+    public async Task BuildAsync_Teaching_CombinesTheMeetingsTaughtIntoOneFixedClass()
+    {
+        SetupModule(
+            Session("T01"),
+            Session("T01") with { Day = WeekDay.Friday, StartMin = 480, EndMin = 540 },
+            Session("T02"),
+            Session("T03")
+        );
+        TimetableModule Taught(string classNo, string? slot) =>
+            new()
+            {
+                ModuleCode = "CS2100",
+                LessonType = "Tutorial",
+                LessonNo = classNo,
+                IsTa = true,
+                Slot = slot,
+            };
+
+        var (lessons, skipped) = await new LessonCatalogueBuilder(_client).BuildAsync(
+            User,
+            [Taught("T01", "Friday|0800|0900"), Taught("T02", null)],
+            "2026-2027",
+            1,
+            new PreferencePayload(),
+            movable: true
+        );
+
+        skipped.ShouldBeEmpty();
+        lessons
+            .ShouldHaveSingleItem()
+            .Options.ShouldHaveSingleItem()
+            .Sessions.Select(s => (s.ClassNo, s.Day))
+            .ShouldBe([("T01", WeekDay.Friday), ("T02", WeekDay.Monday)]);
+    }
 }

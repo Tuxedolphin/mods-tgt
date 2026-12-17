@@ -1,0 +1,142 @@
+import AxeBuilder from "@axe-core/playwright";
+import type { Page } from "@playwright/test";
+import { api, apiLogIn, expect, logIn, test } from "./support";
+
+const block = (page: Page, text: string) =>
+  page.locator(`button[title*='·'][title*='${text}']`);
+
+/** Opens a timetable of the owner's with these classes, and deletes it afterwards. */
+async function withTimetable(
+  page: Page,
+  metaData: Record<string, unknown>[],
+  act: () => Promise<void>,
+) {
+  const token = await apiLogIn();
+  const { id } = await api<{ id: string }>(
+    "/timetable",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        name: "Linked classes",
+        semester: 1,
+        academicYear: "2026-2027",
+        metaData,
+      }),
+    },
+    token,
+  );
+  try {
+    await logIn(page);
+    await page.goto(`/planner/${id}`);
+    await act();
+  } finally {
+    await api(`/timetable/${id}`, { method: "DELETE" }, token);
+  }
+}
+
+const cs2103t = {
+  moduleCode: "CS2103T",
+  lessonType: "Lecture",
+  lessonNo: "G01",
+  colour: "bg-emerald-400",
+};
+
+test("a class that meets several times is shown, and changed, as one", async ({
+  page,
+}) => {
+  await withTimetable(page, [cs2103t], async () => {
+    await expect(block(page, "Lecture G01")).toHaveCount(4);
+    const tutorial = block(page, "Lecture G01 · 09:00–10:00");
+    await expect(tutorial).toHaveAttribute("title", /also Mon 10:00–12:00/);
+
+    // Pointing at one meeting lights up the other three
+    const lit = page.locator("button[title*='·'] > .ring-3");
+    await tutorial.hover();
+    await expect(lit).toHaveCount(3);
+
+    // One block for the lecture all 26 classes share, not 26
+    await tutorial.click();
+    await page.mouse.move(0, 0);
+    await expect(block(page, "LT17")).toHaveCount(1);
+    const lab = block(page, "Lecture G05 · 08:00–10:00");
+    await lab.hover();
+    await expect(lit).toHaveCount(3);
+
+    await block(page, "LT17").click();
+    const chooser = page.getByRole("dialog", { name: /CS2103T lecture/ });
+    await expect(chooser.getByRole("listitem")).toHaveCount(26);
+    await expect(chooser.getByRole("button", { name: /^G01/ })).toBeFocused();
+
+    const { violations } = await new AxeBuilder({ page })
+      .include("[popover]")
+      .analyze();
+    expect(violations).toEqual([]);
+
+    // Esc closes the list first, and only then stops choosing
+    await page.keyboard.press("Escape");
+    await expect(chooser).toBeHidden();
+    await expect(lab).toBeVisible();
+
+    await block(page, "LT17").click();
+    await chooser
+      .getByRole("button", { name: /^G05.*also Tue 08:00–10:00, Thu 12:00/ })
+      .click();
+    await expect(block(page, "Lecture G05")).toHaveCount(4);
+    await expect(block(page, "Lecture G01")).toHaveCount(0);
+  });
+});
+
+test("a module can be taught, with any number of its classes", async ({
+  page,
+}) => {
+  await withTimetable(page, [cs2103t], async () => {
+    await page.getByRole("button", { name: "I'm a TA for CS2103T" }).click();
+    const taught = page.locator("button[title*='(TA)']");
+    await expect(taught).toHaveCount(4);
+
+    await taught.first().click();
+    await expect(
+      page
+        .getByRole("status")
+        .filter({ hasText: "Pick the CS2103T classes to teach" }),
+    ).toBeVisible();
+    await block(page, "Lecture G05 · 12:00–13:00").click();
+    await expect(taught).toHaveCount(5);
+    await taught.and(block(page, "Lecture G01 · 09:00–10:00")).click();
+    await expect(taught).toHaveCount(4);
+    await page.getByRole("button", { name: "Done" }).click();
+
+    await page.reload();
+    await expect(taught).toHaveCount(4);
+
+    await page.getByRole("button", { name: "I'm a TA for CS2103T" }).click();
+    await expect(taught).toHaveCount(0);
+    await expect(block(page, "Lecture G01")).toHaveCount(4);
+  });
+});
+
+test("imports the classes someone teaches from a NUSMods link", async ({
+  page,
+}) => {
+  await logIn(page);
+  await page.goto("/home");
+  await page.getByRole("button", { name: "Import from NUSMods" }).click();
+  const dialog = page.getByRole("dialog", { name: "Import from NUSMods" });
+  await dialog
+    .getByLabel("NUSMods share link")
+    .fill(
+      "https://nusmods.com/timetable/sem-1/share?CS2100=TUT:(29|TUE|1000|1100|COM1-0113|3_4_5_6_7_8_9_10_11_12_13,01|THU|0900|1000|COM1-0113|3_4_5_6_7_8_9_10_11_12_13)&CS2103T=LEC:G01&ta=CS2100",
+    );
+  await expect(dialog.getByText("CS2100 (TA), CS2103T")).toBeVisible();
+  await dialog.getByLabel("Name").fill("TA import");
+  await dialog.getByRole("button", { name: "Import" }).click();
+
+  await expect(page).toHaveURL(/\/planner\//);
+  await expect(page.locator("button[title*='(TA)']")).toHaveCount(2);
+  await expect(block(page, "Lecture G01")).toHaveCount(4);
+  await api(
+    `/timetable/${page.url().split("/").pop()}`,
+    { method: "DELETE" },
+    await apiLogIn(),
+  );
+});

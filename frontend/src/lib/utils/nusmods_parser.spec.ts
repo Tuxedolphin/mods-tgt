@@ -44,15 +44,55 @@ describe("parse_mods_link", () => {
     );
   });
 
-  it("reads the TA format and skips unknown lesson types", () => {
+  it("reads every meeting of the modules being taught", () => {
+    const several = parse(
+      "https://nusmods.com/timetable/sem-1/share?CS2100=LAB:(2|TUE|1600|1800|AS6-0421|3_4_5,7|FRI|0900|1000|COM1-0114|3_4_5);TUT:(3|MON|1000|1100|COM1-0208|1_2)&CS1231S=XYZ:1,TUT:08&ta=CS2100",
+    ).mods_info;
+    expect(several).toEqual([
+      {
+        moduleCode: "CS2100",
+        lessonType: "Laboratory",
+        lessonNo: "2",
+        slot: "Tuesday|1600|1800",
+        isTa: true,
+        colour: "bg-sky-400",
+      },
+      {
+        moduleCode: "CS2100",
+        lessonType: "Laboratory",
+        lessonNo: "7",
+        slot: "Friday|0900|1000",
+        isTa: true,
+        colour: "bg-sky-400",
+      },
+      {
+        moduleCode: "CS2100",
+        lessonType: "Tutorial",
+        lessonNo: "3",
+        slot: "Monday|1000|1100",
+        isTa: true,
+        colour: "bg-sky-400",
+      },
+      {
+        moduleCode: "CS1231S",
+        lessonType: "Tutorial",
+        lessonNo: "08",
+        colour: "bg-sky-400",
+      },
+    ]);
+  });
+
+  it("reads the classes taught from older links", () => {
+    const { mods_info } = parse(
+      "https://nusmods.com/timetable/sem-1/share?CS2100=LEC:1,TUT:3&ta=CS2100(TUT:2,TUT:3,LAB:1),CS2106(TUT:8)",
+    );
     expect(
-      lessons(
-        "https://nusmods.com/timetable/sem-1/share?CS2100=LAB:(1,2);TUT:(3)&CS1231S=XYZ:1,TUT:08",
-      ),
+      mods_info.map((m) => [m.moduleCode, m.lessonType, m.lessonNo, m.isTa]),
     ).toEqual([
-      "CS2100 Laboratory 1",
-      "CS2100 Tutorial 3",
-      "CS1231S Tutorial 08",
+      ["CS2100", "Tutorial", "2", true],
+      ["CS2100", "Tutorial", "3", true],
+      ["CS2100", "Laboratory", "1", true],
+      ["CS2106", "Tutorial", "8", true],
     ]);
   });
 
@@ -110,6 +150,19 @@ describe("readShareLink", () => {
     expect(result.isOk() && result.value).toMatchObject({
       moduleCodes: ["ACC1701XC", "IS3103"],
       withoutClasses: ["CFG1002"],
+    });
+  });
+
+  it("says which modules need a fresh link, as the old one held positions, not classes", () => {
+    const link =
+      "https://nusmods.com/timetable/sem-1/share?CS2100=LAB:(1,2);TUT:(3)&ta=CS2100";
+    const alone = readShareLink(link, "bg-sky-400");
+    expect(alone.isErr() && alone.error).toMatch(/old NUSMods format/);
+
+    const mixed = readShareLink(`${link}&MA1521=LEC:1`, "bg-sky-400");
+    expect(mixed.isOk() && mixed.value).toMatchObject({
+      moduleCodes: ["MA1521"],
+      outdated: ["CS2100"],
     });
   });
 

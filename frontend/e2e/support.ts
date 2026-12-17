@@ -69,7 +69,8 @@ export async function apiLogIn(email = state().owner.email): Promise<string> {
 }
 
 export async function logIn(page: Page, email = state().owner.email) {
-  await page.goto("/login");
+  // A cold dev server is slow to send the scripts, and the form needs them to log in
+  await page.goto("/login", { waitUntil: "networkidle" });
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByLabel("Password").press("Enter");

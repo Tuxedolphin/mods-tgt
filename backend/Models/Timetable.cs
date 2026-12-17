@@ -17,6 +17,15 @@ public record TimetableModule
     /// <summary>A Tailwind background class such as <c>bg-emerald-400</c>. Older rows may have none.</summary>
     [MaxLength(TimetableLimits.FieldLength)]
     public string? Colour { get; set; }
+
+    /// <summary>Set when the owner teaches the module: they can have any number of its classes.</summary>
+    public bool? IsTa { get; set; }
+
+    /// <summary>
+    /// The one weekly meeting of the class they teach, such as <c>Tuesday|1600|1800</c>, or null for all of them.
+    /// </summary>
+    [MaxLength(TimetableLimits.FieldLength)]
+    public string? Slot { get; set; }
 }
 
 public static class TimetableLimits

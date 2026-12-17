@@ -4,6 +4,7 @@ import { notify } from "#lib/stores/toasts.js";
 import type {
   KeptTime,
   LessonChange,
+  LessonKey,
   SolutionIssue,
   SolveResponse,
   TimetableDetailedResponse,
@@ -40,8 +41,11 @@ export function isOutdated(
 ): boolean {
   const sameMembers = (a: string[], b: string[]) =>
     a.length === b.length && a.every((x) => b.includes(x));
-  const classId = (moduleCode: string, lessonType: string, classNo: string) =>
-    `${moduleCode}|${lessonType}|${classNo}`;
+  const classId = (
+    { moduleCode, lessonType }: LessonKey,
+    classNo: string,
+    slot?: string | null,
+  ) => `${moduleCode}|${lessonType}|${classNo}|${slot ?? ""}`;
 
   return (
     !sameMembers(
@@ -53,10 +57,8 @@ export function isOutdated(
       return (
         !now ||
         !sameMembers(
-          classes.map((c) => classId(c.moduleCode, c.lessonType, c.classNo)),
-          now.metaData.map((m) =>
-            classId(m.moduleCode, m.lessonType, m.lessonNo),
-          ),
+          classes.map((c) => classId(c, c.classNo, c.slot)),
+          now.metaData.map((m) => classId(m, m.lessonNo, m.slot)),
         )
       );
     })
