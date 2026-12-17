@@ -12,6 +12,7 @@
     default_colour_fallback,
     displayName,
   } from "#lib/utils/formatting_utils.js";
+  import ModuleTotals from "./ModuleTotals.svelte";
   import SelectedModuleList from "./SelectedModuleList.svelte";
 
   const friends = $derived(
@@ -68,6 +69,10 @@
             />
           {/if}
           {#if timetable.metaData.length > 0}
+            <ModuleTotals
+              metaData={timetable.metaData}
+              acadYear={timetable.academicYear}
+            />
             <SelectedModuleList
               compact
               timetable_name={timetable.name}

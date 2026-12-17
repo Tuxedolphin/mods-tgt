@@ -2,16 +2,19 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Backend.Models;
 
-/// <summary>One chosen lesson of a module, stored as JSON in <see cref="Timetable.MetaData"/>.</summary>
-public record TimetableModule
+/// <summary>
+/// One chosen lesson of a module, stored as JSON in <see cref="Timetable.MetaData"/>. A module NUSMods lists no
+/// classes for is kept as one entry with no lesson type or number.
+/// </summary>
+public record TimetableModule : IValidatableObject
 {
     [Required, MaxLength(TimetableLimits.FieldLength)]
     public required string ModuleCode { get; set; } = string.Empty;
 
-    [Required, MaxLength(TimetableLimits.FieldLength)]
+    [Required(AllowEmptyStrings = true), MaxLength(TimetableLimits.FieldLength)]
     public required string LessonNo { get; set; } = string.Empty;
 
-    [Required, MaxLength(TimetableLimits.FieldLength)]
+    [Required(AllowEmptyStrings = true), MaxLength(TimetableLimits.FieldLength)]
     public required string LessonType { get; set; } = string.Empty;
 
     /// <summary>A Tailwind background class such as <c>bg-emerald-400</c>. Older rows may have none.</summary>
@@ -26,6 +29,12 @@ public record TimetableModule
     /// </summary>
     [MaxLength(TimetableLimits.FieldLength)]
     public string? Slot { get; set; }
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (LessonType.Length == 0 != (LessonNo.Length == 0))
+            yield return new ValidationResult("A class needs both a lesson type and a class number.");
+    }
 }
 
 public static class TimetableLimits

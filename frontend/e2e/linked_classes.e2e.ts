@@ -175,3 +175,39 @@ test("imports the classes someone teaches from a NUSMods link", async ({
     await apiLogIn(),
   );
 });
+
+test("a module without classes is listed and counted", async ({ page }) => {
+  await withTimetable(page, [cs2103t], async () => {
+    const mine = page.getByRole("region", { name: "Your modules" });
+    await expect(mine.getByText("1 module · 4 MCs")).toBeVisible();
+
+    await mine.getByRole("combobox").fill("CS2101");
+    await mine.getByRole("option", { name: /CS2101/ }).click();
+    await expect(mine.getByText("2 modules · 8 MCs")).toBeVisible();
+    await expect(mine.getByText("No class times on NUSMods")).toBeVisible();
+    await expect(
+      mine.getByRole("button", { name: "I'm a TA for CS2101" }),
+    ).toHaveCount(0);
+    await expect(page.getByText(/no longer lists/)).toHaveCount(0);
+    const { violations } = await new AxeBuilder({ page })
+      .include("section[aria-labelledby=your-modules]")
+      .withTags(["wcag2a", "wcag2aa", "wcag22aa"])
+      .analyze();
+    expect(violations).toEqual([]);
+
+    // It is saved, not only shown
+    await page.reload();
+    await expect(mine.getByText("2 modules · 8 MCs")).toBeVisible();
+  });
+});
+
+test("a module gets classes once NUSMods lists some", async ({ page }) => {
+  const listedOnly = { ...cs2103t, lessonType: "", lessonNo: "" };
+  await withTimetable(page, [listedOnly], async () => {
+    await page.getByRole("button", { name: "Add CS2103T classes" }).click();
+    await expect(block(page, "Lecture G26").first()).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Add CS2103T classes" }),
+    ).toHaveCount(0);
+  });
+});

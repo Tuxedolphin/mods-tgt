@@ -2,7 +2,9 @@ import { describe, expect, it, vi } from "vitest";
 import type { TimetableModule } from "#lib/types/db_raw_types.js";
 import type { RawLesson } from "#lib/types/modules.js";
 import {
+  moduleTotals,
   withClass,
+  withFirstClasses,
   withModule,
   withoutModule,
   withTaughtMeeting,
@@ -17,6 +19,45 @@ const cs2100: TimetableModule[] = [
 ];
 const lesson = (lessonType: string, classNo: string) =>
   ({ lessonType, classNo }) as RawLesson;
+
+describe("modules without classes", () => {
+  const cs2101 = {
+    moduleCode: "CS2101",
+    lessonType: "",
+    lessonNo: "",
+    colour: "c",
+  };
+
+  it("are still added, and get classes once there are some", () => {
+    const added = withModule(cs2100, "CS2101", [], "c");
+    expect(added).toEqual([...cs2100, cs2101]);
+
+    const lessons = [lesson("Sectional Teaching", "G01")];
+    expect(withFirstClasses([cs2101, ...cs2100], "CS2101", lessons)).toEqual([
+      { ...cs2101, lessonType: "Sectional Teaching", lessonNo: "G01" },
+      ...cs2100,
+    ]);
+    // Someone else in the room may have picked already
+    expect(withFirstClasses(cs2100, "CS2100", lessons)).toEqual(cs2100);
+  });
+
+  it("count towards the credits, unlike modules being taught", () => {
+    const credits = new Map(
+      ["CS2100", "CS2101", "CS2106"].map((c) => [c, { moduleCredit: "4" }]),
+    );
+    const metaData = [
+      ...cs2100,
+      cs2101,
+      { ...cs2100[0], moduleCode: "CS2106", isTa: true },
+    ];
+    expect(moduleTotals(metaData, credits)).toEqual({
+      taken: 2,
+      taught: 1,
+      credits: 8,
+    });
+    expect(moduleTotals(metaData, new Map()).credits).toBeNull();
+  });
+});
 
 describe("module edits", () => {
   it("adds the first class of each lesson type", () => {
