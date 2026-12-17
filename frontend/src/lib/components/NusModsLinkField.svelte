@@ -54,9 +54,11 @@
       {/if}
       {#if result.value.withoutClasses.length > 0}
         <p class="text-xs text-base-content/80">
-          Left out, as there are no classes to add: {result.value.withoutClasses.join(
-            ", ",
-          )}
+          No classes in the link for {result.value.withoutClasses.join(", ")},
+          so only your module list will show {result.value.withoutClasses
+            .length === 1
+            ? "it"
+            : "them"}.
         </p>
       {/if}
     {/if}

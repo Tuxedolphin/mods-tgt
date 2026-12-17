@@ -9,6 +9,13 @@ export const slotOf = ({
 }: Pick<RawLesson, "day" | "startTime" | "endTime">): string =>
   `${day}|${startTime}|${endTime}`;
 
+/** Stands in for the class of a module that has none on NUSMods, so the module can still be listed. */
+export const NO_CLASS = { lessonType: "", lessonNo: "" };
+
+export const hasClass = (
+  stored: Pick<TimetableModule, "lessonType">,
+): boolean => stored.lessonType !== "";
+
 /** Whether a stored class includes this meeting. */
 export const includesMeeting = (
   stored: Pick<TimetableModule, "lessonType" | "lessonNo" | "slot">,

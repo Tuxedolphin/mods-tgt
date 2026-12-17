@@ -422,6 +422,7 @@ describe("classes that meet several times a week", () => {
         ...g01.metaData,
         { ...g01.metaData[0], slot: "Sunday|0900|1000", isTa: true },
         { ...g01.metaData[0], moduleCode: "NOTLOADED" },
+        { ...g01.metaData[0], lessonType: "", lessonNo: "" },
       ],
     };
     const loaded = new Map([["CS2103T", cs2103t]]);

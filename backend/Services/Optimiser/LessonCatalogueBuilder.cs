@@ -22,7 +22,9 @@ public class LessonCatalogueBuilder(INusModsClient client)
         var lessons = new List<LessonInput>();
         var skipped = new List<SkippedLesson>();
 
-        foreach (var classes in metaData.GroupBy(m => (m.ModuleCode, m.LessonType)))
+        foreach (
+            var classes in metaData.Where(m => m.LessonType.Length > 0).GroupBy(m => (m.ModuleCode, m.LessonType))
+        )
         {
             var stored = classes.First();
             var key = new LessonKey { ModuleCode = stored.ModuleCode, LessonType = stored.LessonType };

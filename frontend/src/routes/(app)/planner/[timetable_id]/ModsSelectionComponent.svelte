@@ -1,5 +1,6 @@
 <script lang="ts">
   import SearchBar from "#lib/components/SearchBar.svelte";
+  import ModuleTotals from "./ModuleTotals.svelte";
   import SelectedModuleList from "./SelectedModuleList.svelte";
   import { currentlySelectedMods } from "#lib/shared/shared.svelte.js";
   import ImportFromNusModsButton from "#lib/components/Buttons/ImportFromNusModsButton.svelte";
@@ -22,21 +23,20 @@
     user_favourite_color,
   }: ModsSelectionComponentProps = $props();
 
-  const moduleCount = $derived(
-    new Set(
-      $currentlySelectedMods
-        .find((x) => x.id === timetable_id)
-        ?.metaData.map((m) => m.moduleCode),
-    ).size,
+  const metaData = $derived(
+    $currentlySelectedMods.find((x) => x.id === timetable_id)?.metaData ?? [],
   );
   const room = getRoomView();
 </script>
 
 <section aria-labelledby="your-modules" class="flex flex-col gap-2">
-  <h2 id="your-modules" class="flex items-baseline justify-between pt-2">
+  <h2
+    id="your-modules"
+    class="flex flex-wrap items-baseline justify-between gap-x-2 pt-2"
+  >
     <span class="font-semibold">Your modules</span>
-    {#if moduleCount > 0}
-      <span class="text-xs text-base-content/80">{moduleCount}</span>
+    {#if metaData.length > 0}
+      <ModuleTotals {metaData} {acadYear} />
     {/if}
   </h2>
 
@@ -50,7 +50,7 @@
     />
   {/if}
 
-  {#if moduleCount > 0}
+  {#if metaData.length > 0}
     <SelectedModuleList {timetable_name} {acadYear} {timetable_id} />
   {:else}
     <p class="my-2 text-center text-sm text-base-content/80">No modules yet.</p>

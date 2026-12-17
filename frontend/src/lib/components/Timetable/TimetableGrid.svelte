@@ -13,7 +13,7 @@
   import PersonBlob from "#lib/components/Profile/PersonBlob.svelte";
   import { notify } from "#lib/stores/toasts.js";
   import { layoutDay } from "#lib/timetable/layout.js";
-  import { slotOf } from "#lib/timetable/slots.js";
+  import { hasClass, slotOf } from "#lib/timetable/slots.js";
   import { movedKey } from "#lib/timetable/better_fit.js";
   import {
     keepFree,
@@ -209,7 +209,7 @@
       !loadingModules &&
       failedModules.length === 0 &&
       !$chooseModState.lessonType &&
-      visibleTimetables.every((t) => t.metaData.length > 0)
+      visibleTimetables.every((t) => t.metaData.some(hasClass))
       ? lunchesTogether(lessons)
       : new Map<number, { start: number; end: number }>(),
   );

@@ -6,15 +6,18 @@
     grid_colour_mode,
   } from "#lib/shared/shared.svelte.js";
   import { getRoomView } from "#lib/timetable/room_context.js";
+  import { hasClass } from "#lib/timetable/slots.js";
   import { semesterLessons } from "#lib/timetable/week.js";
   import { getFullModInfo } from "#lib/utils/fetch_from_cache.js";
   import {
     isTaught,
     saveModules,
     withClasses,
+    withFirstClasses,
     withoutModule,
     withTeaching,
   } from "#lib/timetable/modules.js";
+  import type { RawLesson } from "#lib/types/modules.js";
   import { notify } from "#lib/stores/toasts.js";
   import { displayName } from "#lib/utils/formatting_utils.js";
 
@@ -42,6 +45,16 @@
   const room = getRoomView();
 
   const teaches = (code: string) => isTaught(timetable?.metaData ?? [], code);
+
+  const listedOnly = (code: string) =>
+    !timetable?.metaData.some((m) => m.moduleCode === code && hasClass(m));
+
+  async function addClasses(moduleCode: string, lessons: readonly RawLesson[]) {
+    if (!timetable_id) return;
+    await saveModules(timetable_id, timetable_name, (metaData) =>
+      withFirstClasses(metaData, moduleCode, lessons),
+    );
+  }
 
   async function toggleTeaching(moduleCode: string) {
     const id = timetable_id;
@@ -162,19 +175,39 @@
             <div class="truncate text-xs text-base-content/80">
               {info.title}
             </div>
+            {#if listedOnly(code)}
+              {@const lessons = semesterLessons(info, timetable?.semester ?? 0)}
+              {#if lessons.length === 0}
+                <div class="text-xs text-base-content/80">
+                  No class times on NUSMods
+                </div>
+              {:else}
+                <div class="text-xs">Class times are out on NUSMods</div>
+                {#if room.canEdit}
+                  <button
+                    type="button"
+                    class="btn mt-1 btn-xs"
+                    onclick={() => addClasses(code, lessons)}
+                    >Add {code} classes</button
+                  >
+                {/if}
+              {/if}
+            {/if}
           {:catch}
             <!-- The grid already reports modules NUSMods couldn't load -->
           {/await}
         </div>
         {#if room.canEdit}
-          <button
-            type="button"
-            class="btn btn-sm {teaches(code) ? 'btn-primary' : 'btn-ghost'}"
-            aria-label="I'm a TA for {code}"
-            aria-pressed={teaches(code)}
-            title="I'm a TA for {code}"
-            onclick={() => toggleTeaching(code)}>TA</button
-          >
+          {#if !listedOnly(code)}
+            <button
+              type="button"
+              class="btn btn-sm {teaches(code) ? 'btn-primary' : 'btn-ghost'}"
+              aria-label="I'm a TA for {code}"
+              aria-pressed={teaches(code)}
+              title="I'm a TA for {code}"
+              onclick={() => toggleTeaching(code)}>TA</button
+            >
+          {/if}
           <button
             type="button"
             class="btn btn-square btn-ghost btn-sm"

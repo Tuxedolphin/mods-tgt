@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Backend.DTOs;
 using Backend.Models;
 using Backend.Services.NusMods;
@@ -67,6 +68,33 @@ public class LessonCatalogueBuilderTests
             }
         )
             lessons.Single().Options.Single().ClassNo.ShouldBe("T01");
+    }
+
+    [Fact]
+    public async Task BuildAsync_ModuleWithoutClasses_IsLeftOutQuietly()
+    {
+        var (lessons, skipped) = await new LessonCatalogueBuilder(_client).BuildAsync(
+            User,
+            [new TimetableModule { ModuleCode = "CS2101", LessonNo = "", LessonType = "" }],
+            "2026-2027",
+            1,
+            new PreferencePayload(),
+            movable: true
+        );
+
+        lessons.ShouldBeEmpty();
+        skipped.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData("", "", true)]
+    [InlineData("Tutorial", "T01", true)]
+    [InlineData("Tutorial", "", false)]
+    [InlineData("", "T01", false)]
+    public void TimetableModule_NeedsAWholeClassOrNone(string lessonType, string lessonNo, bool valid)
+    {
+        var module = new TimetableModule { ModuleCode = "CS2101", LessonType = lessonType, LessonNo = lessonNo };
+        Validator.TryValidateObject(module, new ValidationContext(module), null, true).ShouldBe(valid);
     }
 
     [Fact]

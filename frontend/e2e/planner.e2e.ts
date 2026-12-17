@@ -325,13 +325,15 @@ test("imports a full NUSMods link with hidden and class-less modules", async ({
     .fill(
       "https://nusmods.com/timetable/sem-1/share?ACC1701XC=SEC:C3&BT2101=LEC:1,TUT:5&CFG1002=&CS2040=LEC:1,LAB:2A,TUT:05&GESS1025=TUT:D45&IS1128=LEC:1&IS3103=REC:G12,LEC:1&ST2334=TUT:18,LEC:1&hidden=IS3103",
     );
-  await expect(dialog.getByText("Found 7 modules")).toBeVisible();
-  await expect(dialog.getByText(/no classes to add: CFG1002/)).toBeVisible();
+  await expect(dialog.getByText("Found 8 modules")).toBeVisible();
+  await expect(
+    dialog.getByText(/No classes in the link for CFG1002/),
+  ).toBeVisible();
   await dialog.getByLabel("Name").fill("Full import");
   await dialog.getByRole("button", { name: "Import" }).click();
 
   await expect(page).toHaveURL(/\/planner\//);
-  await expect(page.getByRole("button", { name: /^Remove / })).toHaveCount(7);
+  await expect(page.getByRole("button", { name: /^Remove / })).toHaveCount(8);
   await api(
     `/timetable/${page.url().split("/").pop()}`,
     { method: "DELETE" },

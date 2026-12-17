@@ -2,17 +2,23 @@ import { get } from "svelte/store";
 import { currentlySelectedMods } from "#lib/shared/shared.svelte.js";
 import { roomHub } from "#lib/stores/roomHub.js";
 import type { TimetableModule } from "#lib/types/db_raw_types.js";
-import type { RawLesson } from "#lib/types/modules.js";
+import type { Module, RawLesson } from "#lib/types/modules.js";
 import { distinctBy } from "#lib/utils/collections.js";
-import { includesMeeting, slotOf } from "./slots";
+import { hasClass, includesMeeting, NO_CLASS, slotOf } from "./slots";
 
-/** A module's first class of each lesson type, so a new module starts with a full set. */
+/**
+ * A module's first class of each lesson type, so a new module starts with a full set. One without
+ * classes is still added, to be listed and counted.
+ */
 export function withModule(
   metaData: readonly TimetableModule[],
   moduleCode: string,
   lessons: readonly RawLesson[],
   colour: string,
 ): TimetableModule[] {
+  if (lessons.length === 0) {
+    return [...metaData, { moduleCode, ...NO_CLASS, colour }];
+  }
   return [
     ...metaData,
     ...distinctBy(lessons, (l) => l.lessonType).map((lesson) => ({
@@ -42,6 +48,37 @@ export function withClass(
       ? { ...m, lessonNo: classNo }
       : m,
   );
+}
+
+/** Picks a first set of classes for a module added before NUSMods had any. */
+export function withFirstClasses(
+  metaData: readonly TimetableModule[],
+  moduleCode: string,
+  lessons: readonly RawLesson[],
+): TimetableModule[] {
+  const own = metaData.filter((m) => m.moduleCode === moduleCode);
+  if (own.length === 0 || own.some(hasClass)) return [...metaData];
+  return withClasses(
+    metaData,
+    moduleCode,
+    withModule([], moduleCode, lessons, own[0].colour),
+  );
+}
+
+/** How many modules are taken and taught, and the credits of those taken; null until all are known. */
+export function moduleTotals(
+  metaData: readonly TimetableModule[],
+  modules: ReadonlyMap<string, Pick<Module, "moduleCredit">>,
+): { taken: number; taught: number; credits: number | null } {
+  const codes = [...new Set(metaData.map((m) => m.moduleCode))];
+  const taken = codes.filter((code) => !isTaught(metaData, code));
+  return {
+    taken: taken.length,
+    taught: codes.length - taken.length,
+    credits: taken.every((code) => modules.has(code))
+      ? taken.reduce((sum, c) => sum + Number(modules.get(c)!.moduleCredit), 0)
+      : null,
+  };
 }
 
 export const isTaught = (

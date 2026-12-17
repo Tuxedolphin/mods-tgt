@@ -142,13 +142,13 @@ describe("readShareLink", () => {
     );
   });
 
-  it("leaves out modules without classes, and says which", () => {
+  it("keeps modules without classes, and says which", () => {
     const result = readShareLink(
       "https://nusmods.com/timetable/sem-1/share?ACC1701XC=SEC:C3&CFG1002=&IS3103=REC:G12,LEC:1&hidden=IS3103",
       "bg-sky-400",
     );
     expect(result.isOk() && result.value).toMatchObject({
-      moduleCodes: ["ACC1701XC", "IS3103"],
+      moduleCodes: ["ACC1701XC", "CFG1002", "IS3103"],
       withoutClasses: ["CFG1002"],
     });
   });

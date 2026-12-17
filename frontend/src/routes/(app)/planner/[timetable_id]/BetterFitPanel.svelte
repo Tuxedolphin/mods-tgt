@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { hasClass } from "#lib/timetable/slots.js";
   import { ArrowRight, TriangleAlert, X } from "@lucide/svelte";
   import { onMount } from "svelte";
   import DayPicker from "#lib/components/DayPicker.svelte";
@@ -54,7 +55,9 @@
   const me = $derived($currentUserInformation.userId);
   const mine = $derived(timetables.find((t) => t.profile.userId === me));
   // Classes someone teaches are fixed, so there is nothing to decide about them
-  const movable = $derived(mine?.metaData.filter((m) => !m.isTa) ?? []);
+  const movable = $derived(
+    mine?.metaData.filter((m) => !m.isTa && hasClass(m)) ?? [],
+  );
   const isGroup = $derived(timetables.length > 1);
   const profileOf = (userId: string) =>
     timetables.find((t) => t.profile.userId === userId)?.profile;

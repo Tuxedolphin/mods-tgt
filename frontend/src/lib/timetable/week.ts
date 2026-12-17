@@ -9,7 +9,7 @@ import {
   default_colour_fallback,
   module_palette,
 } from "#lib/utils/formatting_utils.js";
-import { includesMeeting, slotOf } from "./slots";
+import { hasClass, includesMeeting, slotOf } from "./slots";
 
 export const WEEKDAYS = [
   "Monday",
@@ -378,6 +378,7 @@ export function unlistedClasses(
     const module = modules.get(stored.moduleCode);
     return (
       module &&
+      hasClass(stored) &&
       !semesterLessons(module, semester).some((l) => includesMeeting(stored, l))
     );
   });

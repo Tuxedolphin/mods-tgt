@@ -1,5 +1,5 @@
 import { Err, Ok, type Result } from "ts-results-es";
-import { slotOf } from "#lib/timetable/slots.js";
+import { NO_CLASS, slotOf } from "#lib/timetable/slots.js";
 import type { TimetableModule } from "#lib/types/db_raw_types.js";
 import { DaysOfWeek } from "#lib/types/modules.js";
 import { distinctBy } from "#lib/utils/collections.js";
@@ -149,7 +149,14 @@ export function parse_mods_link(
         distinctBy(all, (c) => c.lessonType).map(
           ({ lessonType, lessonNo }) => ({ lessonType, lessonNo }),
         );
-    if (classes.length === 0) result.without_classes.push(moduleCode);
+    if (classes.length === 0) {
+      result.without_classes.push(moduleCode);
+      result.mods_info.push({
+        moduleCode,
+        ...NO_CLASS,
+        colour: user_favourite_colour,
+      });
+    }
     result.mods_info.push(
       ...classes.map((c) => ({
         ...c,
@@ -192,7 +199,7 @@ export interface ShareLinkContents {
   taCodes: string[];
   /** Modules left out because only a fresh link says which classes they mean. */
   outdated: string[];
-  /** Modules in the link that have no classes, so there is nothing to import for them. */
+  /** Modules the link gives no classes for: imported, but only to the list of modules. */
   withoutClasses: string[];
 }
 
@@ -219,11 +226,7 @@ export function readShareLink(
         "That link is in an old NUSMods format. Open it on NUSMods, press Share/Sync and copy the new link.",
       );
     }
-    return Err(
-      without_classes.length > 0
-        ? "None of the modules in that link have classes."
-        : "The link has no modules in it.",
-    );
+    return Err("The link has no modules in it.");
   }
   return Ok({
     semester: semester_no,

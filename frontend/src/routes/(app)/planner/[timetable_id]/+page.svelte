@@ -33,6 +33,7 @@
   import { canEditRoom } from "#lib/timetable/permissions.js";
   import { movedKey, withChanges } from "#lib/timetable/better_fit.js";
   import { setRoomView } from "#lib/timetable/room_context.js";
+  import { hasClass } from "#lib/timetable/slots.js";
   import { moduleColours } from "#lib/timetable/week.js";
   import ModsSelectionComponent from "./ModsSelectionComponent.svelte";
   import BetterFitPanel from "./BetterFitPanel.svelte";
@@ -212,7 +213,7 @@
       </h2>
     </div>
     <div class="flex gap-2 max-md:order-last max-md:w-full max-md:*:flex-1">
-      {#if canEdit && currentTimetableDisplay.some((t) => t.metaData.length > 0)}
+      {#if canEdit && currentTimetableDisplay.some( (t) => t.metaData.some(hasClass) )}
         <button
           type="button"
           class="btn gap-1.5"

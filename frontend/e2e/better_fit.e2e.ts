@@ -13,6 +13,12 @@ const undo = (page: Page) =>
     .getByRole("button", { name: "Undo" });
 
 async function expectAccessible(page: Page) {
+  // A dialog part-way through fading has too little contrast
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every((a) => !(a instanceof CSSTransition) || a.playState !== "running"),
+  );
   const { violations } = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag22aa"])
     .analyze();
