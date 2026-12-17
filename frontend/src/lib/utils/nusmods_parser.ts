@@ -34,6 +34,7 @@ export function parse_mods_link(
   {
     semester_no: number;
     mods_info: TimetableModule[];
+    without_classes: string[];
   },
   string
 > {
@@ -70,11 +71,17 @@ export function parse_mods_link(
   // Sample:
   // https://nusmods.com/timetable/sem-1/share?CS2030S=REC:02,LAB:12A,LEC:1&CS2040S=LAB:12,LEC:1
   const timetable_modules: TimetableModule[] = [];
+  const without_classes: string[] = [];
 
   // Sample module_classes: LAB:12,LEC:1
   for (const [module_code, module_classes] of url.searchParams) {
     // Hidden and TA modules are listed as module codes, not lessons
     if (NON_MODULE_KEYS.has(module_code)) continue;
+
+    if (!module_classes) {
+      without_classes.push(module_code);
+      continue;
+    }
 
     // TA modules use "LEC:(1,2);TUT:(3)"; keep the first class of each type
     for (const [, abbrev, lesson_no] of module_classes.matchAll(
@@ -101,6 +108,7 @@ export function parse_mods_link(
   return Ok({
     mods_info: timetable_modules,
     semester_no: sem_number,
+    without_classes,
   });
 }
 
@@ -126,6 +134,8 @@ export interface ShareLinkContents {
   semester: number;
   modules: TimetableModule[];
   moduleCodes: string[];
+  /** Modules in the link that have no classes, so there is nothing to import for them. */
+  withoutClasses: string[];
 }
 
 /**
@@ -139,18 +149,23 @@ export function readShareLink(
 ): Result<ShareLinkContents, string> {
   const parsed = parse_mods_link(link.trim(), colour);
   if (parsed.isErr()) return parsed;
-  const { semester_no, mods_info } = parsed.value;
+  const { semester_no, mods_info, without_classes } = parsed.value;
   if (semester !== undefined && semester_no !== semester) {
     return Err(
       `That link is for ${format_semester_name(semester_no)}, but this timetable is for ${format_semester_name(semester)}.`,
     );
   }
   if (mods_info.length === 0) {
-    return Err("The link has no modules in it.");
+    return Err(
+      without_classes.length > 0
+        ? "None of the modules in that link have classes."
+        : "The link has no modules in it.",
+    );
   }
   return Ok({
     semester: semester_no,
     modules: mods_info,
     moduleCodes: [...new Set(mods_info.map((m) => m.moduleCode))],
+    withoutClasses: without_classes,
   });
 }
