@@ -9,7 +9,7 @@
   import { currentUserInformation } from "$lib/shared/shared.svelte";
   import { type Profile } from "$lib/types/db_raw_types";
   import { daisy_ui_themes } from "$lib/utils/frontend_utils";
-  import { SYSTEM_THEME } from "$lib/theme/theme.svelte";
+  import { OWN_THEMES, SYSTEM_THEME } from "$lib/theme/theme.svelte";
 
   let current_user_info: Profile | undefined = $state();
   // The last saved settings, restored on leaving so an unsaved theme preview doesn't stick
@@ -70,15 +70,18 @@
       <label class="fieldset-legend" for="settings-theme">Theme</label>
       <select
         id="settings-theme"
-        class="select capitalize"
+        class="select"
         bind:value={current_user_info.defaultTheme}
         onchange={(e) => preview(e.currentTarget.value)}
       >
         <option value={SYSTEM_THEME} class="normal-case"
           >Match my device (light or dark)</option
         >
+        {#each OWN_THEMES as { value, label } (value)}
+          <option {value} class="normal-case">{label}</option>
+        {/each}
         {#each themes as theme (theme)}
-          <option value={theme}>{theme}</option>
+          <option value={theme} class="capitalize">{theme}</option>
         {/each}
       </select>
     </fieldset>

@@ -133,11 +133,11 @@
       / {lesson.moduleCode.length * CODE_GLYPH_EM}), {CODE_MAX_PX}px)"
       >{codeParts[0]}{#if codeParts[1]}<wbr />{codeParts[1]}{/if}</span
     >
-    <span class="truncate text-[10px]">
+    <span class="truncate text-[11px]">
       {LESSON_TYPE_ABBREV[lesson.lesson.lessonType] ?? lesson.lesson.lessonType}
       {lesson.lesson.classNo}
     </span>
-    <span class="hidden truncate text-[10px] @[5rem]:block">
+    <span class="hidden truncate text-[11px] @[5rem]:block">
       {lesson.lesson.venue}
     </span>
     {#if showOwner}

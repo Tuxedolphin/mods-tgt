@@ -188,7 +188,9 @@
 {/if}
 
 <!-- One row whose height doesn't change, so choosing a class doesn't push the grid down -->
-<div class="mb-2 flex min-h-8 flex-wrap items-center gap-x-2 gap-y-2 text-xs">
+<div
+  class="mb-2 flex min-h-8 items-center gap-2 text-xs max-md:flex-col max-md:items-stretch"
+>
   {#if $chooseModState.lessonType}
     <div role="status" class="flex flex-1 items-center gap-2">
       <span>
@@ -203,7 +205,7 @@
     </div>
   {:else if people.length > 1}
     <div
-      class="flex flex-wrap items-center gap-1.5"
+      class="flex min-w-0 flex-1 [scrollbar-width:thin] items-center gap-1.5 overflow-x-auto p-0.5 *:shrink-0"
       role="group"
       aria-label="Show lessons for"
     >
@@ -231,7 +233,7 @@
       {/if}
     </div>
     {#if sharedView}
-      <div class="ml-auto flex items-center gap-2">
+      <div class="ml-auto flex shrink-0 items-center gap-2">
         <span class="text-base-content/80">Colour by</span>
         <SegmentedControl
           label="Colour lessons by"
@@ -268,14 +270,17 @@
       class="grid text-xs"
       style:grid-template-columns="2.5rem {dayColumns.join(' ')}"
     >
-      <div class="sticky left-0 z-10 bg-base-100"></div>
-      {#each days as { day } (day)}
-        <div
-          class="flex h-7 items-center justify-center bg-base-200 font-display text-sm font-medium"
-        >
-          {dayName(day)}
-        </div>
-      {/each}
+      <!-- A phone's day picker already names the day -->
+      {#if !phone.current}
+        <div class="sticky left-0 z-10 bg-base-100"></div>
+        {#each days as { day } (day)}
+          <div
+            class="flex h-7 items-center justify-center bg-base-200 font-display text-sm font-medium"
+          >
+            {dayName(day)}
+          </div>
+        {/each}
+      {/if}
 
       <div
         class="sticky left-0 z-10 bg-base-100"

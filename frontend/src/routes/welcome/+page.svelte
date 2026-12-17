@@ -9,7 +9,7 @@
   import HandleField from "$lib/components/Profile/HandleField.svelte";
   import ColourPicker from "$lib/components/Profile/ColourPicker.svelte";
   import { daisy_ui_themes } from "$lib/utils/frontend_utils";
-  import { SYSTEM_THEME } from "$lib/theme/theme.svelte";
+  import { OWN_THEMES, SYSTEM_THEME } from "$lib/theme/theme.svelte";
   import RequireSession from "$lib/components/UtilityComponents/RequireSession.svelte";
   import { session } from "$lib/auth/session";
   import { onMount } from "svelte";
@@ -44,7 +44,11 @@
       const theme = current_user_info.defaultTheme;
       if (
         !theme ||
-        !(theme === SYSTEM_THEME || daisy_ui_themes.includes(theme))
+        !(
+          theme === SYSTEM_THEME ||
+          OWN_THEMES.some((own) => own.value === theme) ||
+          daisy_ui_themes.includes(theme)
+        )
       ) {
         current_user_info.defaultTheme = SYSTEM_THEME;
       }

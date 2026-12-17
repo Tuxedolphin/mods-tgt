@@ -7,6 +7,12 @@ export const SYSTEM_THEME = "system";
 export const DEFAULT_THEME = "modstgt";
 const DARK_THEME = "modstgt-night";
 
+/** The app's own themes, by the names people see. */
+export const OWN_THEMES = [
+  { value: DEFAULT_THEME, label: "Mods TGT light" },
+  { value: DARK_THEME, label: "Mods TGT dark" },
+];
+
 const prefersDark = new MediaQuery("prefers-color-scheme: dark");
 
 /** Applies a stored theme; call it from an effect so "system" follows the device as it changes. */
