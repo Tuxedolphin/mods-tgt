@@ -6,7 +6,8 @@ public record RoomInformation(
     Guid RoomId,
     IReadOnlyCollection<RoomMemberResponse> Members,
     IReadOnlyCollection<TimetableDetailedResponse> Timetables,
-    Visibility Visibility
+    Visibility Visibility,
+    IReadOnlyCollection<KeptTimeResponse> KeptTimes
 );
 
 

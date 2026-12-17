@@ -947,4 +947,80 @@ public class RoomServiceTests : IAsyncLifetime
     }
 
     private static DateTime AvatarUpdatedAt() => new(2026, 7, 14, 12, 0, 0, DateTimeKind.Utc);
+
+    // === Kept times ===
+
+    private static KeptTimeRequest Lunch(WeekDay day) =>
+        new()
+        {
+            Kind = KeptTimeKind.Lunch,
+            Label = " Lunch ",
+            Day = day,
+            Start = 720,
+            End = 780,
+        };
+
+    private async Task<(Guid RoomId, Guid EditorId, Guid ViewerId)> OpenRoomWithMembersAsync()
+    {
+        var roomId = await _context.SeedRoomAsync();
+        var (editor, viewer) = (Guid.NewGuid(), Guid.NewGuid());
+        _roomTracker.SetRoom(roomId, new RoomInit([editor], [viewer], []));
+        return (roomId, editor, viewer);
+    }
+
+    [Fact]
+    public async Task KeptTimes_AddAndRemove_ReturnWhatIsLeftInWeekOrder()
+    {
+        var (roomId, editor, _) = await OpenRoomWithMembersAsync();
+
+        var added = await _service.AddKeptTimesAsync(
+            roomId,
+            editor,
+            [Lunch(WeekDay.Friday), Lunch(WeekDay.Tuesday)]
+        );
+
+        added.Select(k => (k.Day, k.Label)).ShouldBe([(WeekDay.Tuesday, "Lunch"), (WeekDay.Friday, "Lunch")]);
+
+        (await _service.RemoveKeptTimeAsync(roomId, editor, added.First().Id)).ShouldBe([added.Last()]);
+        (await _service.RemoveKeptTimeAsync(roomId, editor, added.First().Id)).Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task KeptTimes_Viewer_CannotChangeThem()
+    {
+        var (roomId, _, viewer) = await OpenRoomWithMembersAsync();
+
+        await Should.ThrowAsync<ForbiddenException>(() =>
+            _service.AddKeptTimesAsync(roomId, viewer, [Lunch(WeekDay.Monday)])
+        );
+        await Should.ThrowAsync<ForbiddenException>(() =>
+            _service.RemoveKeptTimeAsync(roomId, viewer, Guid.NewGuid())
+        );
+    }
+
+    [Fact]
+    public async Task KeptTimes_OverTheLimit_AreRefused()
+    {
+        var (roomId, editor, _) = await OpenRoomWithMembersAsync();
+
+        await Should.ThrowAsync<BadRequestException>(() =>
+            _service.AddKeptTimesAsync(
+                roomId,
+                editor,
+                [.. Enumerable.Repeat(Lunch(WeekDay.Monday), KeptTime.MaxPerRoom + 1)]
+            )
+        );
+    }
+
+    [Fact]
+    public async Task KeptTimes_OtherRoomsTime_IsNotRemoved()
+    {
+        var (roomId, editor, _) = await OpenRoomWithMembersAsync();
+        var (otherRoom, otherEditor, _) = await OpenRoomWithMembersAsync();
+        var theirs = await _service.AddKeptTimesAsync(otherRoom, otherEditor, [Lunch(WeekDay.Monday)]);
+
+        await _service.RemoveKeptTimeAsync(roomId, editor, theirs.Single().Id);
+
+        _context.KeptTimes.Count(k => k.RoomId == otherRoom).ShouldBe(1);
+    }
 }
