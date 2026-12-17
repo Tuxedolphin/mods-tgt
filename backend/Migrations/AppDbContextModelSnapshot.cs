@@ -15,7 +15,7 @@ namespace Backend.Migrations
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
-            modelBuilder.HasAnnotation("ProductVersion", "10.0.9");
+            modelBuilder.HasAnnotation("ProductVersion", "10.0.16");
 
             modelBuilder.Entity("Backend.Models.AppUser", b =>
                 {
@@ -83,6 +83,76 @@ namespace Backend.Migrations
                         .HasDatabaseName("UserNameIndex");
 
                     b.ToTable("Users", (string)null);
+                });
+
+            modelBuilder.Entity("Backend.Models.KeptTime", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Day")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("End")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("RoomId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Start")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RoomId");
+
+                    b.ToTable("KeptTimes", (string)null);
+                });
+
+            modelBuilder.Entity("Backend.Models.OptimiserPreference", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("RoomId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Payload")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("UserId", "RoomId");
+
+                    b.HasIndex("RoomId");
+
+                    b.ToTable("OptimiserPreferences", (string)null);
+                });
+
+            modelBuilder.Entity("Backend.Models.OptimiserResult", b =>
+                {
+                    b.Property<Guid>("RoomId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PayloadJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("RoomId");
+
+                    b.ToTable("OptimiserResults", (string)null);
                 });
 
             modelBuilder.Entity("Backend.Models.Profile", b =>
@@ -288,6 +358,39 @@ namespace Backend.Migrations
                     b.ToTable("UserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("Backend.Models.KeptTime", b =>
+                {
+                    b.HasOne("Backend.Models.Room", null)
+                        .WithMany()
+                        .HasForeignKey("RoomId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Backend.Models.OptimiserPreference", b =>
+                {
+                    b.HasOne("Backend.Models.Room", null)
+                        .WithMany()
+                        .HasForeignKey("RoomId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Backend.Models.Profile", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Backend.Models.OptimiserResult", b =>
+                {
+                    b.HasOne("Backend.Models.Room", null)
+                        .WithOne()
+                        .HasForeignKey("Backend.Models.OptimiserResult", "RoomId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Backend.Models.Profile", b =>
                 {
                     b.HasOne("Backend.Models.AppUser", null)
@@ -349,16 +452,19 @@ namespace Backend.Migrations
                                 .ValueGeneratedOnAddOrUpdate();
 
                             b1.Property<string>("Colour")
-                                .IsRequired();
+                                .HasMaxLength(64);
 
                             b1.Property<string>("LessonNo")
-                                .IsRequired();
+                                .IsRequired()
+                                .HasMaxLength(64);
 
                             b1.Property<string>("LessonType")
-                                .IsRequired();
+                                .IsRequired()
+                                .HasMaxLength(64);
 
                             b1.Property<string>("ModuleCode")
-                                .IsRequired();
+                                .IsRequired()
+                                .HasMaxLength(64);
 
                             b1.HasKey("TimetableId", "__synthesizedOrdinal");
 

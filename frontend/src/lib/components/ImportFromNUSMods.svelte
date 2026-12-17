@@ -105,10 +105,8 @@
     {/if}
 
     <div class="modal-action mt-0">
-      <button
-        type="button"
-        class="btn btn-ghost"
-        onclick={() => dialog?.close()}>Cancel</button
+      <button type="button" class="btn" onclick={() => dialog?.close()}
+        >Cancel</button
       >
       <button
         type="submit"

@@ -32,12 +32,7 @@
         {@const profile = timetable.profile}
         <li class="flex flex-col gap-2 rounded-box border border-base-300 p-3">
           <div class="flex items-center gap-2">
-            <span
-              class="rounded-full p-0.5 {profile.colour ??
-                default_colour_fallback}"
-            >
-              <UserAvatarComponent user_info={profile} size={28} />
-            </span>
+            <UserAvatarComponent user_info={profile} size={32} />
             <div class="min-w-0 flex-1 leading-tight">
               <div class="truncate text-sm font-medium">
                 {displayName(profile)}
@@ -51,7 +46,7 @@
             {#if room.canEdit}
               <button
                 type="button"
-                class="btn btn-ghost btn-xs"
+                class="btn btn-ghost btn-sm"
                 aria-expanded={adding.has(timetable.id)}
                 onclick={() =>
                   adding.has(timetable.id)

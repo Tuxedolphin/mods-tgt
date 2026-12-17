@@ -81,6 +81,8 @@ const handlers = (): RoomHandlers => ({
   onTimetables: vi.fn(),
   onMembers: vi.fn(),
   onVisibility: vi.fn(),
+  onKeptTimes: vi.fn(),
+  onBetterFit: vi.fn(),
   onRemoved: vi.fn(),
   onJoinFailed: vi.fn(),
 });

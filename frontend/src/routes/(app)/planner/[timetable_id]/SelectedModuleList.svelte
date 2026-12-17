@@ -92,7 +92,7 @@
         {#if room.canEdit}
           <button
             type="button"
-            class="btn btn-circle size-5 min-h-0 btn-ghost btn-xs"
+            class="btn btn-circle size-6 min-h-0 btn-ghost btn-xs"
             aria-label="Remove {code}"
             title="Remove {code}"
             onclick={() => remove(code)}><X size={12} /></button

@@ -171,6 +171,22 @@ public class RoomHub(ILogger<RoomHub> logger, IRoomService roomService) : Hub<IR
         await SendTimetablesAsync(roomId);
     }
 
+    // === Kept times (in the joined room) ===
+
+    public async Task AddKeptTimes(IReadOnlyCollection<KeptTimeRequest> keptTimes)
+    {
+        var roomId = GetCurrentRoomId();
+        var all = await _roomService.AddKeptTimesAsync(roomId, GetUserId(), keptTimes);
+        await Clients.Group(roomId.ToString()).ReceiveKeptTimesUpdate(all);
+    }
+
+    public async Task RemoveKeptTime(Guid keptTimeId)
+    {
+        var roomId = GetCurrentRoomId();
+        var all = await _roomService.RemoveKeptTimeAsync(roomId, GetUserId(), keptTimeId);
+        await Clients.Group(roomId.ToString()).ReceiveKeptTimesUpdate(all);
+    }
+
     // === Members and visibility ===
 
     public async Task<IReadOnlyCollection<UserSearchResponse>> FindUsersByHandle(

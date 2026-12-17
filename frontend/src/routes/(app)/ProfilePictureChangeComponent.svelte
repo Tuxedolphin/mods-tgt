@@ -167,10 +167,8 @@
 
   {#if $currentUserInformation.avatarUrl && !image}
     <div class="divider"></div>
-    <button
-      class="btn btn-ghost text-error-text"
-      disabled={loading}
-      onclick={removePhoto}>Remove current photo</button
+    <button class="btn btn-error" disabled={loading} onclick={removePhoto}
+      >Remove current photo</button
     >
   {/if}
 </div>

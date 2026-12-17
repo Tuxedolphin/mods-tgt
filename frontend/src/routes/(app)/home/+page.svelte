@@ -29,15 +29,15 @@
     <!-- Short visible labels on phones; the hidden words keep the full name for screen readers -->
     <div class="flex shrink-0 gap-2">
       <ImportFromNUSMods>
-        <button class="btn btn-ghost btn-sm sm:btn-md">
+        <button class="btn btn-sm sm:btn-md">
           <Import size={20} aria-hidden="true" />
-          Import<span class="sr-only sm:not-sr-only">&nbsp;from NUSMods</span>
+          Import <span class="sr-only sm:not-sr-only">from NUSMods</span>
         </button>
       </ImportFromNUSMods>
       <CreateNewTimetableButton>
         <button class="btn btn-primary btn-sm sm:btn-md">
           <CirclePlus size={20} aria-hidden="true" />
-          New<span class="sr-only sm:not-sr-only">&nbsp;timetable</span>
+          New <span class="sr-only sm:not-sr-only">timetable</span>
         </button>
       </CreateNewTimetableButton>
     </div>
@@ -60,7 +60,7 @@
         </CreateNewTimetableButton>
         <div class="divider">OR</div>
         <ImportFromNUSMods>
-          <button class="btn btn-outline">Import from NUSMods</button>
+          <button class="btn w-full">Import from NUSMods</button>
         </ImportFromNUSMods>
       </div>
     </div>

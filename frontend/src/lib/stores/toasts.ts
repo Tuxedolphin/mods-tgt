@@ -59,8 +59,12 @@ export function resumeToasts() {
 }
 
 function show(kind: ToastKind, message: string, action?: ToastAction) {
-  // The same message twice, e.g. from two failed requests, would only push others off screen
-  if (get(toasts).some((t) => t.kind === kind && t.message === message)) {
+  // The same message twice, e.g. from two failed requests, would only push others off screen.
+  // Each action undoes something different, so those all stay
+  if (
+    !action &&
+    get(toasts).some((t) => t.kind === kind && t.message === message)
+  ) {
     return;
   }
   const id = nextId++;

@@ -85,6 +85,22 @@ public interface IRoomService
     /// <returns>False if the target is not in the room.</returns>
     Task<bool> CopyTimetableToAsync(Guid userId, Guid roomId, Guid sourceId, Guid targetId);
 
+    /// <summary>Adds times the room keeps free. Anyone who can edit may do this.</summary>
+    /// <returns>All of the room's kept times.</returns>
+    Task<IReadOnlyCollection<KeptTimeResponse>> AddKeptTimesAsync(
+        Guid roomId,
+        Guid userId,
+        IReadOnlyCollection<KeptTimeRequest> requests
+    );
+
+    /// <summary>Stops keeping a time free. Does nothing if someone already removed it.</summary>
+    /// <returns>The room's remaining kept times.</returns>
+    Task<IReadOnlyCollection<KeptTimeResponse>> RemoveKeptTimeAsync(
+        Guid roomId,
+        Guid userId,
+        Guid keptTimeId
+    );
+
     /// <summary>Changes the room's visibility. Only the owner may do this.</summary>
     /// <returns>Connections of users who can no longer view the room.</returns>
     Task<IReadOnlyCollection<string>> UpdateRoomVisibilityAsync(

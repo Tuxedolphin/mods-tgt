@@ -29,9 +29,7 @@
       >Go to your timetables</a
     >
     {#if !notFound}
-      <a class="btn btn-ghost" href={resolve("/(app)/report-issue")}
-        >Report an issue</a
-      >
+      <a class="btn" href={resolve("/(app)/report-issue")}>Report an issue</a>
     {/if}
   </div>
 </main>

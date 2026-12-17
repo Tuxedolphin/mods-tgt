@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
+using Backend.Controllers;
 using Backend.Data;
 using Backend.DTOs.Mappings;
 using Backend.Exceptions;
@@ -13,6 +14,8 @@ using Backend.Models;
 using Backend.Services.Auth;
 using Backend.Services.Email;
 using Backend.Services.Maintenance;
+using Backend.Services.NusMods;
+using Backend.Services.Optimiser;
 using Backend.Services.Profiles;
 using Backend.Services.Rooms;
 using Backend.Services.Storage;
@@ -127,6 +130,20 @@ builder.Services.AddRateLimiter(options =>
                 }
             );
         }
+    );
+
+    options.AddPolicy(
+        OptimiserController.RateLimitPolicy,
+        httpContext =>
+            RateLimitPartition.GetFixedWindowLimiter(
+                httpContext.User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "anonymous",
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = 6,
+                    Window = TimeSpan.FromMinutes(1),
+                    QueueLimit = 0,
+                }
+            )
     );
 
     void AddPerIpPolicy(string name, int perMinute) =>
@@ -263,6 +280,19 @@ builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IProfileService, ProfileService>();
 builder.Services.AddScoped<IRoomService, RoomService>();
+builder.Services.AddMemoryCache(options => options.SizeLimit = 2048);
+builder.Services.AddHttpClient<INusModsClient, NusModsClient>(client =>
+{
+    client.BaseAddress = new Uri(
+        builder.Configuration["NusMods:BaseUrl"] ?? "https://api.nusmods.com/v2/"
+    );
+    client.Timeout = TimeSpan.FromSeconds(15);
+});
+builder.Services.AddScoped<LessonCatalogueBuilder>();
+builder.Services.AddScoped<OptimiserPreferenceService>();
+builder.Services.AddScoped<OptimiserService>();
+builder.Services.AddSingleton<SolverModelBuilder>();
+builder.Services.AddSingleton<OptimiserGate>();
 builder.Services.AddSingleton<IAvatarStorage, LocalAvatarStorage>();
 builder.Services.AddSingleton<IAvatarUrlProvider, AvatarUrlProvider>();
 builder.Services.AddSingleton<IProfileResponseMapper, ProfileResponseMapper>();

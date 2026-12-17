@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Backend.Models;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -12,6 +13,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Profile> Profiles { get; set; } = null!;
     public DbSet<Room> Rooms { get; set; } = null!;
     public DbSet<RoomMember> RoomMembers { get; set; } = null!;
+    public DbSet<KeptTime> KeptTimes { get; set; } = null!;
+    public DbSet<OptimiserPreference> OptimiserPreferences { get; set; } = null!;
+    public DbSet<OptimiserResult> OptimiserResults { get; set; } = null!;
     public DbSet<RefreshToken> RefreshTokens { get; set; } = null!;
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
@@ -92,6 +96,49 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             .HasOne<Profile>()
             .WithMany()
             .HasForeignKey(m => m.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // ==== Kept times ====
+        modelBuilder.Entity<KeptTime>().ToTable("KeptTimes");
+        modelBuilder.Entity<KeptTime>().Property(k => k.Kind).HasConversion<string>();
+        modelBuilder.Entity<KeptTime>().Property(k => k.Day).HasConversion<string>();
+        modelBuilder
+            .Entity<KeptTime>()
+            .HasOne<Room>()
+            .WithMany()
+            .HasForeignKey(k => k.RoomId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // ==== Optimiser ====
+        modelBuilder.Entity<OptimiserPreference>().ToTable("OptimiserPreferences");
+        modelBuilder.Entity<OptimiserPreference>().HasKey(p => new { p.UserId, p.RoomId });
+        modelBuilder
+            .Entity<OptimiserPreference>()
+            .Property(p => p.Payload)
+            .HasConversion(
+                p => JsonSerializer.Serialize(p, JsonSerializerOptions.Default),
+                json => JsonSerializer.Deserialize<PreferencePayload>(json, JsonSerializerOptions.Default)!
+            );
+        modelBuilder
+            .Entity<OptimiserPreference>()
+            .HasOne<Profile>()
+            .WithMany()
+            .HasForeignKey(p => p.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+        modelBuilder
+            .Entity<OptimiserPreference>()
+            .HasOne<Room>()
+            .WithMany()
+            .HasForeignKey(p => p.RoomId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<OptimiserResult>().ToTable("OptimiserResults");
+        modelBuilder.Entity<OptimiserResult>().HasKey(r => r.RoomId);
+        modelBuilder
+            .Entity<OptimiserResult>()
+            .HasOne<Room>()
+            .WithOne()
+            .HasForeignKey<OptimiserResult>(r => r.RoomId)
             .OnDelete(DeleteBehavior.Cascade);
     }
 }

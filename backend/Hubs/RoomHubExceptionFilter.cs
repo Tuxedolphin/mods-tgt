@@ -55,6 +55,13 @@ public sealed class RoomHubExceptionFilter(ILogger<RoomHubExceptionFilter> logge
 
     private static void Validate(object? argument)
     {
+        if (argument is IEnumerable<object> list)
+        {
+            foreach (var item in list)
+                Validate(item);
+            return;
+        }
+
         if (argument is null || argument.GetType().Namespace != DtoNamespace)
             return;
 
