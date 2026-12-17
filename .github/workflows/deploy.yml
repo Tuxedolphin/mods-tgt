@@ -32,18 +32,19 @@ jobs:
       - name: Build
         run: dotnet build --no-restore backend/Backend.csproj && dotnet build --no-restore backend.tests/Backend.Tests.csproj
       - name: Publish
-        run: dotnet publish -c Release backend/Backend.csproj
+        # For the server's platform only: the solver ships native libraries for every one, 800 MB in all
+        run: dotnet publish -c Release -r linux-x64 --self-contained false -o ./publish backend/Backend.csproj
       - name: Upload Build Artifacts
         uses: actions/upload-artifact@v4
         with:
           name: dotnet-app-artifacts
-          path: ./backend/bin/Release/net10.0/publish/
+          path: ./publish/
           retention-days: 7
       - name: rsync deployments
         uses: burnett01/rsync-deployments@v9
         with:
           switches: -avzr --delete
-          path: ./backend/bin/Release/net10.0/publish/
+          path: ./publish/
           remote_path: ${{ secrets.REMOTE_PATH }} # ex: /var/www/html/
           remote_host: ${{ secrets.REMOTE_HOST }} # ex: example.com
           remote_port: ${{ secrets.REMOTE_PORT }} # ex: 22
