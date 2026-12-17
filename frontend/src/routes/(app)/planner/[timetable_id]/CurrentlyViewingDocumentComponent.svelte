@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { displayName } from "$lib/utils/formatting_utils";
   import UserAvatarComponent from "$lib/components/Profile/UserAvatarComponent.svelte";
   import { currentUserInformation } from "$lib/shared/shared.svelte";
   import type { RoomProfile } from "$lib/types/db_raw_types";
@@ -21,7 +22,7 @@
 {#if currently_online.length > 0}
   <div class="flex -space-x-2" role="group" aria-label="Also here now">
     {#each currently_online.slice(0, MAX_SHOWN) as profile (profile.userId)}
-      <span title={profile.username ?? profile.handle ?? ""}>
+      <span title={displayName(profile, undefined, "")}>
         <UserAvatarComponent user_info={profile} />
       </span>
     {/each}

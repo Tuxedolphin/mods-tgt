@@ -51,6 +51,36 @@ pnpm dev
 
 Frontend runs at `http://localhost:5173`.
 
+**Where things live** (in `frontend/src/lib/`)
+
+| Path                                   | What it holds                                                                                                                                              |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `timetable/week.ts`                    | Turns everyone's timetables into grid lessons: merges shared classes, picks colours, and holds the grid's sizing constants                                 |
+| `timetable/layout.ts`                  | Places clashing lessons side by side within a day                                                                                                          |
+| `timetable/modules.ts`                 | Adding, removing and switching classes, and `saveModules`, the one path that sends those edits to the room                                                 |
+| `timetable/kept_times.ts`              | Times the whole room keeps free (lunch, study, a day off) and which classes run into them                                                                  |
+| `timetable/better_fit.ts`              | Previewing, applying and undoing a suggestion from the optimiser; applying goes through `saveModules` like any other edit                                  |
+| `timetable/room_context.ts`            | What the open planner works out once (whether you can edit, module colours) for the components inside it                                                   |
+| `stores/roomHub.ts`                    | The SignalR connection to a room: live edits, members and presence                                                                                         |
+| `stores/toasts.ts`                     | Notifications. Errors stay until dismissed; others pause while hovered and can carry an action such as Undo                                                |
+| `shared/`                              | App-wide state (the signed-in profile, the open timetable) and `timetableList`, which reloads when `refreshTimetableLists()` is called                     |
+| `utils/fetch_from_cache.ts`            | NUSMods data, kept for a day in Cache Storage                                                                                                              |
+| `utils/module_search.ts`               | Ranked module search                                                                                                                                       |
+| `theme/`                               | Applies the saved theme, including "Match my device"                                                                                                       |
+| `components/Profile/PersonBlob.svelte` | The blob that stands for someone without a photo; its shape and face come from their user ID, its colour from their profile. `BlobHuddle` lines several up |
+| `components/SegmentedControl.svelte`   | One choice out of a few, such as Colour by or the phone's day picker                                                                                       |
+
+The app's look comes from its logo and lives in `frontend/src/routes/layout.css`: the `modstgt` and `modstgt-night`
+themes, the palette behind people's and modules' colours, and the four button roles.
+
+**Finding a better fit** (in `backend/Services/Optimiser/`)
+
+`OptimiserService` gathers an open room's timetables, kept times and preferences, and `SolverModelBuilder` picks a class
+for every lesson with [OR-Tools' CP-SAT solver](https://developers.google.com/optimization/cp/cp_solver). Clashes, kept
+times and days off are heavy penalties rather than rules, so there is always an answer, and it lists what it couldn't
+avoid. The server only suggests; the planner applies a suggestion as ordinary edits. One search runs at a time, for at
+most about six seconds. Set `NusMods__BaseUrl` to read module data from somewhere other than the live API.
+
 ---
 
 ## Checks and tests
@@ -63,13 +93,13 @@ dotnet test backend.tests
 
 Frontend, from `frontend/`:
 
-| Command | What it runs |
-|---|---|
-| `pnpm check` | Type checking (`svelte-check`) |
-| `pnpm lint` | oxlint and Prettier |
-| `pnpm format` | Prettier and oxlint fixes |
+| Command          | What it runs                                                      |
+| ---------------- | ----------------------------------------------------------------- |
+| `pnpm check`     | Type checking (`svelte-check`)                                    |
+| `pnpm lint`      | oxlint and Prettier                                               |
+| `pnpm format`    | Prettier and oxlint fixes                                         |
 | `pnpm test:unit` | Vitest unit and component tests (component tests run in Chromium) |
-| `pnpm test:e2e` | Playwright end-to-end tests |
+| `pnpm test:e2e`  | Playwright end-to-end tests                                       |
 
 The end-to-end tests start their own backend on port 5299 (with a throwaway database in `frontend/e2e/.data`) and frontend on port 4199, so they don't touch your dev servers or data. NUSMods responses come from `frontend/e2e/fixtures`. Run `pnpm exec playwright install chromium` once before the first run.
 

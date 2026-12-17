@@ -11,12 +11,15 @@ import {
 import { sendToLogin, currentUserInformation } from "$lib/shared/shared.svelte";
 import type {
   AuthResponse,
+  FitPreferences,
   HandleAvailabilityResponse,
   Profile,
   RegisterResponse,
   SharedTimetableSummaryResponse,
+  SolveFocus,
+  SolveResponse,
+  SolveScope,
   TimetablePostTemplate,
-  TimetableResponse,
   TimetableSummaryResponse,
 } from "../types/db_raw_types";
 
@@ -169,6 +172,23 @@ export function update_user_preferences(profile: Profile) {
   );
 }
 
+/**
+ * Saves the name and handle, then the colour and theme, and refreshes the cached profile either
+ * way. The first part failing is an error; a failed second part comes back as `preferencesError`,
+ * since the account is usable without it.
+ */
+export async function save_profile(
+  profile: Profile,
+): Promise<Result<{ preferencesError?: string }, string>> {
+  const saved = await update_user_profile(profile);
+  if (saved.isErr()) return saved;
+  const preferences = await update_user_preferences(profile);
+  await get_user_info();
+  return Ok({
+    preferencesError: preferences.isErr() ? preferences.error : undefined,
+  });
+}
+
 export function update_user_profile_photo(image: Blob) {
   const body = new FormData();
   body.append("file", image);
@@ -212,30 +232,13 @@ export function get_shared_timetables(): Promise<
   );
 }
 
-export function create_empty_timetable(
-  name: string,
-  semester: number,
-  academic_year: string,
+/** Creates a timetable, with its modules if given, in one request. */
+export function create_timetable(
+  json: TimetablePostTemplate,
 ): Promise<Result<TimetableSummaryResponse, string>> {
-  const json: TimetablePostTemplate = {
-    academicYear: academic_year,
-    metaData: [],
-    name,
-    semester,
-  };
   return attempt(
     () => api.post("timetable", { json }).json<TimetableSummaryResponse>(),
     "Couldn't create the timetable.",
-  );
-}
-
-export function put_timetable_by_id(
-  timetable_id: string,
-  timetable: TimetableResponse,
-) {
-  return attempt(
-    () => api.put(`timetable/${timetable_id}`, { json: timetable }),
-    "Couldn't save the timetable.",
   );
 }
 
@@ -250,5 +253,53 @@ export function delete_timetable_by_id(timetable_id: string) {
   return attempt(
     () => api.delete(`timetable/${timetable_id}`),
     "Couldn't delete the timetable.",
+  );
+}
+
+/** The user's own preferences for a room, or null if they never set any. */
+export function get_fit_preferences(
+  room_id: string,
+): Promise<Result<FitPreferences | null, string>> {
+  return attempt(async () => {
+    const response = await api.get(`optimiser/room/${room_id}/preferences`);
+    return response.status === 204
+      ? null
+      : await response.json<FitPreferences>();
+  }, "Couldn't load your preferences.");
+}
+
+export function save_fit_preferences(room_id: string, json: FitPreferences) {
+  return attempt(
+    () => api.put(`optimiser/room/${room_id}/preferences`, { json }),
+    "Couldn't save your preferences. Please try again.",
+  );
+}
+
+export function solve_better_fit(
+  room_id: string,
+  json: { scope: SolveScope; focus: SolveFocus },
+  signal: AbortSignal,
+): Promise<Result<SolveResponse, string>> {
+  return attempt(
+    () =>
+      // It may have to wait its turn behind someone else's search
+      api
+        .post(`optimiser/room/${room_id}/solve`, {
+          json,
+          signal,
+          timeout: 60_000,
+        })
+        .json<SolveResponse>(),
+    "Couldn't find a better fit just now. Please try again.",
+  );
+}
+
+/** The latest suggestion anyone made for everyone in the room. */
+export function get_better_fit(
+  room_id: string,
+): Promise<Result<SolveResponse, string>> {
+  return attempt(
+    () => api.get(`optimiser/room/${room_id}/result`).json<SolveResponse>(),
+    "Couldn't load the suggestion.",
   );
 }

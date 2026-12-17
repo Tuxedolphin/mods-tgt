@@ -3,7 +3,7 @@
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
   import GenericDialog from "$lib/components/GenericDialog.svelte";
-  import { create_empty_timetable } from "$lib/utils/db_operations";
+  import { create_timetable } from "$lib/utils/db_operations";
   import {
     format_AY_name,
     format_semester_name,
@@ -32,11 +32,12 @@
     if (busy) return;
     busy = true;
     error = "";
-    const created = await create_empty_timetable(
-      name.trim(),
+    const created = await create_timetable({
+      name: name.trim(),
       semester,
       academicYear,
-    );
+      metaData: [],
+    });
     busy = false;
     if (created.isErr()) {
       error = created.error;
@@ -96,10 +97,8 @@
     {/if}
 
     <div class="modal-action mt-0">
-      <button
-        type="button"
-        class="btn btn-ghost"
-        onclick={() => dialog?.close()}>Cancel</button
+      <button type="button" class="btn" onclick={() => dialog?.close()}
+        >Cancel</button
       >
       <button type="submit" class="btn btn-primary" disabled={busy}>
         {#if busy}<span class="loading loading-xs loading-spinner"></span>{/if}

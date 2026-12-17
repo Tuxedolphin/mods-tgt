@@ -83,7 +83,9 @@ test("a shared planner with the module search open has no serious accessibility 
   ).toEqual([]);
 });
 
-test("dark mode keeps text readable", async ({ page }) => {
+test("dark mode and the app's own themes keep text readable", async ({
+  page,
+}) => {
   await logIn(page);
   const useTheme = async (theme: string) => {
     await page.goto("/settings");
@@ -92,20 +94,23 @@ test("dark mode keeps text readable", async ({ page }) => {
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
   };
 
-  await useTheme("dark");
   try {
-    for (const path of [
-      "/home",
-      "/me",
-      "/support",
-      `/planner/${state().crowdedId}`,
-    ]) {
-      await page.goto(path);
-      await page.waitForLoadState("networkidle");
-      const { violations } = await new AxeBuilder({ page })
-        .withRules(["color-contrast"])
-        .analyze();
-      expect(violations, path).toEqual([]);
+    for (const theme of ["dark", "modstgt", "modstgt-night"]) {
+      await useTheme(theme);
+      for (const path of [
+        "/home",
+        "/me",
+        "/support",
+        `/planner/${state().crowdedId}`,
+        `/planner/${state().sharedId}`,
+      ]) {
+        await page.goto(path);
+        await page.waitForLoadState("networkidle");
+        const { violations } = await new AxeBuilder({ page })
+          .withRules(["color-contrast"])
+          .analyze();
+        expect(violations, `${theme} ${path}`).toEqual([]);
+      }
     }
   } finally {
     await useTheme("winter");

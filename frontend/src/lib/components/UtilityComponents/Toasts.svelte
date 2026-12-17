@@ -55,7 +55,7 @@
     {/if}
     <button
       type="button"
-      class="btn btn-circle btn-ghost btn-xs"
+      class="btn btn-circle btn-ghost btn-sm"
       aria-label="Dismiss notification"
       onclick={() => dismissToast(toast.id)}
     >

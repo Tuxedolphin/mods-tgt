@@ -20,8 +20,22 @@ export const WEEKDAYS = [
 
 export type ColourMode = "module" | "person";
 
-/** Drawn behind a class several people share when colouring by person; a strip of their colours tops it. */
-export const SHARED_LESSON_COLOUR = "bg-zinc-100";
+/** Paper, drawn behind a class several people share when colouring by person; their blobs say who. */
+export const SHARED_LESSON_COLOUR = "bg-white";
+
+/** Height of one hour in the grid and its loading skeleton. */
+export const HOUR_HEIGHT_REM = 4.5;
+
+// A module code is scaled to fit its block on one line, between these sizes. The glyph width is the
+// widest average across every NUSMods code in the display font; the padding is the block's border and inset
+export const CODE_GLYPH_EM = 0.67;
+export const CODE_MIN_PX = 8.5;
+export const CODE_MAX_PX = 12;
+export const BLOCK_PADDING_PX = 12;
+
+/** Narrowest lesson column that still fits a seven-character code at the smallest size; longer codes wrap. */
+export const MIN_LESSON_REM =
+  (7 * CODE_GLYPH_EM * CODE_MIN_PX + BLOCK_PADDING_PX) / 16;
 
 export interface LessonOwner {
   timetableId: string;
@@ -50,6 +64,10 @@ export interface GridLesson {
 export function toMinutes(time: string): number {
   return Number(time.slice(0, 2)) * 60 + Number(time.slice(2, 4));
 }
+
+/** Minutes from midnight as 24-hour time. */
+export const clock = (minutes: number): string =>
+  `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 
 /**
  * One colour per module across a room, by the order modules appear so they stay stable as
@@ -197,8 +215,10 @@ function semesterLessons(
 const DEFAULT_START_HOUR = 8;
 const DEFAULT_END_HOUR = 18;
 
-/** Hours to draw: a normal school day, stretched to fit any earlier or later lesson. */
-export function visibleHours(lessons: readonly GridLesson[]): {
+/** Hours to draw: a normal school day, stretched to fit anything earlier or later. */
+export function visibleHours(
+  lessons: readonly Pick<GridLesson, "start" | "end">[],
+): {
   start: number;
   end: number;
 } {
@@ -211,7 +231,37 @@ export function visibleHours(lessons: readonly GridLesson[]): {
   return { start, end };
 }
 
+const LUNCH_START = 11 * 60;
+const LUNCH_END = 14 * 60;
+const MIN_LUNCH = 60;
+
+/**
+ * The longest stretch around lunch when nobody has a lesson, per day. Days without lessons are
+ * left out: nobody is on campus to eat with.
+ */
+export function lunchesTogether(
+  lessons: readonly GridLesson[],
+): Map<number, { start: number; end: number }> {
+  const lunches = new Map<number, { start: number; end: number }>();
+  for (const day of new Set(lessons.map((l) => l.day))) {
+    const busy = lessons
+      .filter((l) => l.day === day)
+      .sort((a, b) => a.start - b.start);
+    let free = LUNCH_START;
+    let best = { start: 0, end: 0 };
+    for (const next of [...busy, { start: LUNCH_END, end: LUNCH_END }]) {
+      const end = Math.min(next.start, LUNCH_END);
+      if (end - free > best.end - best.start) best = { start: free, end };
+      free = Math.max(free, next.end);
+    }
+    if (best.end - best.start >= MIN_LUNCH) lunches.set(day, best);
+  }
+  return lunches;
+}
+
 /** Monday to Friday, plus Saturday when something is on. */
-export function visibleDays(lessons: readonly GridLesson[]): number {
+export function visibleDays(
+  lessons: readonly Pick<GridLesson, "day">[],
+): number {
   return lessons.some((l) => l.day === 5) ? 6 : 5;
 }

@@ -14,6 +14,12 @@ public interface IRoomHubClient
 
     Task ReceiveRoomVisibilityUpdate(Visibility visibility);
 
+    /// <summary>The times the room keeps free changed. Carries all of them.</summary>
+    Task ReceiveKeptTimesUpdate(IReadOnlyCollection<KeptTimeResponse> keptTimes);
+
+    /// <summary>Someone found a suggestion for everyone, ready to fetch from the optimiser endpoint.</summary>
+    Task ReceiveBetterFit(Guid requestedBy);
+
     /// <summary>
     /// This connection lost access to the room (removed by a member, or the room was made
     /// restricted) and has been taken out of it.

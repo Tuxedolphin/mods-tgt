@@ -73,9 +73,7 @@
   }
 </script>
 
-<button class="btn w-full btn-primary" onclick={open}
-  >Copy from another timetable</button
->
+<button class="btn w-full" onclick={open}>Copy from another timetable</button>
 
 <GenericDialog bind:dialog label="Copy from another timetable">
   <h3 class="text-lg font-bold">Copy from another timetable</h3>
@@ -113,10 +111,8 @@
       </div>
     {/if}
     <div class="modal-action mt-0">
-      <button
-        type="button"
-        class="btn btn-ghost"
-        onclick={() => dialog?.close()}>Cancel</button
+      <button type="button" class="btn" onclick={() => dialog?.close()}
+        >Cancel</button
       >
       <button
         type="submit"

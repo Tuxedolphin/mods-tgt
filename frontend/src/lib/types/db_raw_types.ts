@@ -61,6 +61,81 @@ export interface RoomInformation {
   members: RoomProfile[];
   timetables: TimetableDetailedResponse[];
   visibility: RoomVisibility;
+  keptTimes: KeptTime[];
+}
+
+export type WeekDay =
+  | "monday"
+  | "tuesday"
+  | "wednesday"
+  | "thursday"
+  | "friday"
+  | "saturday"
+  | "sunday";
+
+export type KeptTimeKind = "lunch" | "study" | "activity" | "dayOff" | "other";
+
+/** Time the whole room wants free of classes; `start` and `end` are minutes from midnight. */
+export interface KeptTime {
+  id: string;
+  kind: KeptTimeKind;
+  label: string;
+  day: WeekDay;
+  start: number;
+  end: number;
+}
+
+export interface LessonKey {
+  moduleCode: string;
+  lessonType: string;
+}
+
+/** What someone wants from a better-fitting timetable; times are minutes from midnight. */
+export interface FitPreferences {
+  earliestStart: number | null;
+  latestEnd: number | null;
+  daysOff: WeekDay[];
+  lunchBreak: boolean;
+  compactDays: boolean;
+  fewerCampusDays: boolean;
+  maxConsecutiveHours: number | null;
+  pinned: LessonKey[];
+  recorded: LessonKey[];
+}
+
+export type SolveScope = "me" | "everyone";
+export type SolveFocus = "balanced" | "together";
+
+export interface LessonChange extends LessonKey {
+  userId: string;
+  timetableId: string;
+  from: string;
+  to: string;
+}
+
+export interface SolutionIssue extends LessonKey {
+  kind: "clash" | "keptTime" | "dayOff" | "tooEarly" | "tooLate";
+  userId: string;
+  detail: string | null;
+}
+
+export interface SolveResponse {
+  scope: SolveScope;
+  requestedBy: string;
+  createdAt: string;
+  sharedBefore: number;
+  solutions: {
+    sharedClasses: (LessonKey & { classNo: string; userIds: string[] })[];
+    changes: LessonChange[];
+    issues: SolutionIssue[];
+  }[];
+  skipped: (LessonKey & { userId: string })[];
+  withoutPreferences: string[];
+  /** What it was worked out from; see `isOutdated`. */
+  basedOn: {
+    timetables: Record<string, (LessonKey & { classNo: string })[]>;
+    keptTimes: string[];
+  };
 }
 
 export interface TimetableDetailedResponse extends TimetableResponse {
@@ -78,5 +153,5 @@ export interface TimetablePostTemplate {
   name: string;
   semester: number;
   academicYear: string;
-  metaData: never[];
+  metaData: TimetableModule[];
 }

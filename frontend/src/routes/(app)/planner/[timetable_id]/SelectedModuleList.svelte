@@ -5,20 +5,16 @@
     currentUserInformation,
     grid_colour_mode,
   } from "$lib/shared/shared.svelte";
-  import { canEditRoom } from "$lib/timetable/permissions";
-  import { moduleColours } from "$lib/timetable/week";
-  import type { RoomProfile, RoomVisibility } from "$lib/types/db_raw_types";
+  import { getRoomView } from "$lib/timetable/room_context";
   import { getFullModInfo } from "$lib/utils/fetch_from_cache";
   import { saveModules, withoutModule } from "$lib/timetable/modules";
   import { notify } from "$lib/stores/toasts";
+  import { displayName } from "$lib/utils/formatting_utils";
 
   interface SelectedModuleListProps {
     acadYear: string;
-    semester: number;
     timetable_id: string | undefined;
     timetable_name: string;
-    room_profiles: RoomProfile[];
-    visibility: RoomVisibility;
     /** Codes only, as chips: for other people's timetables below the grid. */
     compact?: boolean;
   }
@@ -26,30 +22,17 @@
   const {
     timetable_id,
     acadYear,
-    semester,
     timetable_name,
-    room_profiles,
-    visibility,
     compact = false,
   }: SelectedModuleListProps = $props();
 
   const timetable = $derived(
     $currentlySelectedMods.find((x) => x.id === timetable_id),
   );
-  // The same colours as the grid, which colours modules across the whole room
-  const colours = $derived(
-    moduleColours(
-      $currentlySelectedMods.filter(
-        (t) => t.academicYear === acadYear && t.semester === semester,
-      ),
-    ),
-  );
   const moduleCodes = $derived([
     ...new Set(timetable?.metaData.map((m) => m.moduleCode)),
   ]);
-  const canEdit = $derived(
-    canEditRoom(visibility, room_profiles, $currentUserInformation.userId),
-  );
+  const room = getRoomView();
 
   // One tap removes a module, possibly from a friend's timetable, so it can be taken back
   async function remove(moduleCode: string) {
@@ -62,7 +45,7 @@
     const owner =
       timetable.profile.userId === $currentUserInformation.userId
         ? "your"
-        : `${timetable.profile.username ?? timetable.profile.handle ?? "their"}'s`;
+        : `${displayName(timetable.profile, undefined, "their")}'s`;
     const saved = await saveModules(id, timetable_name, (metaData) =>
       withoutModule(metaData, moduleCode),
     );
@@ -82,7 +65,7 @@
 {#snippet swatch(code: string)}
   {#if timetable && $grid_colour_mode === "module"}
     <span
-      class="size-3 shrink-0 rounded-sm ring-1 ring-neutral-900/20 {colours.get(
+      class="size-3 shrink-0 rounded-sm ring-1 ring-neutral-900/20 {room.colours.get(
         code,
       )}"
       aria-hidden="true"
@@ -94,7 +77,7 @@
   <ul class="flex flex-wrap gap-1.5">
     {#each moduleCodes as code (code)}
       <li
-        class="badge gap-1.5 badge-outline font-medium {canEdit
+        class="badge gap-1.5 badge-outline font-medium {room.canEdit
           ? 'pr-0.5'
           : ''}"
       >
@@ -106,10 +89,10 @@
         {:catch}
           {code}
         {/await}
-        {#if canEdit}
+        {#if room.canEdit}
           <button
             type="button"
-            class="btn btn-circle size-5 min-h-0 btn-ghost btn-xs"
+            class="btn btn-circle size-6 min-h-0 btn-ghost btn-xs"
             aria-label="Remove {code}"
             title="Remove {code}"
             onclick={() => remove(code)}><X size={12} /></button
@@ -135,7 +118,7 @@
             <!-- The grid already reports modules NUSMods couldn't load -->
           {/await}
         </div>
-        {#if canEdit}
+        {#if room.canEdit}
           <button
             type="button"
             class="btn btn-square btn-ghost btn-sm"

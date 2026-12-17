@@ -4,14 +4,8 @@
   import { resolve } from "$app/paths";
   import GenericDialog from "$lib/components/GenericDialog.svelte";
   import NusModsLinkField from "$lib/components/NusModsLinkField.svelte";
-  import {
-    currentUserInformation,
-    refreshTimetableLists,
-  } from "$lib/shared/shared.svelte";
-  import {
-    create_empty_timetable,
-    put_timetable_by_id,
-  } from "$lib/utils/db_operations";
+  import { currentUserInformation } from "$lib/shared/shared.svelte";
+  import { create_timetable } from "$lib/utils/db_operations";
   import {
     default_colour_fallback,
     format_AY_name,
@@ -51,34 +45,20 @@
     busy = true;
     error = "";
     try {
-      const created = await create_empty_timetable(
-        name.trim(),
+      const created = await create_timetable({
+        name: name.trim(),
         semester,
         academicYear,
-      );
+        metaData: modules,
+      });
       if (created.isErr()) {
         error = created.error;
-        return;
-      }
-      const timetable = created.value;
-      const imported = await put_timetable_by_id(timetable.id, {
-        academicYear,
-        createdAt: timetable.createdAt,
-        id: timetable.id,
-        name: timetable.name,
-        metaData: modules,
-        semester,
-      });
-      if (imported.isErr()) {
-        // The empty timetable exists already, so show it in the list
-        refreshTimetableLists();
-        error = `The timetable was created, but its modules couldn't be added: ${imported.error}`;
         return;
       }
       dialog?.close();
       await goto(
         resolve("/(app)/planner/[timetable_id]", {
-          timetable_id: timetable.id,
+          timetable_id: created.value.id,
         }),
       );
     } finally {
@@ -125,10 +105,8 @@
     {/if}
 
     <div class="modal-action mt-0">
-      <button
-        type="button"
-        class="btn btn-ghost"
-        onclick={() => dialog?.close()}>Cancel</button
+      <button type="button" class="btn" onclick={() => dialog?.close()}
+        >Cancel</button
       >
       <button
         type="submit"

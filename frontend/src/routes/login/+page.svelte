@@ -6,7 +6,7 @@
 <svelte:head><title>Log in · Mods Together</title></svelte:head>
 
 <ModTogetherHero>
-  <div class="alert alert-soft text-sm alert-warning text-base-content">
+  <div class="alert alert-soft text-sm alert-warning">
     Mods Together is in beta, so keep your own copy of anything important, such
     as a NUSMods link.
   </div>

@@ -52,7 +52,7 @@
 
     <div role="alert">
       {#if errorMessage}
-        <p class="alert alert-soft text-sm alert-error text-base-content">
+        <p class="alert alert-soft text-sm alert-error">
           {errorMessage}
         </p>
       {/if}
@@ -89,12 +89,9 @@
     ></LoginButton>
   </fieldset>
 </form>
-<div>
-  <a class="underline" href={resolve("/forgot-password")}>Forgot password?</a>
-</div>
-
-<div>
-  Don't have an account yet? <a class="underline" href={resolve("/register")}
-    >Register here</a
+<div class="mt-3 flex flex-col gap-2">
+  <a class="btn" href={resolve("/register")}>Create an account</a>
+  <a class="btn btn-ghost" href={resolve("/forgot-password")}
+    >Forgot password?</a
   >
 </div>

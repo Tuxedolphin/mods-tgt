@@ -125,7 +125,13 @@ public class RoomService(
             return null;
         }
 
-        return new RoomInformation(roomId, members, timetables, visibility);
+        return new RoomInformation(
+            roomId,
+            members,
+            timetables,
+            visibility,
+            await GetKeptTimesAsync(roomId)
+        );
     }
 
     public async Task<IReadOnlyCollection<RoomMemberResponse>?> GetRoomMembersAsync(
@@ -326,6 +332,75 @@ public class RoomService(
             targetId,
             new UpdateTimetableRequest { Name = target.Name, MetaData = [.. modules] }
         );
+    }
+
+    // === Kept times ===
+
+    public async Task<IReadOnlyCollection<KeptTimeResponse>> AddKeptTimesAsync(
+        Guid roomId,
+        Guid userId,
+        IReadOnlyCollection<KeptTimeRequest> requests
+    )
+    {
+        RequireAccess(roomId, userId, a => a.CanEdit, "edit this room");
+
+        // Two people, or a double click, can ask for the same time
+        var existing = await GetKeptTimesAsync(roomId);
+        var added = requests
+            .Select(r => r with { Label = r.Label.Trim() })
+            .Distinct()
+            .Where(r =>
+                !existing.Any(k =>
+                    (k.Kind, k.Label, k.Day, k.Start, k.End) == (r.Kind, r.Label, r.Day, r.Start, r.End)
+                )
+            )
+            .ToList();
+        if (existing.Count + added.Count > KeptTime.MaxPerRoom)
+            throw new BadRequestException($"A room can keep at most {KeptTime.MaxPerRoom} times free.");
+
+        _context.KeptTimes.AddRange(
+            added.Select(r => new KeptTime
+            {
+                Id = Guid.NewGuid(),
+                RoomId = roomId,
+                Kind = r.Kind,
+                Label = r.Label,
+                Day = r.Day,
+                Start = r.Start,
+                End = r.End,
+            })
+        );
+        await _context.SaveChangesAsync();
+        return await GetKeptTimesAsync(roomId);
+    }
+
+    public async Task<IReadOnlyCollection<KeptTimeResponse>> RemoveKeptTimeAsync(
+        Guid roomId,
+        Guid userId,
+        Guid keptTimeId
+    )
+    {
+        RequireAccess(roomId, userId, a => a.CanEdit, "edit this room");
+
+        await _context
+            .KeptTimes.Where(k => k.Id == keptTimeId && k.RoomId == roomId)
+            .ExecuteDeleteAsync();
+        return await GetKeptTimesAsync(roomId);
+    }
+
+    private async Task<IReadOnlyCollection<KeptTimeResponse>> GetKeptTimesAsync(Guid roomId)
+    {
+        var keptTimes = await _context
+            .KeptTimes.AsNoTracking()
+            .Where(k => k.RoomId == roomId)
+            .ToListAsync();
+        return
+        [
+            .. keptTimes
+                .OrderBy(k => k.Day)
+                .ThenBy(k => k.Start)
+                .Select(k => new KeptTimeResponse(k.Id, k.Kind, k.Label, k.Day, k.Start, k.End)),
+        ];
     }
 
     // === Members ===

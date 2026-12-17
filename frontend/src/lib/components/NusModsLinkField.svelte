@@ -41,6 +41,13 @@
           result.value.semester,
         )}: {result.value.moduleCodes.join(", ")}
       </p>
+      {#if result.value.withoutClasses.length > 0}
+        <p class="text-xs text-base-content/80">
+          Left out, as there are no classes to add: {result.value.withoutClasses.join(
+            ", ",
+          )}
+        </p>
+      {/if}
     {/if}
   </div>
 </div>

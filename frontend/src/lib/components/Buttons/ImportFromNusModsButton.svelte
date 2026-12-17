@@ -35,22 +35,19 @@
     if (busy || !result?.isOk()) return;
     busy = true;
     try {
+      const modules = result.value.modules;
       // Someone new to the room has no timetable in it until they add something
-      if (!current_timetable_id) {
-        const info_to_post: TimetablePostTemplate = {
-          academicYear: acad_year,
-          metaData: [],
-          name: timetable_name,
-          semester,
-        };
-        if (!(await roomHub.edit("CreateTimetable", info_to_post))) return;
-      }
-      // By now the prop holds the new timetable: the room sends it before CreateTimetable returns
-      const imported = await roomHub.edit(
-        "UpdateTimetable",
-        current_timetable_id,
-        { Name: timetable_name, MetaData: result.value.modules },
-      );
+      const imported = current_timetable_id
+        ? await roomHub.edit("UpdateTimetable", current_timetable_id, {
+            Name: timetable_name,
+            MetaData: modules,
+          })
+        : await roomHub.edit("CreateTimetable", {
+            academicYear: acad_year,
+            semester,
+            name: timetable_name,
+            metaData: modules,
+          } satisfies TimetablePostTemplate);
       if (imported) dialog?.close();
     } finally {
       busy = false;
@@ -71,10 +68,8 @@
   <form class="mt-4 flex flex-col gap-4 text-left" onsubmit={importModules}>
     <NusModsLinkField bind:link {result} />
     <div class="modal-action mt-0">
-      <button
-        type="button"
-        class="btn btn-ghost"
-        onclick={() => dialog?.close()}>Cancel</button
+      <button type="button" class="btn" onclick={() => dialog?.close()}
+        >Cancel</button
       >
       <button
         type="submit"

@@ -4,21 +4,14 @@
   import { resolve } from "$app/paths";
   import ModTogetherHero from "$lib/components/LoginPage/ModTogetherHero.svelte";
   import type { Profile } from "$lib/types/db_raw_types";
-  import {
-    get_user_info,
-    update_user_preferences,
-    update_user_profile,
-  } from "$lib/utils/db_operations";
-  import {
-    colours,
-    default_colour_fallback,
-  } from "$lib/utils/formatting_utils";
+  import { get_user_info, save_profile } from "$lib/utils/db_operations";
+  import { default_colour_fallback } from "$lib/utils/formatting_utils";
   import HandleField from "$lib/components/Profile/HandleField.svelte";
+  import ColourPicker from "$lib/components/Profile/ColourPicker.svelte";
   import { daisy_ui_themes } from "$lib/utils/frontend_utils";
-  import { SYSTEM_THEME } from "$lib/theme/theme.svelte";
+  import { OWN_THEMES, SYSTEM_THEME } from "$lib/theme/theme.svelte";
   import RequireSession from "$lib/components/UtilityComponents/RequireSession.svelte";
   import { session } from "$lib/auth/session";
-  import { Check } from "@lucide/svelte";
   import { onMount } from "svelte";
   let welcome_back = $state(false);
   let loading = $state(false);
@@ -51,7 +44,11 @@
       const theme = current_user_info.defaultTheme;
       if (
         !theme ||
-        !(theme === SYSTEM_THEME || daisy_ui_themes.includes(theme))
+        !(
+          theme === SYSTEM_THEME ||
+          OWN_THEMES.some((own) => own.value === theme) ||
+          daisy_ui_themes.includes(theme)
+        )
       ) {
         current_user_info.defaultTheme = SYSTEM_THEME;
       }
@@ -64,18 +61,14 @@
     if (loading || handle_invalid) return;
     change_error = "";
     loading = true;
-    const change = await update_user_profile(current_user_info);
-    if (change.isErr()) {
-      change_error = change.error;
-      loading = false;
+    const saved = await save_profile(current_user_info);
+    loading = false;
+    if (saved.isErr()) {
+      change_error = saved.error;
       return;
     }
-
     // The profile is what the app needs, so a failed colour or theme shouldn't block it
-    const change_preferences = await update_user_preferences(current_user_info);
-    await get_user_info();
-    loading = false;
-    if (change_preferences.isErr()) {
+    if (saved.value.preferencesError) {
       notify.error(
         `Your profile was saved, but your colour and theme weren't. You can set them in Settings.`,
       );
@@ -126,26 +119,7 @@
         bind:value={current_user_info.handle!}
         bind:invalid={handle_invalid}
       />
-      <fieldset class="fieldset">
-        <legend class="fieldset-legend">Favourite colour</legend>
-        <div class="grid grid-cols-8 gap-1">
-          {#each colours as colour (colour)}
-            <button
-              type="button"
-              aria-label={colour.slice(3, colour.lastIndexOf("-"))}
-              aria-pressed={current_user_info.colour === colour}
-              onclick={() => {
-                current_user_info.colour = colour;
-              }}
-              class="flex items-center justify-around {colour} h-8 w-8 rounded-4xl text-black"
-            >
-              {#if current_user_info.colour === colour}
-                <Check aria-hidden="true"></Check>
-              {/if}
-            </button>
-          {/each}
-        </div>
-      </fieldset>
+      <ColourPicker bind:value={current_user_info.colour} />
 
       <div role="alert">
         {#if change_error}

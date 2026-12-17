@@ -7,20 +7,36 @@
     currentUserInformation,
     grid_colour_mode,
   } from "$lib/shared/shared.svelte";
-  import { default_colour_fallback } from "$lib/utils/formatting_utils";
+  import { displayName } from "$lib/utils/formatting_utils";
+  import SegmentedControl from "$lib/components/SegmentedControl.svelte";
+  import BlobHuddle from "$lib/components/Profile/BlobHuddle.svelte";
+  import PersonBlob from "$lib/components/Profile/PersonBlob.svelte";
   import { layoutDay } from "$lib/timetable/layout";
-  import { canEditRoom } from "$lib/timetable/permissions";
+  import { movedKey } from "$lib/timetable/better_fit";
+  import {
+    keepFree,
+    KEPT_KINDS,
+    keptDay,
+    keptHours,
+    lunchHour,
+    overlapping,
+  } from "$lib/timetable/kept_times";
+  import { getRoomView } from "$lib/timetable/room_context";
   import {
     buildLessons,
-    moduleColours,
+    clock,
+    HOUR_HEIGHT_REM,
+    lunchesTogether,
+    MIN_LESSON_REM,
     visibleDays,
     visibleHours,
+    WEEKDAYS,
     type ColourMode,
   } from "$lib/timetable/week";
   import type {
-    RoomProfile,
-    RoomVisibility,
+    KeptTime,
     TimetableDetailedResponse,
+    WeekDay,
   } from "$lib/types/db_raw_types";
   import type { Module } from "$lib/types/modules";
   import { loadModules } from "$lib/utils/fetch_from_cache";
@@ -32,19 +48,21 @@
     acadYear: string;
     semester: number;
     timetable_name: string;
-    room_profiles: RoomProfile[];
-    visibility: RoomVisibility;
+    /** Set while trying out a suggestion: the classes it moves, by {@link movedKey}. */
+    moved?: ReadonlySet<string>;
+    /** Opens the list of kept times. */
+    onkepttimes: () => void;
   }
   const {
     timetables,
     acadYear,
     semester,
     timetable_name,
-    room_profiles,
-    visibility,
+    moved,
+    onkepttimes,
   }: TimetableGridProps = $props();
 
-  const HOUR_HEIGHT_REM = 4.5;
+  const room = getRoomView();
 
   // Module details come from NUSMods; reload only when the set of modules changes
   let modules: ReadonlyMap<string, Module> = $state(new Map());
@@ -85,9 +103,7 @@
       ),
   );
   const personName = (p: (typeof people)[number]) =>
-    p.userId === $currentUserInformation.userId
-      ? "You"
-      : (p.username ?? p.handle ?? "Someone");
+    displayName(p, $currentUserInformation.userId);
   function toggle(userId: string) {
     if (hiddenUsers.has(userId)) hiddenUsers.delete(userId);
     else hiddenUsers.add(userId);
@@ -97,6 +113,10 @@
     timetables.filter((t) => !hiddenUsers.has(t.profile.userId)),
   );
   const sharedView = $derived(visibleTimetables.length > 1);
+  const COLOUR_MODES = [
+    { value: "module", label: "Module" },
+    { value: "person", label: "Person" },
+  ] as const;
   let colourChoice: ColourMode | null = $state(null);
   // Comparing friends reads best by person; your own timetable reads best by module
   const colourMode: ColourMode = $derived(
@@ -113,20 +133,76 @@
       colourMode,
       choice: $chooseModState,
       currentUserId: $currentUserInformation.userId,
-      colours: moduleColours(timetables),
+      colours: room.colours,
     }),
   );
-  const hours = $derived(visibleHours(lessons));
-  const dayCount = $derived(visibleDays(lessons));
+  const kept = $derived(
+    room.keptTimes
+      .map((time) => ({ time, day: keptDay(time) }))
+      .filter((k) => k.day !== -1),
+  );
+  const hours = $derived(
+    visibleHours([
+      ...lessons,
+      // A day off spans midnight to midnight, which needn't stretch the grid
+      ...kept.filter((k) => k.time.kind !== "dayOff").map((k) => k.time),
+    ]),
+  );
+  const dayCount = $derived(visibleDays([...lessons, ...kept]));
+  const canEdit = $derived(room.canEdit && !moved);
+  const isMoved = (lesson: (typeof lessons)[number]) =>
+    lesson.owners.some((o) =>
+      moved?.has(
+        movedKey(o.timetableId, lesson.moduleCode, lesson.lesson.lessonType),
+      ),
+    );
+
+  /** Where a stretch of the day sits in its column, in percent. */
+  function position(start: number, end: number) {
+    const total = (hours.end - hours.start) * 60;
+    const from = Math.max(0, start - hours.start * 60);
+    const to = Math.min(total, end - hours.start * 60);
+    return `top: ${(from / total) * 100}%; height: ${((to - from) / total) * 100}%`;
+  }
+
+  let keepingLunch = false;
+  async function keepLunch(day: number, gap: { start: number; end: number }) {
+    if (keepingLunch) return;
+    keepingLunch = true;
+    await keepFree([
+      {
+        kind: "lunch",
+        label: KEPT_KINDS.lunch.label,
+        day: WEEKDAYS[day].toLowerCase() as WeekDay,
+        ...lunchHour(gap),
+      },
+    ]);
+    keepingLunch = false;
+  }
+  const keptTitle = (time: KeptTime) =>
+    `${time.label}, ${keptHours(time)}: kept free for everyone`;
+
+  // Only claimed when it's certain: everyone has a timetable, every lesson loaded, nothing mid-change
+  const lunches = $derived(
+    sharedView &&
+      !moved &&
+      !loadingModules &&
+      failedModules.length === 0 &&
+      !$chooseModState.lessonType &&
+      visibleTimetables.every((t) => t.metaData.length > 0)
+      ? lunchesTogether(lessons)
+      : new Map<number, { start: number; end: number }>(),
+  );
 
   // A phone shows one day at a time, like a calendar app's day view: a week squeezed into 390px
   // leaves every lesson unreadable, and scrolling sideways hides the clashes people look for
   const phone = new MediaQuery("max-width: 767px", false);
   const today = new Date().getDay() - 1;
   let chosenDay = $state(today >= 0 && today < 6 ? today : 0);
+  const phoneDay = $derived(Math.min(chosenDay, dayCount - 1));
   const shownDays = $derived(
     phone.current
-      ? [Math.min(chosenDay, dayCount - 1)]
+      ? [phoneDay]
       : Array.from({ length: dayCount }, (_, day) => day),
   );
   const days = $derived(
@@ -139,11 +215,21 @@
     })),
   );
   const lessonsOn = (day: number) => lessons.some((l) => l.day === day);
+  const movesOn = (day: number) =>
+    lessons.some((l) => l.day === day && isMoved(l));
+
+  // A suggestion may leave the day on screen untouched, which would look like nothing happened
+  $effect(() => {
+    if (!moved?.size || !phone.current) return;
+    untrack(() => {
+      if (movesOn(phoneDay)) return;
+      const day = lessons.find(isMoved)?.day;
+      if (day !== undefined) chosenDay = day;
+    });
+  });
 
   // A day with a big clash gets more room so its lessons stay readable; capped so quiet days stay usable.
   // Screens too narrow for that minimum scroll sideways rather than squeeze lessons below it
-  // Fits a seven-character code at the 8px floor LessonBlock scales down to; longer codes wrap
-  const MIN_LESSON_REM = 3.25;
   const MIN_DAY_REM = 4;
   const dayColumns = $derived(
     days.map(({ placements }) => {
@@ -152,10 +238,6 @@
       const min = Math.max(MIN_DAY_REM, columns * MIN_LESSON_REM);
       return `minmax(${min}rem, ${share}fr)`;
     }),
-  );
-
-  const canEdit = $derived(
-    canEditRoom(visibility, room_profiles, $currentUserInformation.userId),
   );
 
   const weekdayFormat = new Intl.DateTimeFormat(undefined, {
@@ -175,10 +257,7 @@
 <svelte:window onkeydown={(e) => e.key === "Escape" && stopChoosing()} />
 
 {#if failedModules.length > 0}
-  <div
-    role="alert"
-    class="mb-2 alert alert-soft text-sm alert-warning text-base-content"
-  >
+  <div role="alert" class="mb-2 alert alert-soft text-sm alert-warning">
     <span>
       Couldn't load {failedModules.join(", ")} from NUSMods, so
       {failedModules.length === 1 ? "it isn't" : "they aren't"} shown.
@@ -190,7 +269,9 @@
 {/if}
 
 <!-- One row whose height doesn't change, so choosing a class doesn't push the grid down -->
-<div class="mb-2 flex min-h-8 flex-wrap items-center gap-x-4 gap-y-2 text-xs">
+<div
+  class="mb-2 flex min-h-8 items-center gap-2 text-xs max-md:flex-col max-md:items-stretch"
+>
   {#if $chooseModState.lessonType}
     <div role="status" class="flex flex-1 items-center gap-2">
       <span>
@@ -199,13 +280,13 @@
           ? ""
           : ", or press Esc"}.
       </span>
-      <button type="button" class="btn btn-xs" onclick={stopChoosing}
+      <button type="button" class="btn btn-sm" onclick={stopChoosing}
         >Cancel</button
       >
     </div>
   {:else if people.length > 1}
     <div
-      class="flex flex-wrap items-center gap-1.5"
+      class="flex min-w-0 flex-1 [scrollbar-width:thin] items-center gap-1.5 overflow-x-auto p-0.5 *:shrink-0"
       role="group"
       aria-label="Show lessons for"
     >
@@ -213,75 +294,51 @@
         {@const shown = !hiddenUsers.has(person.userId)}
         <button
           type="button"
-          class="btn btn-xs {shown
-            ? 'btn-soft'
-            : 'btn-ghost text-base-content/60 line-through'} gap-1.5 rounded-full pl-0.5"
+          class="btn gap-1 bg-transparent btn-ghost px-1 btn-sm {shown
+            ? ''
+            : 'text-base-content/80 line-through'}"
           aria-pressed={shown}
           title="{shown ? 'Hide' : 'Show'} {personName(person)}'s lessons"
           onclick={() => toggle(person.userId)}
         >
-          <!-- The same initial as the badges on lessons, so the two are easy to match up -->
-          <span
-            class="grid size-4 place-items-center rounded-full text-[9px] font-bold text-neutral-900 ring-1 ring-neutral-900/30 {shown
-              ? (person.colour ?? default_colour_fallback)
-              : 'bg-transparent'}"
-            aria-hidden="true"
-            >{(person.username ?? person.handle ?? "?")
-              .charAt(0)
-              .toUpperCase()}</span
-          >
+          <PersonBlob profile={person} asleep={!shown} class="size-7" />
           {personName(person)}
         </button>
       {/each}
       {#if hiddenUsers.size > 0}
         <button
           type="button"
-          class="btn btn-link btn-xs"
+          class="btn btn-ghost px-1.5 btn-sm"
           onclick={() => hiddenUsers.clear()}>Show everyone</button
         >
       {/if}
     </div>
     {#if sharedView}
-      <div class="ml-auto flex items-center gap-2">
+      <div class="ml-auto flex shrink-0 items-center gap-2">
         <span class="text-base-content/80">Colour by</span>
-        <div class="join" role="group" aria-label="Colour lessons by">
-          {#each ["module", "person"] as const as mode (mode)}
-            <button
-              class="btn join-item btn-xs {colourMode === mode
-                ? 'btn-active'
-                : ''}"
-              aria-pressed={colourMode === mode}
-              onclick={() => (colourChoice = mode)}
-              >{mode === "module" ? "Module" : "Person"}</button
-            >
-          {/each}
-        </div>
+        <SegmentedControl
+          label="Colour lessons by"
+          options={COLOUR_MODES}
+          value={colourMode}
+          onchange={(mode) => (colourChoice = mode)}
+        />
       </div>
     {/if}
   {/if}
 </div>
 
 {#if phone.current}
-  <div class="join mb-2 flex w-full" role="group" aria-label="Day">
-    {#each { length: dayCount }, day (day)}
-      <button
-        type="button"
-        class="btn join-item flex-1 btn-sm {shownDays[0] === day
-          ? 'btn-active btn-primary'
-          : ''}"
-        aria-pressed={shownDays[0] === day}
-        onclick={() => (chosenDay = day)}
-      >
-        {dayName(day)}
-        {#if lessonsOn(day) && shownDays[0] !== day}
-          <span
-            class="size-1.5 rounded-full bg-current opacity-60"
-            aria-hidden="true"
-          ></span>
-        {/if}
-      </button>
-    {/each}
-  </div>
+  <SegmentedControl
+    class="mb-2 h-10"
+    label="Day"
+    options={Array.from({ length: dayCount }, (_, day) => ({
+      value: day,
+      label: dayName(day),
+      marked: moved ? movesOn(day) : lessonsOn(day),
+    }))}
+    value={phoneDay}
+    onchange={(day) => (chosenDay = day)}
+  />
 {/if}
 
 {#if loadingModules && modules.size === 0}
@@ -294,12 +351,17 @@
       class="grid text-xs"
       style:grid-template-columns="2.5rem {dayColumns.join(' ')}"
     >
-      <div class="sticky left-0 z-10 bg-base-100"></div>
-      {#each days as { day } (day)}
-        <div class="flex h-6 items-center justify-center bg-base-200">
-          {dayName(day)}
-        </div>
-      {/each}
+      <!-- A phone's day picker already names the day -->
+      {#if !phone.current}
+        <div class="sticky left-0 z-10 bg-base-100"></div>
+        {#each days as { day } (day)}
+          <div
+            class="flex h-7 items-center justify-center bg-base-200 font-display text-sm font-medium"
+          >
+            {dayName(day)}
+          </div>
+        {/each}
+      {/if}
 
       <div
         class="sticky left-0 z-10 bg-base-100"
@@ -316,6 +378,11 @@
       </div>
 
       {#each days as { day, placements }, column (day)}
+        {@const gap = lunches.get(day)}
+        {@const lunch =
+          gap && overlapping({ day, ...gap }, room.keptTimes).length === 0
+            ? gap
+            : undefined}
         <!-- Clicking empty space cancels a lesson change; Esc does the same from the keyboard -->
         <!-- svelte-ignore a11y_click_events_have_key_events -->
         <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -327,20 +394,67 @@
         >
           {#each { length: hours.end - hours.start }, i (i)}
             <div
-              class="pointer-events-none absolute inset-x-0 border-t border-base-300 {i %
-                2 ===
-              0
-                ? 'bg-base-100'
-                : 'bg-base-200'}"
+              class="pointer-events-none absolute inset-x-0 border-t border-base-300"
               style:top="{(i / (hours.end - hours.start)) * 100}%"
               style:height="{100 / (hours.end - hours.start)}%"
             ></div>
           {/each}
+          {#each kept.filter((k) => k.day === day) as { time } (time.id)}
+            {@const Icon = KEPT_KINDS[time.kind].icon}
+            <button
+              type="button"
+              class="kept absolute inset-x-0 flex cursor-pointer flex-col items-center justify-center gap-0.5 overflow-hidden px-1 text-center font-display text-base-content focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-2"
+              style={position(time.start, time.end)}
+              title={keptTitle(time)}
+              aria-label={keptTitle(time)}
+              onclick={onkepttimes}
+            >
+              {#if people.length > 1}
+                <BlobHuddle
+                  profiles={timetables.map((t) => t.profile)}
+                  size={1.5}
+                  asleep={time.kind === "dayOff"}
+                />
+              {/if}
+              <span
+                class="flex max-w-full items-center gap-1 rounded-full bg-base-100 px-1.5"
+              >
+                <Icon size={12} class="shrink-0" aria-hidden="true" />
+                <span class="truncate">{time.label}</span>
+              </span>
+            </button>
+          {/each}
+          {#if lunch}
+            {@const hour = lunchHour(lunch)}
+            <svelte:element
+              this={canEdit ? "button" : "div"}
+              type={canEdit ? "button" : undefined}
+              role={canEdit ? "button" : undefined}
+              class="group/lunch absolute inset-x-0 flex flex-col items-center justify-center gap-0.5 px-1 text-center font-display text-base-content focus-visible:outline-2 focus-visible:-outline-offset-2 {canEdit
+                ? 'cursor-pointer hover:bg-base-200'
+                : 'pointer-events-none'}"
+              style={position(lunch.start, lunch.end)}
+              title={canEdit
+                ? `Keep ${clock(hour.start)}–${clock(hour.end)} free for everyone`
+                : undefined}
+              onclick={canEdit ? () => keepLunch(day, lunch) : undefined}
+            >
+              <BlobHuddle
+                profiles={visibleTimetables.map((t) => t.profile)}
+                size={1.5}
+              />
+              Lunch together?
+            </svelte:element>
+          {/if}
           {#each placements as placement (placement.item.key)}
             <LessonBlock
               {placement}
               {hours}
               {canEdit}
+              runsInto={overlapping(placement.item, room.keptTimes).map(
+                (k) => k.label,
+              )}
+              moved={isMoved(placement.item)}
               showOwner={sharedView}
               {timetable_name}
             />
@@ -350,3 +464,13 @@
     </div>
   </div>
 {/if}
+
+<style>
+  .kept {
+    background: repeating-linear-gradient(
+      -45deg,
+      var(--color-base-200) 0 6px,
+      var(--color-base-300) 6px 8px
+    );
+  }
+</style>
