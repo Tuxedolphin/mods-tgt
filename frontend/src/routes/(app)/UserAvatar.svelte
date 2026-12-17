@@ -31,7 +31,7 @@
     <div class="relative">
       <UserAvatarComponent size={128}></UserAvatarComponent>
       <button
-        class="absolute right-1 bottom-0 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-primary"
+        class="btn absolute right-1 bottom-0 btn-circle btn-primary"
         aria-label="Change profile picture"
         onclick={() => change_image_dialog?.showModal()}
       >
@@ -47,14 +47,14 @@
     </h3>
     <div class="flex w-full gap-1 pt-2">
       <button
-        class="btn w-1/2 btn-accent"
+        class="btn w-1/2 btn-primary"
         onclick={async () => {
           goto(resolve("/(app)/me"));
           dialog?.close();
         }}>Manage account</button
       >
       <button
-        class="btn w-1/2 btn-error"
+        class="btn w-1/2"
         onclick={async () => {
           await logout_db();
           await sendToLogin("You have been logged out.", { returnHere: false });

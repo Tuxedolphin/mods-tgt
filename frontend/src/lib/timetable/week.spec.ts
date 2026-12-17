@@ -3,6 +3,8 @@ import type { TimetableDetailedResponse } from "$lib/types/db_raw_types";
 import type { Module } from "$lib/types/modules";
 import {
   buildLessons,
+  type GridLesson,
+  lunchesTogether,
   moduleColours,
   SHARED_LESSON_COLOUR,
   visibleDays,
@@ -260,5 +262,34 @@ describe("moduleColours", () => {
     const colours = moduleColours([mine, friend]);
     expect([...colours.keys()]).toEqual(["CS2100", "MA1521"]);
     expect(colours.get("CS2100")).not.toBe(colours.get("MA1521"));
+  });
+});
+
+describe("lunchesTogether", () => {
+  const busy = (...slots: [day: number, start: number, end: number][]) =>
+    slots.map(([day, start, end]) => ({
+      day,
+      start: start * 60,
+      end: end * 60,
+    })) as GridLesson[];
+
+  it("finds the longest gap around lunch", () => {
+    const lunches = lunchesTogether(
+      busy([0, 9, 11.5], [0, 12, 13], [1, 9, 12]),
+    );
+    expect(lunches.get(0)).toEqual({ start: 13 * 60, end: 14 * 60 });
+    expect(lunches.get(1)).toEqual({ start: 12 * 60, end: 14 * 60 });
+  });
+
+  it("ignores gaps under an hour, overlapping lessons and days off", () => {
+    const lunches = lunchesTogether(
+      busy([0, 10, 13.5], [0, 11, 12], [2, 11, 14]),
+    );
+    expect([...lunches.keys()]).toEqual([]);
+  });
+
+  it("offers the whole window when lessons are only early or late", () => {
+    const lunches = lunchesTogether(busy([3, 8, 10], [3, 15, 17]));
+    expect(lunches.get(3)).toEqual({ start: 11 * 60, end: 14 * 60 });
   });
 });

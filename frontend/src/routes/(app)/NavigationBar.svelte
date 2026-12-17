@@ -105,17 +105,18 @@
   <div class="bg-base-200">
     <footer class="container mx-auto grow-0 p-8 text-center">
       <div class="p-2">
-        <a href={resolve("/(app)/report-issue")} class="link">Report an issue</a
+        <a href={resolve("/(app)/report-issue")} class="link-hover"
+          >Report an issue</a
         >
         •
         <a
           href="https://github.com/Tuxedolphin/mods-tgt"
-          class="link"
+          class="link-hover"
           target="_blank"
           rel="noopener">GitHub</a
         >
         •
-        <a href={resolve("/(app)/credits")} class="link">Credits</a>
+        <a href={resolve("/(app)/credits")} class="link-hover">Credits</a>
       </div>
       <div>
         Module data provided by the amazing team behind <a

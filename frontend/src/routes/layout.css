@@ -1,6 +1,80 @@
 @import "tailwindcss";
+@import "@fontsource-variable/fredoka/standard.css";
 @plugin "daisyui" {
   themes: all;
+}
+/* The logo's world: navy ink, butter yellow and white paper, by day and by night */
+@plugin "daisyui/theme" {
+  name: "modstgt";
+  default: false;
+  prefersdark: false;
+  color-scheme: light;
+  --color-base-100: #ffffff;
+  --color-base-200: #fff2c4;
+  --color-base-300: #e3dcc4;
+  --color-base-content: #24354f;
+  --color-primary: #f2cb45;
+  --color-primary-content: #24354f;
+  --color-secondary: #82b0f5;
+  --color-secondary-content: #24354f;
+  --color-accent: #f2994a;
+  --color-accent-content: #24354f;
+  --color-info: #62b4e8;
+  --color-info-content: #24354f;
+  --color-success: #86cc8a;
+  --color-success-content: #24354f;
+  --color-warning: #f0c04c;
+  --color-warning-content: #24354f;
+  --color-error: #f08a80;
+  --color-error-content: #24354f;
+  --color-neutral: #24354f;
+  --color-neutral-content: #ffffff;
+  --chosen: #f2cb45;
+  --chosen-content: #24354f;
+  --radius-selector: 1rem;
+  --radius-field: 0.75rem;
+  --radius-box: 1rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1.5px;
+  --depth: 0;
+  --noise: 0;
+}
+@plugin "daisyui/theme" {
+  name: "modstgt-night";
+  default: false;
+  prefersdark: false;
+  color-scheme: dark;
+  --color-base-100: #18243a;
+  --color-base-200: #213150;
+  --color-base-300: #384b6e;
+  --color-base-content: #f3ecd6;
+  --color-primary: #f2cb45;
+  --color-primary-content: #24354f;
+  --color-secondary: #82b0f5;
+  --color-secondary-content: #24354f;
+  --color-accent: #f2994a;
+  --color-accent-content: #24354f;
+  --color-info: #62b4e8;
+  --color-info-content: #24354f;
+  --color-success: #86cc8a;
+  --color-success-content: #24354f;
+  --color-warning: #f0c04c;
+  --color-warning-content: #24354f;
+  --color-error: #f08a80;
+  --color-error-content: #24354f;
+  --color-neutral: #f3ecd6;
+  --color-neutral-content: #24354f;
+  --chosen: #f2cb45;
+  --chosen-content: #24354f;
+  --radius-selector: 1rem;
+  --radius-field: 0.75rem;
+  --radius-box: 1rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1.5px;
+  --depth: 0;
+  --noise: 0;
 }
 @plugin "@tailwindcss/forms";
 @plugin "@tailwindcss/typography";
@@ -8,9 +82,54 @@
 /* Colour classes are stored as data (user and module colours), so scan where they are listed */
 @source "../../src/lib/utils/formatting_utils.ts";
 
+/* People and modules store these class names, so the palette is retuned here rather than in the data.
+   Hues follow the logo; each keeps at least 5:1 contrast with ink */
+@theme {
+  --color-ink: #24354f;
+  --font-display: "Fredoka Variable", ui-rounded, system-ui, sans-serif;
+  --color-red-400: #f08a80;
+  --color-orange-400: #f2994a;
+  --color-amber-300: #f0c04c;
+  --color-yellow-200: #fbe98f;
+  --color-lime-500: #b2d076;
+  --color-green-400: #86cc8a;
+  --color-emerald-400: #6fc9a1;
+  --color-teal-400: #5fc2b8;
+  --color-cyan-400: #7fd3df;
+  --color-sky-500: #62b4e8;
+  --color-blue-500: #82b0f5;
+  --color-indigo-300: #aab4f5;
+  --color-violet-400: #b79cf2;
+  --color-purple-400: #c98df0;
+  --color-fuchsia-300: #eda6ee;
+  --color-pink-400: #f48fbd;
+  --color-rose-300: #f7a8b2;
+  --color-slate-300: #c3cfde;
+  --color-olive-400: #b9b878;
+  --color-mauve-400: #b9a3b8;
+  --color-taupe-300: #d3c2b4;
+  --color-stone-400: #b5aca3;
+  --color-teal-200: #b5e8dd;
+  --color-red-100: #fbd8d2;
+  --color-sky-400: #7cc4ee;
+  --color-lime-400: #c0dd6e;
+  --color-cyan-300: #a3e2ea;
+  --color-teal-300: #8bd9cd;
+  --color-red-300: #f6aca4;
+  --color-yellow-300: #f6db62;
+  --color-green-300: #a9dfa6;
+  --color-blue-300: #b0cffa;
+  --color-purple-300: #dab4f7;
+  --color-stone-300: #d6cfc7;
+}
+
 /* Several themes' status colours are too light to read as text; mixing in the text colour keeps the hue.
    As theme tokens they work with variants too, e.g. hover:text-error-text */
 @theme inline {
+  /* Behind the current tab or option. Many themes' primary is too pale or bright to carry small text,
+     so they invert their own text colour instead */
+  --color-chosen: var(--chosen, var(--color-base-content));
+  --color-chosen-content: var(--chosen-content, var(--color-base-100));
   --color-error-text: color-mix(
     in oklab,
     var(--color-error) 35%,
@@ -26,6 +145,35 @@
     var(--color-info) 30%,
     var(--color-base-content)
   );
+}
+
+@layer base {
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+  }
+}
+
+/* Buttons come in four roles, and nothing else: btn-primary for the one main action, plain btn for
+   everything beside it (Cancel included), btn-ghost for icons and toolbars, btn-error to destroy.
+   All but ghost share the logo's inked outline */
+@layer utilities {
+  .btn {
+    font-family: var(--font-display);
+    font-weight: 500;
+  }
+  .btn:not(.btn-ghost, :disabled) {
+    border: 1.5px solid
+      color-mix(in oklab, var(--color-base-content) 80%, transparent);
+  }
+  .btn:not(.btn-ghost, .btn-primary, .btn-error, :disabled) {
+    background-color: var(--color-base-100);
+    color: var(--color-base-content);
+    &:hover {
+      background-color: var(--color-base-200);
+    }
+  }
 }
 
 @layer utilities {

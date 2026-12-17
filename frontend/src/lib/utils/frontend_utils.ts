@@ -2,6 +2,8 @@ import type { RoomRole, RoomVisibility } from "$lib/types/db_raw_types";
 
 /** Themes offered in Settings. Valentine is left out because its text fails WCAG AA contrast. */
 export const daisy_ui_themes = [
+  "modstgt",
+  "modstgt-night",
   "light",
   "dark",
   "cupcake",

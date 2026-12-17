@@ -20,16 +20,16 @@ export const WEEKDAYS = [
 
 export type ColourMode = "module" | "person";
 
-/** Drawn behind a class several people share when colouring by person; a strip of their colours tops it. */
-export const SHARED_LESSON_COLOUR = "bg-zinc-100";
+/** Paper, drawn behind a class several people share when colouring by person; their blobs say who. */
+export const SHARED_LESSON_COLOUR = "bg-white";
 
 /** Height of one hour in the grid and its loading skeleton. */
 export const HOUR_HEIGHT_REM = 4.5;
 
 // A module code is scaled to fit its block on one line, between these sizes. The glyph width is the
-// widest semibold character measured in the default font; the padding is the block's border and inset
-export const CODE_GLYPH_EM = 0.72;
-export const CODE_MIN_PX = 8;
+// widest average across every NUSMods code in the display font; the padding is the block's border and inset
+export const CODE_GLYPH_EM = 0.67;
+export const CODE_MIN_PX = 8.5;
 export const CODE_MAX_PX = 12;
 export const BLOCK_PADDING_PX = 12;
 
@@ -223,6 +223,34 @@ export function visibleHours(lessons: readonly GridLesson[]): {
     end = Math.max(end, Math.ceil(lesson.end / 60));
   }
   return { start, end };
+}
+
+const LUNCH_START = 11 * 60;
+const LUNCH_END = 14 * 60;
+const MIN_LUNCH = 60;
+
+/**
+ * The longest stretch around lunch when nobody has a lesson, per day. Days without lessons are
+ * left out: nobody is on campus to eat with.
+ */
+export function lunchesTogether(
+  lessons: readonly GridLesson[],
+): Map<number, { start: number; end: number }> {
+  const lunches = new Map<number, { start: number; end: number }>();
+  for (const day of new Set(lessons.map((l) => l.day))) {
+    const busy = lessons
+      .filter((l) => l.day === day)
+      .sort((a, b) => a.start - b.start);
+    let free = LUNCH_START;
+    let best = { start: 0, end: 0 };
+    for (const next of [...busy, { start: LUNCH_END, end: LUNCH_END }]) {
+      const end = Math.min(next.start, LUNCH_END);
+      if (end - free > best.end - best.start) best = { start: free, end };
+      free = Math.max(free, next.end);
+    }
+    if (best.end - best.start >= MIN_LUNCH) lunches.set(day, best);
+  }
+  return lunches;
 }
 
 /** Monday to Friday, plus Saturday when something is on. */

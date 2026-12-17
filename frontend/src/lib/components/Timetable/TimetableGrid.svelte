@@ -8,12 +8,15 @@
     grid_colour_mode,
   } from "$lib/shared/shared.svelte";
   import { displayName } from "$lib/utils/formatting_utils";
-  import PersonInitial from "$lib/components/Profile/PersonInitial.svelte";
+  import SegmentedControl from "$lib/components/SegmentedControl.svelte";
+  import BlobHuddle from "$lib/components/Profile/BlobHuddle.svelte";
+  import PersonBlob from "$lib/components/Profile/PersonBlob.svelte";
   import { layoutDay } from "$lib/timetable/layout";
   import { getRoomView } from "$lib/timetable/room_context";
   import {
     buildLessons,
     HOUR_HEIGHT_REM,
+    lunchesTogether,
     MIN_LESSON_REM,
     visibleDays,
     visibleHours,
@@ -85,6 +88,10 @@
     timetables.filter((t) => !hiddenUsers.has(t.profile.userId)),
   );
   const sharedView = $derived(visibleTimetables.length > 1);
+  const COLOUR_MODES = [
+    { value: "module", label: "Module" },
+    { value: "person", label: "Person" },
+  ] as const;
   let colourChoice: ColourMode | null = $state(null);
   // Comparing friends reads best by person; your own timetable reads best by module
   const colourMode: ColourMode = $derived(
@@ -106,6 +113,17 @@
   );
   const hours = $derived(visibleHours(lessons));
   const dayCount = $derived(visibleDays(lessons));
+
+  // Only claimed when it's certain: everyone has a timetable, every lesson loaded, nothing mid-change
+  const lunches = $derived(
+    sharedView &&
+      !loadingModules &&
+      failedModules.length === 0 &&
+      !$chooseModState.lessonType &&
+      visibleTimetables.every((t) => t.metaData.length > 0)
+      ? lunchesTogether(lessons)
+      : new Map<number, { start: number; end: number }>(),
+  );
 
   // A phone shows one day at a time, like a calendar app's day view: a week squeezed into 390px
   // leaves every lesson unreadable, and scrolling sideways hides the clashes people look for
@@ -170,7 +188,7 @@
 {/if}
 
 <!-- One row whose height doesn't change, so choosing a class doesn't push the grid down -->
-<div class="mb-2 flex min-h-8 flex-wrap items-center gap-x-4 gap-y-2 text-xs">
+<div class="mb-2 flex min-h-8 flex-wrap items-center gap-x-2 gap-y-2 text-xs">
   {#if $chooseModState.lessonType}
     <div role="status" class="flex flex-1 items-center gap-2">
       <span>
@@ -179,7 +197,7 @@
           ? ""
           : ", or press Esc"}.
       </span>
-      <button type="button" class="btn btn-xs" onclick={stopChoosing}
+      <button type="button" class="btn btn-sm" onclick={stopChoosing}
         >Cancel</button
       >
     </div>
@@ -193,21 +211,21 @@
         {@const shown = !hiddenUsers.has(person.userId)}
         <button
           type="button"
-          class="btn btn-xs {shown
-            ? 'btn-soft'
-            : 'btn-ghost text-base-content/60 line-through'} gap-1.5 rounded-full pl-0.5"
+          class="btn gap-1 bg-transparent btn-ghost px-1 btn-sm {shown
+            ? ''
+            : 'text-base-content/80 line-through'}"
           aria-pressed={shown}
           title="{shown ? 'Hide' : 'Show'} {personName(person)}'s lessons"
           onclick={() => toggle(person.userId)}
         >
-          <PersonInitial profile={person} filled={shown} />
+          <PersonBlob profile={person} asleep={!shown} class="size-7" />
           {personName(person)}
         </button>
       {/each}
       {#if hiddenUsers.size > 0}
         <button
           type="button"
-          class="btn btn-link btn-xs"
+          class="btn btn-ghost px-1.5 btn-sm"
           onclick={() => hiddenUsers.clear()}>Show everyone</button
         >
       {/if}
@@ -215,44 +233,29 @@
     {#if sharedView}
       <div class="ml-auto flex items-center gap-2">
         <span class="text-base-content/80">Colour by</span>
-        <div class="join" role="group" aria-label="Colour lessons by">
-          {#each ["module", "person"] as const as mode (mode)}
-            <button
-              class="btn join-item btn-xs {colourMode === mode
-                ? 'btn-active'
-                : ''}"
-              aria-pressed={colourMode === mode}
-              onclick={() => (colourChoice = mode)}
-              >{mode === "module" ? "Module" : "Person"}</button
-            >
-          {/each}
-        </div>
+        <SegmentedControl
+          label="Colour lessons by"
+          options={COLOUR_MODES}
+          value={colourMode}
+          onchange={(mode) => (colourChoice = mode)}
+        />
       </div>
     {/if}
   {/if}
 </div>
 
 {#if phone.current}
-  <div class="join mb-2 flex w-full" role="group" aria-label="Day">
-    {#each { length: dayCount }, day (day)}
-      <button
-        type="button"
-        class="btn join-item flex-1 btn-sm {phoneDay === day
-          ? 'btn-active btn-primary'
-          : ''}"
-        aria-pressed={phoneDay === day}
-        onclick={() => (chosenDay = day)}
-      >
-        {dayName(day)}
-        {#if lessonsOn(day) && phoneDay !== day}
-          <span
-            class="size-1.5 rounded-full bg-current opacity-60"
-            aria-hidden="true"
-          ></span>
-        {/if}
-      </button>
-    {/each}
-  </div>
+  <SegmentedControl
+    class="mb-2 h-10"
+    label="Day"
+    options={Array.from({ length: dayCount }, (_, day) => ({
+      value: day,
+      label: dayName(day),
+      marked: lessonsOn(day),
+    }))}
+    value={phoneDay}
+    onchange={(day) => (chosenDay = day)}
+  />
 {/if}
 
 {#if loadingModules && modules.size === 0}
@@ -267,7 +270,9 @@
     >
       <div class="sticky left-0 z-10 bg-base-100"></div>
       {#each days as { day } (day)}
-        <div class="flex h-6 items-center justify-center bg-base-200">
+        <div
+          class="flex h-7 items-center justify-center bg-base-200 font-display text-sm font-medium"
+        >
           {dayName(day)}
         </div>
       {/each}
@@ -287,6 +292,7 @@
       </div>
 
       {#each days as { day, placements }, column (day)}
+        {@const lunch = lunches.get(day)}
         <!-- Clicking empty space cancels a lesson change; Esc does the same from the keyboard -->
         <!-- svelte-ignore a11y_click_events_have_key_events -->
         <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -298,15 +304,29 @@
         >
           {#each { length: hours.end - hours.start }, i (i)}
             <div
-              class="pointer-events-none absolute inset-x-0 border-t border-base-300 {i %
-                2 ===
-              0
-                ? 'bg-base-100'
-                : 'bg-base-200'}"
+              class="pointer-events-none absolute inset-x-0 border-t border-base-300"
               style:top="{(i / (hours.end - hours.start)) * 100}%"
               style:height="{100 / (hours.end - hours.start)}%"
             ></div>
           {/each}
+          {#if lunch}
+            <div
+              class="pointer-events-none absolute inset-x-0 flex flex-col items-center justify-center gap-0.5 px-1 text-center font-display text-base-content"
+              style:top="{((lunch.start / 60 - hours.start) /
+                (hours.end - hours.start)) *
+                100}%"
+              style:height="{((lunch.end - lunch.start) /
+                60 /
+                (hours.end - hours.start)) *
+                100}%"
+            >
+              <BlobHuddle
+                profiles={visibleTimetables.map((t) => t.profile)}
+                size={1.5}
+              />
+              Lunch together?
+            </div>
+          {/if}
           {#each placements as placement (placement.item.key)}
             <LessonBlock
               {placement}

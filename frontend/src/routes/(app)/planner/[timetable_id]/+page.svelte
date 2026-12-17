@@ -152,7 +152,7 @@
 {#if is_timetable_loaded}
   <div class="flex items-center justify-between gap-2 pt-2">
     <div class="flex min-w-0 flex-col">
-      <h1 class="min-w-0 truncate text-lg font-semibold">
+      <h1 class="min-w-0 truncate text-2xl font-semibold">
         {timetable_metadata.name}
       </h1>
       <h2 class="min-w-0 truncate text-sm text-base-content/80">
@@ -166,7 +166,7 @@
       <CurrentlyViewingDocumentComponent {profiles}
       ></CurrentlyViewingDocumentComponent>
       <button
-        class="btn btn-accent"
+        class="btn btn-primary"
         onclick={() => share_tt_dialog?.showModal()}
       >
         Share
@@ -216,7 +216,7 @@
       <button class="btn btn-sm" onclick={() => openRoom(params.timetable_id)}
         >Try again</button
       >
-      <a class="btn btn-ghost btn-sm" href={resolve("/(app)/home")}
+      <a class="btn btn-sm" href={resolve("/(app)/home")}
         >Back to your timetables</a
       >
     </div>

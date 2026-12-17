@@ -11,16 +11,12 @@
     CODE_GLYPH_EM,
     CODE_MAX_PX,
     CODE_MIN_PX,
-    SHARED_LESSON_COLOUR,
     type GridLesson,
   } from "$lib/timetable/week";
   import { saveModules, withClass } from "$lib/timetable/modules";
   import { LESSON_TYPE_ABBREV } from "$lib/utils/nusmods_parser";
-  import {
-    default_colour_fallback,
-    displayName,
-  } from "$lib/utils/formatting_utils";
-  import PersonInitial from "$lib/components/Profile/PersonInitial.svelte";
+  import { displayName } from "$lib/utils/formatting_utils";
+  import BlobHuddle from "$lib/components/Profile/BlobHuddle.svelte";
 
   interface LessonBlockProps {
     placement: Placement<GridLesson>;
@@ -107,7 +103,7 @@
 
 <button
   type="button"
-  class="group @container absolute rounded p-px text-left focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-base-content disabled:cursor-default"
+  class="group @container absolute rounded-lg p-px text-left focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-base-content disabled:cursor-default"
   style:top="{top}%"
   style:height="{height}%"
   style:left="{left}%"
@@ -119,9 +115,9 @@
 >
   <!-- A class to switch to fades only its colour, so its text keeps full contrast -->
   <div
-    class="relative isolate flex h-full w-full flex-col overflow-hidden rounded border px-1 py-0.5 leading-tight text-neutral-900 {lesson.isChoice
-      ? 'border-dashed border-neutral-900/60 bg-white'
-      : `border-black/10 ${lesson.colour}`}"
+    class="relative isolate flex h-full w-full flex-col overflow-hidden rounded-lg border-[1.5px] border-ink px-1 py-0.5 leading-tight text-ink {lesson.isChoice
+      ? 'border-dashed bg-white'
+      : lesson.colour}"
   >
     {#if lesson.isChoice}
       <span
@@ -129,18 +125,10 @@
         aria-hidden="true"
       ></span>
     {/if}
-    {#if lesson.colour === SHARED_LESSON_COLOUR}
-      <span class="-mx-1 -mt-0.5 mb-0.5 flex h-1 shrink-0" aria-hidden="true">
-        {#each lesson.owners as { profile } (profile.userId)}
-          <span class="flex-1 {profile.colour ?? default_colour_fallback}"
-          ></span>
-        {/each}
-      </span>
-    {/if}
     <!-- Scaled to fit the column on one line. "CS21…" can't be told apart from its neighbours, so a
          code still too long wraps, before its letter suffix where it has one -->
     <span
-      class="line-clamp-2 shrink-0 font-semibold wrap-anywhere"
+      class="line-clamp-2 shrink-0 font-display font-medium wrap-anywhere"
       style:font-size="clamp({CODE_MIN_PX}px, calc((100cqw - {BLOCK_PADDING_PX}px)
       / {lesson.moduleCode.length * CODE_GLYPH_EM}), {CODE_MAX_PX}px)"
       >{codeParts[0]}{#if codeParts[1]}<wbr />{codeParts[1]}{/if}</span
@@ -149,20 +137,17 @@
       {LESSON_TYPE_ABBREV[lesson.lesson.lessonType] ?? lesson.lesson.lessonType}
       {lesson.lesson.classNo}
     </span>
-    <span class="hidden truncate text-[10px] text-neutral-900/85 @[5rem]:block">
+    <span class="hidden truncate text-[10px] @[5rem]:block">
       {lesson.lesson.venue}
     </span>
     {#if showOwner}
-      <span
-        class="mt-auto hidden -space-x-1 pt-0.5 @[2.25rem]:flex"
-        aria-hidden="true"
-      >
-        {#each lesson.owners.slice(0, MAX_BADGES) as { profile } (profile.userId)}
-          <PersonInitial {profile} />
-        {/each}
+      <span class="mt-auto hidden shrink-0 items-end @[2.25rem]:flex">
+        <BlobHuddle
+          profiles={lesson.owners.slice(0, MAX_BADGES).map((o) => o.profile)}
+          size={1.375}
+        />
         {#if lesson.owners.length > MAX_BADGES}
-          <span
-            class="grid size-4 shrink-0 place-items-center rounded-full bg-neutral-900 text-[8px] font-bold text-white"
+          <span class="shrink-0 font-display text-[10px] font-medium"
             >+{lesson.owners.length - MAX_BADGES}</span
           >
         {/if}

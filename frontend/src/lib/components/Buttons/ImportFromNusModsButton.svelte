@@ -68,10 +68,8 @@
   <form class="mt-4 flex flex-col gap-4 text-left" onsubmit={importModules}>
     <NusModsLinkField bind:link {result} />
     <div class="modal-action mt-0">
-      <button
-        type="button"
-        class="btn btn-ghost"
-        onclick={() => dialog?.close()}>Cancel</button
+      <button type="button" class="btn" onclick={() => dialog?.close()}
+        >Cancel</button
       >
       <button
         type="submit"

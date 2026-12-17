@@ -112,6 +112,11 @@ export function displayName(
   return person.username ?? person.handle ?? fallback;
 }
 
+/** The CSS colour behind a stored background class, for SVG fills. */
+export function cssColour(backgroundClass: string | null): string {
+  return `var(--color-${(backgroundClass ?? default_colour_fallback).slice(3)})`;
+}
+
 /** The capital letter that stands for someone in badges and avatars. */
 export function initialOf(person: Named): string {
   return (person.username ?? person.handle ?? "?").charAt(0).toUpperCase();

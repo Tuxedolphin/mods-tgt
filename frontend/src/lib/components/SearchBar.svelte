@@ -181,7 +181,7 @@
         <li class="flex items-center justify-between gap-2 p-2 text-sm">
           Couldn't load the module list.
           <button
-            class="btn btn-xs"
+            class="btn btn-sm"
             onmousedown={(e) => e.preventDefault()}
             onclick={loadList}>Try again</button
           >

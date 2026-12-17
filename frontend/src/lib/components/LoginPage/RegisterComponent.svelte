@@ -85,7 +85,7 @@
       <button class="btn mt-4 btn-primary" disabled={loading}>
         {loading ? "Registering…" : "Register"}
       </button>
-      <a class="btn btn-ghost" href={resolve("/login")}>Back to login</a>
+      <a class="btn" href={resolve("/login")}>Back to login</a>
     </fieldset>
   </form>
 {/if}

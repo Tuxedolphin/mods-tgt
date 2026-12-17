@@ -4,9 +4,8 @@ import { MediaQuery } from "svelte/reactivity";
 
 /** Stored as a profile's theme to follow the device's light or dark setting. */
 export const SYSTEM_THEME = "system";
-export const DEFAULT_THEME = "winter";
-// Daisy UI's winter and night share a palette, so switching with the device doesn't feel like a new app
-const DARK_THEME = "night";
+export const DEFAULT_THEME = "modstgt";
+const DARK_THEME = "modstgt-night";
 
 const prefersDark = new MediaQuery("prefers-color-scheme: dark");
 
