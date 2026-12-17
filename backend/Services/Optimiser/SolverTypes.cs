@@ -3,7 +3,11 @@ using Backend.Services.NusMods;
 
 namespace Backend.Services.Optimiser;
 
-public record LessonOption(string ClassNo, IReadOnlyList<NusModsSession> Sessions);
+public record LessonOption(string ClassNo, IReadOnlyList<NusModsSession> Sessions)
+{
+    /// <summary>The classes attended: several when someone teaches them, otherwise the one.</summary>
+    public IReadOnlyList<string> ClassNos { get; } = [.. Sessions.Select(s => s.ClassNo).Distinct()];
+}
 
 /// <param name="Options">Every class the lesson may take; just the current one if it can't move.</param>
 public record LessonInput(

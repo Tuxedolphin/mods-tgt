@@ -11,6 +11,7 @@
   import {
     isTaught,
     saveModules,
+    withClasses,
     withoutModule,
     withTeaching,
   } from "#lib/timetable/modules.js";
@@ -46,6 +47,9 @@
     const id = timetable_id;
     if (!id || !timetable) return;
     const teaching = !teaches(moduleCode);
+    const before = timetable.metaData.filter(
+      (m) => m.moduleCode === moduleCode,
+    );
     let lessons;
     try {
       lessons = semesterLessons(
@@ -61,11 +65,20 @@
     const saved = await saveModules(id, timetable_name, (metaData) =>
       withTeaching(metaData, moduleCode, lessons, teaching),
     );
-    if (saved && teaching) {
+    if (!saved) return;
+    if (teaching) {
       notify.info(
         `You're a TA for ${moduleCode}. Click one of its classes to add or drop the ones you teach.`,
       );
+      return;
     }
+    notify.info(`You're no longer a TA for ${moduleCode}.`, {
+      label: "Undo",
+      run: () =>
+        void saveModules(id, timetable_name, (metaData) =>
+          withClasses(metaData, moduleCode, before),
+        ),
+    });
   }
 
   // One tap removes a module, possibly from a friend's timetable, so it can be taken back

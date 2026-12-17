@@ -344,17 +344,28 @@ public class SolverModelBuilder
                     continue;
 
                 var theirs = choices[participants[j].UserId]
-                    .ToDictionary(c => (c.Lesson.ModuleCode, c.Lesson.LessonType, c.Option.ClassNo));
-                foreach (var mine in choices[participants[i].UserId])
+                    .SelectMany(c => c.Option.ClassNos.Select(no => (Choice: c, ClassNo: no)))
+                    .ToDictionary(
+                        c => (c.Choice.Lesson.ModuleCode, c.Choice.Lesson.LessonType, c.ClassNo),
+                        c => c.Choice
+                    );
+                foreach (
+                    var (mine, classNo) in choices[participants[i].UserId]
+                        .SelectMany(c => c.Option.ClassNos.Select(no => (c, no)))
+                )
                 {
-                    var key = (mine.Lesson.ModuleCode, mine.Lesson.LessonType, mine.Option.ClassNo);
+                    var key = (mine.Lesson.ModuleCode, mine.Lesson.LessonType, classNo);
                     if (!theirs.TryGetValue(key, out var other))
                         continue;
 
                     var shared = model.NewBoolVar(string.Empty);
                     model.AddImplication(shared, mine.Var);
                     model.AddImplication(shared, other.Var);
-                    var weeks = mine.Option.Sessions.SelectMany(s => s.Weeks).Distinct().Count();
+                    var weeks = mine
+                        .Option.Sessions.Where(s => s.ClassNo == classNo)
+                        .SelectMany(s => s.Weeks)
+                        .Distinct()
+                        .Count();
                     score.Add(LinearExpr.Term(shared, weight * weeks));
                 }
             }

@@ -42,18 +42,17 @@ export const MIN_LESSON_REM =
 export interface LessonOwner {
   timetableId: string;
   profile: Profile;
-  /** Which of the block's classes is theirs. */
-  classNo: string;
   isTa: boolean;
 }
 
 /** One class that can be picked at a block's time. */
 export interface ClassOption {
   classNo: string;
-  lessonType: string;
-  slot: string;
   venue: string;
-  /** When else the class meets, leaving out meetings every class at this time has. */
+  /**
+   * When else the class meets, leaving out meetings every class at this time has. Empty when
+   * teaching, as each meeting is picked on its own.
+   */
   alsoAt: string;
   /** Others in the room who are in this class. */
   people: Profile[];
@@ -173,13 +172,12 @@ export function buildLessons({
     const { moduleCode } = stored;
     const time = `${moduleCode}|${lesson.lessonType}|${slotOf(lesson)}`;
     const classKey = `${time}|${lesson.classNo}`;
-    const roomKey = lesson.venue
+    const roomKey = isRoom(lesson.venue)
       ? `${time}|@${lesson.venue}|${JSON.stringify(lesson.weeks)}`
       : classKey;
     const owner: LessonOwner = {
       timetableId: timetable.id,
       profile: timetable.profile,
-      classNo: lesson.classNo,
       isTa: !!stored.isTa,
     };
     const existing = blocks.get(classKey) ?? blocks.get(roomKey);
@@ -192,9 +190,7 @@ export function buildLessons({
       };
       if (!stored.isTa) {
         created.alsoAt = describeMeetings(
-          meetingsOf(slotsOf(moduleCode), lesson).filter(
-            (m) => slotOf(m) !== slotOf(lesson),
-          ),
+          otherMeetings(slotsOf(moduleCode), lesson),
         );
       }
       blocks.set(classKey, created);
@@ -252,38 +248,49 @@ export function buildLessons({
     offered,
     (l) => `${l.lessonType}|${slotOf(l)}`,
   )) {
-    const options = classOptions(meetings, offered, (lesson) => ({
-      selected: own.some((m) => includesMeeting(m, lesson)),
-      people: timetables
-        .filter(
-          (t) =>
-            t !== changing &&
-            t.metaData.some(
-              (m) => m.moduleCode === moduleCode && includesMeeting(m, lesson),
-            ),
-        )
-        .map((t) => t.profile),
-    }));
-    if (options.every((o) => o.selected)) continue;
+    const options = classOptions(
+      meetings,
+      teaching ? [] : offered,
+      (lesson) => ({
+        selected: own.some((m) => includesMeeting(m, lesson)),
+        people: timetables
+          .filter(
+            (t) =>
+              t !== changing &&
+              t.metaData.some(
+                (m) =>
+                  m.moduleCode === moduleCode && includesMeeting(m, lesson),
+              ),
+          )
+          .map((t) => t.profile),
+      }),
+    );
+    // Someone teaching a class can still drop it
+    if (!teaching && options.every((o) => o.selected)) continue;
 
-    const drawn = lessons.find(
+    const drawn = lessons.filter(
       (l) =>
         l.moduleCode === moduleCode &&
         `${l.lesson.lessonType}|${slotOf(l.lesson)}` === time &&
         l.owners.some((o) => o.timetableId === changing.id),
     );
-    if (drawn) {
-      drawn.options = options;
+    if (drawn.length > 0) {
+      for (const lesson of drawn) lesson.options = options;
       continue;
     }
+    const [{ venue, alsoAt }, ...more] = options;
     lessons.push({
-      ...block(moduleCode, meetings[0], changing.profile),
+      ...block(
+        moduleCode,
+        more.length === 0 ? { ...meetings[0], venue } : meetings[0],
+        changing.profile,
+      ),
       key: `choice|${changing.id}|${moduleCode}|${time}`,
       timetableId: changing.id,
       classNos: options.map((o) => o.classNo),
       isChoice: true,
       options,
-      alsoAt: options.length === 1 ? options[0].alsoAt : "",
+      alsoAt: more.length === 0 ? alsoAt : "",
     });
   }
   return lessons;
@@ -292,11 +299,17 @@ export function buildLessons({
 const dayOf = (lesson: RawLesson) =>
   WEEKDAYS.indexOf(lesson.day as (typeof WEEKDAYS)[number]);
 
-const meetingsOf = (
-  lessons: readonly RawLesson[],
-  { lessonType, classNo }: Pick<RawLesson, "lessonType" | "classNo">,
-) =>
-  lessons.filter((l) => l.lessonType === lessonType && l.classNo === classNo);
+// NUSMods gives online classes a placeholder such as E-Learn_C, which says nothing about who meets
+const isRoom = (venue: string) => venue !== "" && !venue.startsWith("E-");
+
+/** The same class at other times. */
+const otherMeetings = (lessons: readonly RawLesson[], lesson: RawLesson) =>
+  lessons.filter(
+    (l) =>
+      l.lessonType === lesson.lessonType &&
+      l.classNo === lesson.classNo &&
+      slotOf(l) !== slotOf(lesson),
+  );
 
 /** "Tue 08:00–10:00, Thu 12:00–13:00", in week order and each time once. */
 function describeMeetings(meetings: readonly RawLesson[]): string {
@@ -323,7 +336,7 @@ function classOptions(
   const others = new Map(
     [...byClass].map(([classNo, [first]]) => [
       classNo,
-      meetingsOf(offered, first).filter((m) => slotOf(m) !== slotOf(first)),
+      otherMeetings(offered, first),
     ]),
   );
   const shared = (slot: string) =>
@@ -332,8 +345,6 @@ function classOptions(
   return [...byClass]
     .map(([classNo, same]) => ({
       classNo,
-      lessonType: same[0].lessonType,
-      slot: slotOf(same[0]),
       venue: [...new Set(same.map((m) => m.venue))].join(", "),
       alsoAt: describeMeetings(
         others.get(classNo)!.filter((m) => !shared(slotOf(m))),
@@ -354,9 +365,28 @@ export const classId = (
 
 /** Every class a block belongs to, including those it could be picked for. */
 export const classIdsOf = (lesson: GridLesson): string[] =>
-  [
-    ...new Set([...lesson.classNos, ...lesson.options.map((o) => o.classNo)]),
-  ].map((no) => classId(lesson.moduleCode, lesson.lesson.lessonType, no));
+  [...lesson.classNos, ...lesson.options.map((o) => o.classNo)].map((no) =>
+    classId(lesson.moduleCode, lesson.lesson.lessonType, no),
+  );
+
+/** Modules whose stored classes NUSMods doesn't list, or not at that time any more, so they aren't drawn. */
+export function unlistedClasses(
+  { metaData, semester }: TimetableDetailedResponse,
+  modules: ReadonlyMap<string, Module>,
+): string[] {
+  const unlisted = metaData.filter((stored) => {
+    const module = modules.get(stored.moduleCode);
+    return (
+      module &&
+      !semesterLessons(module, semester).some((l) => includesMeeting(stored, l))
+    );
+  });
+  return [
+    ...new Set(
+      unlisted.map((m) => `${m.moduleCode} ${m.lessonType.toLowerCase()}`),
+    ),
+  ];
+}
 
 export function semesterLessons(
   module: Module | undefined,

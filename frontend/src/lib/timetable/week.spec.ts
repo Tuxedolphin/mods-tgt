@@ -8,6 +8,7 @@ import {
   type GridLesson,
   lunchesTogether,
   moduleColours,
+  unlistedClasses,
   SHARED_LESSON_COLOUR,
   visibleDays,
   visibleHours,
@@ -176,8 +177,6 @@ describe("buildLessons", () => {
       choice: {
         moduleCode: "CS2100",
         lessonType: "Tutorial",
-        classNo: "26",
-        colour: "bg-sky-400",
         selectedTimetableId: "t1",
       },
     });
@@ -249,8 +248,6 @@ describe("visible range", () => {
       choice: {
         moduleCode: "CS2100",
         lessonType: "Tutorial",
-        classNo: "26",
-        colour: "",
         selectedTimetableId: "t1",
       },
     });
@@ -301,22 +298,20 @@ describe("classes that meet several times a week", () => {
   const cs2103t = JSON.parse(
     readFileSync("e2e/fixtures/nusmods/CS2103T.json", "utf8"),
   ) as Module;
-  const build = (
-    timetables: TimetableDetailedResponse[],
-    choosing?: { id: string; classNo: string },
-  ) =>
+  const build = (timetables: TimetableDetailedResponse[], choosing?: string) =>
     buildLessons({
       timetables,
       modules: new Map([["CS2103T", cs2103t]]),
       semester: 1,
       colourMode: "module",
-      choice: choosing && {
-        moduleCode: "CS2103T",
-        lessonType: "Lecture",
-        classNo: choosing.classNo,
-        colour: "",
-        selectedTimetableId: choosing.id,
-      },
+      choice:
+        choosing === undefined
+          ? undefined
+          : {
+              moduleCode: "CS2103T",
+              lessonType: "Lecture",
+              selectedTimetableId: choosing,
+            },
     });
   const g01 = timetable("t1", "me", "bg-x", [["CS2103T", "Lecture", "G01"]]);
   const g05 = timetable("t2", "friend", "bg-y", [
@@ -336,11 +331,11 @@ describe("classes that meet several times a week", () => {
     expect(lessons).toHaveLength(6);
     const [lecture] = at(lessons, 0, 10);
     expect(lecture.classNos).toEqual(["G01", "G05"]);
-    expect(lecture.owners.map((o) => o.classNo)).toEqual(["G01", "G05"]);
+    expect(lecture.owners).toHaveLength(2);
   });
 
   it("offers one block per time, not one per class", () => {
-    const lessons = build([g01, g05], { id: "t1", classNo: "G01" });
+    const lessons = build([g01, g05], "t1");
     const times = lessons
       .filter((l) => l.isChoice)
       .map((l) => `${l.day}|${l.start}|${l.end}`);
@@ -357,7 +352,7 @@ describe("classes that meet several times a week", () => {
   });
 
   it("ties the meetings of one class together", () => {
-    const lessons = build([g01], { id: "t1", classNo: "G01" });
+    const lessons = build([g01], "t1");
     const g05Meetings = lessons.filter((l) =>
       classIdsOf(l).includes("CS2103T|Lecture|G05"),
     );
@@ -386,7 +381,51 @@ describe("classes that meet several times a week", () => {
       [2, ["G01"]],
       [3, ["G05"]],
     ]);
-    const choosing = build([ta], { id: "t1", classNo: "G01" });
+    const choosing = build([ta], "t1");
     expect(at(choosing, 0, 10)[0]).toMatchObject({ isChoice: true });
+    expect(choosing.every((l) => l.alsoAt === "")).toBe(true);
+    // Every class here is already taught, but it can still be dropped
+    expect(at(choosing, 2, 9)[0].options).toMatchObject([
+      { classNo: "G01", selected: true },
+    ]);
+  });
+
+  it("keeps different online classes apart", () => {
+    const online = {
+      ...cs2103t,
+      semesterData: [
+        {
+          semester: 1,
+          timetable: ["1", "2"].map((classNo) => ({
+            ...slot("Tutorial", classNo, "Monday", "1000", "1100"),
+            venue: "E-Learn_C",
+          })),
+        },
+      ],
+    } as unknown as Module;
+    const lessons = buildLessons({
+      timetables: [
+        timetable("t1", "me", "bg-x", [["CS2103T", "Tutorial", "1"]]),
+        timetable("t2", "friend", "bg-y", [["CS2103T", "Tutorial", "2"]]),
+      ],
+      modules: new Map([["CS2103T", online]]),
+      semester: 1,
+      colourMode: "module",
+    });
+    expect(lessons).toHaveLength(2);
+  });
+
+  it("names the classes NUSMods doesn't list any more", () => {
+    const moved = {
+      ...g01,
+      metaData: [
+        ...g01.metaData,
+        { ...g01.metaData[0], slot: "Sunday|0900|1000", isTa: true },
+        { ...g01.metaData[0], moduleCode: "NOTLOADED" },
+      ],
+    };
+    const loaded = new Map([["CS2103T", cs2103t]]);
+    expect(unlistedClasses(g01, loaded)).toEqual([]);
+    expect(unlistedClasses(moved, loaded)).toEqual(["CS2103T lecture"]);
   });
 });

@@ -70,7 +70,10 @@ public class OptimiserService(
             Scope = request.Scope,
             RequestedBy = callerId,
             CreatedAt = DateTime.UtcNow,
-            SharedBefore = SharedClasses(participants, (_, l) => l.CurrentClassNo).Count,
+            SharedBefore = SharedClasses(
+                participants,
+                (_, l) => l.Options.First(o => o.ClassNo == l.CurrentClassNo)
+            ).Count,
             Solutions = [.. solutions.Select(s => Describe(s, participants, keptTimes))],
             Skipped = skipped,
             WithoutPreferences = withoutPreferences,
@@ -190,7 +193,7 @@ public class OptimiserService(
 
         var movable = participants.Where(p => p.Movable).ToList();
         return new SuggestedTimetables(
-            SharedClasses(participants, (p, l) => Chosen(p, l).ClassNo),
+            SharedClasses(participants, Chosen),
             [
                 .. movable.SelectMany(p =>
                     p.Lessons.Where(l => Chosen(p, l).ClassNo != l.CurrentClassNo)
@@ -219,11 +222,15 @@ public class OptimiserService(
 
     private static List<SharedClass> SharedClasses(
         List<ParticipantInput> participants,
-        Func<ParticipantInput, LessonInput, string> classOf
+        Func<ParticipantInput, LessonInput, LessonOption> optionOf
     ) =>
         [
             .. participants
-                .SelectMany(p => p.Lessons.Select(l => (p.UserId, l.ModuleCode, l.LessonType, ClassNo: classOf(p, l))))
+                .SelectMany(p =>
+                    p.Lessons.SelectMany(l =>
+                        optionOf(p, l).ClassNos.Select(no => (p.UserId, l.ModuleCode, l.LessonType, ClassNo: no))
+                    )
+                )
                 .GroupBy(x => (x.ModuleCode, x.LessonType, x.ClassNo))
                 .Where(g => g.Count() > 1)
                 .Select(g => new SharedClass(

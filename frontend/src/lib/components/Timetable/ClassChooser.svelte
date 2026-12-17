@@ -15,26 +15,19 @@
     lesson: GridLesson;
     /** The block it belongs to, to open beside. */
     anchor: DOMRect;
-    /** Picking adds or drops a class being taught, rather than switching to it. */
-    teaching: boolean;
     onpick: (option: ClassOption) => void;
     /** The class being pointed at, so the grid can show where else it meets. */
     onpoint: (option: ClassOption | null) => void;
     onclose: () => void;
   }
-  const {
-    lesson,
-    anchor,
-    teaching,
-    onpick,
-    onpoint,
-    onclose,
-  }: ClassChooserProps = $props();
+  const { lesson, anchor, onpick, onpoint, onclose }: ClassChooserProps =
+    $props();
 
   const id = $props.id();
   let popover: HTMLDivElement | undefined = $state();
   let position = $state("");
   const GAP = 8;
+  const openedAt = window.scrollY;
 
   onMount(() => {
     popover!.showPopover();
@@ -53,7 +46,8 @@
     }
     const rows = popover!.querySelectorAll<HTMLButtonElement>("li button");
     const current = lesson.options.findIndex((o) => o.selected);
-    rows[Math.max(0, current)]?.focus();
+    rows[Math.max(0, current)]?.focus({ preventScroll: true });
+    if (current > 0) rows[current].scrollIntoView({ block: "nearest" });
   });
 
   const peopleIn = (option: ClassOption) =>
@@ -62,9 +56,13 @@
       .join(", ");
 </script>
 
-<!-- It would be left behind by the block it belongs to -->
-<svelte:window onscroll={() => popover?.hidePopover()} />
+<!-- Scrolling would leave it behind the block it belongs to. The event also comes late for a scroll
+     that ended before this opened, so check that the page moved -->
+<svelte:window
+  onscroll={() => window.scrollY !== openedAt && popover?.hidePopover()}
+/>
 
+<!-- The toggle event comes late: by then another chooser may have replaced this one, unbinding it -->
 <div
   bind:this={popover}
   popover="auto"
@@ -72,7 +70,7 @@
   aria-labelledby="{id}-heading"
   class="fixed inset-auto m-0 max-h-[min(24rem,70dvh)] flex-col border-[1.5px] border-base-content/80 bg-base-100 p-0 text-sm text-base-content shadow-lg open:flex max-md:inset-x-0 max-md:bottom-0 max-md:w-full max-md:max-w-none max-md:rounded-t-box md:w-72 md:rounded-box"
   style={position}
-  ontoggle={(e) => e.newState === "closed" && onclose()}
+  ontoggle={(e) => e.newState === "closed" && popover && onclose()}
 >
   <div class="flex items-start justify-between gap-2 py-2 pr-2 pl-3">
     <h3 id="{id}-heading" class="pt-1 leading-tight">
@@ -116,7 +114,7 @@
           <span class="min-w-0 flex-1 leading-tight">
             <span class="font-medium">{option.classNo}</span>
             <span class="text-base-content/80">{option.venue}</span>
-            {#if option.alsoAt && !teaching}
+            {#if option.alsoAt}
               <span class="block text-xs text-base-content/80"
                 >also {option.alsoAt}</span
               >

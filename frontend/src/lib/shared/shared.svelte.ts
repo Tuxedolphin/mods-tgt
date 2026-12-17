@@ -48,8 +48,6 @@ export const currentWorkingTimetable = persisted(
 export const NO_CHOICE: LessonInfo = {
   moduleCode: "",
   lessonType: "",
-  classNo: "",
-  colour: "",
   selectedTimetableId: "",
 };
 
@@ -58,8 +56,6 @@ export const chooseModState = writable<LessonInfo>(NO_CHOICE);
 export interface LessonInfo {
   moduleCode: string;
   lessonType: string;
-  classNo: string;
-  colour: string;
   selectedTimetableId: string;
 }
 

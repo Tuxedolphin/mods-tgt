@@ -72,6 +72,11 @@ test("a class that meets several times is shown, and changed, as one", async ({
       .analyze();
     expect(violations).toEqual([]);
 
+    // Going straight to another block shows that one's classes instead
+    await block(page, "I3-LT38").click();
+    await expect(chooser).toContainText("Friday 16:00");
+    await expect(chooser.getByRole("listitem")).toHaveCount(26);
+
     // Esc closes the list first, and only then stops choosing
     await page.keyboard.press("Escape");
     await expect(chooser).toBeHidden();
@@ -112,7 +117,37 @@ test("a module can be taught, with any number of its classes", async ({
     await page.getByRole("button", { name: "I'm a TA for CS2103T" }).click();
     await expect(taught).toHaveCount(0);
     await expect(block(page, "Lecture G01")).toHaveCount(4);
+
+    // The classes picked come back if that was a slip
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(taught).toHaveCount(4);
+    await expect(block(page, "Lecture G05 · 12:00–13:00")).toBeVisible();
   });
+});
+
+test("two classes taught together can be dropped one at a time", async ({
+  page,
+}) => {
+  const lecture = { ...cs2103t, isTa: true, slot: "Monday|1000|1200" };
+  await withTimetable(
+    page,
+    [lecture, { ...lecture, lessonNo: "G05" }],
+    async () => {
+      const both = block(page, "Lecture G01, G05");
+      await both.click();
+      await both.click();
+      const chooser = page.getByRole("dialog", { name: /CS2103T lecture/ });
+      await chooser.getByRole("button", { name: /^G05/ }).click();
+      await expect(both).toHaveCount(0);
+
+      await block(page, "Lecture G01 · 10:00").click();
+      await chooser.getByRole("button", { name: /^G01/ }).click();
+      await expect(
+        page.getByText("This is the last CS2103T class"),
+      ).toBeVisible();
+      await expect(block(page, "Lecture G01 · 10:00")).toHaveCount(1);
+    },
+  );
 });
 
 test("imports the classes someone teaches from a NUSMods link", async ({

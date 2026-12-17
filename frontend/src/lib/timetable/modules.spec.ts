@@ -92,9 +92,9 @@ describe("teaching a module", () => {
     ) =>
       withTaughtMeeting(modules, "CS2100", meetings, {
         lessonType,
-        classNo,
+        lessonNo: classNo,
         slot: `${day}|1000|1200`,
-      });
+      })!;
     let modules = toggle(taught, "Tutorial", "02", "Wednesday");
     expect(brief(modules)).toContain("Tutorial 02 Wednesday|1000|1200");
     modules = toggle(modules, "Lecture", "1", "Monday");
@@ -103,7 +103,18 @@ describe("teaching a module", () => {
     expect(brief(modules.filter((m) => m.isTa))).toEqual([
       "Tutorial 02 Wednesday|1000|1200",
     ]);
-    expect(toggle(modules, "Tutorial", "02", "Wednesday")).toEqual(modules);
+    expect(toggle(modules, "Tutorial", "02", "Wednesday")).toBeNull();
+  });
+
+  it("keeps a class whose time NUSMods has changed", () => {
+    const stale = { ...taught[2], slot: "Tuesday|1400|1600" };
+    const edited = withTaughtMeeting([stale], "CS2100", meetings, {
+      lessonType: "Tutorial",
+      lessonNo: "02",
+      slot: "Wednesday|1000|1200",
+    });
+    expect(edited).toHaveLength(2);
+    expect(edited![0]).toEqual(stale);
   });
 
   it("goes back to one whole class of every type", () => {
