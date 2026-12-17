@@ -6,8 +6,14 @@
     grid_colour_mode,
   } from "#lib/shared/shared.svelte.js";
   import { getRoomView } from "#lib/timetable/room_context.js";
+  import { semesterLessons } from "#lib/timetable/week.js";
   import { getFullModInfo } from "#lib/utils/fetch_from_cache.js";
-  import { saveModules, withoutModule } from "#lib/timetable/modules.js";
+  import {
+    isTaught,
+    saveModules,
+    withoutModule,
+    withTeaching,
+  } from "#lib/timetable/modules.js";
   import { notify } from "#lib/stores/toasts.js";
   import { displayName } from "#lib/utils/formatting_utils.js";
 
@@ -33,6 +39,34 @@
     ...new Set(timetable?.metaData.map((m) => m.moduleCode)),
   ]);
   const room = getRoomView();
+
+  const teaches = (code: string) => isTaught(timetable?.metaData ?? [], code);
+
+  async function toggleTeaching(moduleCode: string) {
+    const id = timetable_id;
+    if (!id || !timetable) return;
+    const teaching = !teaches(moduleCode);
+    let lessons;
+    try {
+      lessons = semesterLessons(
+        await getFullModInfo(moduleCode, acadYear),
+        timetable.semester,
+      );
+    } catch {
+      notify.error(
+        `Couldn't load ${moduleCode} from NUSMods. Please try again.`,
+      );
+      return;
+    }
+    const saved = await saveModules(id, timetable_name, (metaData) =>
+      withTeaching(metaData, moduleCode, lessons, teaching),
+    );
+    if (saved && teaching) {
+      notify.info(
+        `You're a TA for ${moduleCode}. Click one of its classes to add or drop the ones you teach.`,
+      );
+    }
+  }
 
   // One tap removes a module, possibly from a friend's timetable, so it can be taken back
   async function remove(moduleCode: string) {
@@ -89,6 +123,7 @@
         {:catch}
           {code}
         {/await}
+        {#if teaches(code)}(TA){/if}
         {#if room.canEdit}
           <button
             type="button"
@@ -119,6 +154,14 @@
           {/await}
         </div>
         {#if room.canEdit}
+          <button
+            type="button"
+            class="btn btn-sm {teaches(code) ? 'btn-primary' : 'btn-ghost'}"
+            aria-label="I'm a TA for {code}"
+            aria-pressed={teaches(code)}
+            title="I'm a TA for {code}"
+            onclick={() => toggleTeaching(code)}>TA</button
+          >
           <button
             type="button"
             class="btn btn-square btn-ghost btn-sm"

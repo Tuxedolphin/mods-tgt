@@ -2,12 +2,14 @@ import type { LessonInfo } from "#lib/shared/shared.svelte.js";
 import type {
   Profile,
   TimetableDetailedResponse,
+  TimetableModule,
 } from "#lib/types/db_raw_types.js";
 import type { Module, RawLesson } from "#lib/types/modules.js";
 import {
   default_colour_fallback,
   module_palette,
 } from "#lib/utils/formatting_utils.js";
+import { includesMeeting, slotOf } from "./slots";
 
 export const WEEKDAYS = [
   "Monday",
@@ -40,6 +42,23 @@ export const MIN_LESSON_REM =
 export interface LessonOwner {
   timetableId: string;
   profile: Profile;
+  /** Which of the block's classes is theirs. */
+  classNo: string;
+  isTa: boolean;
+}
+
+/** One class that can be picked at a block's time. */
+export interface ClassOption {
+  classNo: string;
+  lessonType: string;
+  slot: string;
+  venue: string;
+  /** When else the class meets, leaving out meetings every class at this time has. */
+  alsoAt: string;
+  /** Others in the room who are in this class. */
+  people: Profile[];
+  /** Already on the timetable being changed. */
+  selected: boolean;
 }
 
 export interface GridLesson {
@@ -52,13 +71,19 @@ export interface GridLesson {
   moduleCode: string;
   moduleName: string;
   lesson: RawLesson;
+  /** The classes drawn here: more than one when they are taught together. */
+  classNos: string[];
   /** Everyone taking this class, in timetable order. */
   owners: LessonOwner[];
   /** The timetable a click changes: the viewer's own if they take this class. */
   timetableId: string;
   colour: string;
-  /** Another class the user could switch to, shown faded while choosing. */
+  /** Other classes the user could pick, shown faded while choosing. */
   isChoice: boolean;
+  /** While choosing, every class to pick from at this time. Empty when there is nothing to pick. */
+  options: ClassOption[];
+  /** When else this class meets, as text. */
+  alsoAt: string;
 }
 
 export function toMinutes(time: string): number {
@@ -112,98 +137,228 @@ export function buildLessons({
 }: BuildOptions): GridLesson[] {
   const lessons: GridLesson[] = [];
   // One block per class: people sharing a class share it, and NUSMods listing a class twice at
-  // the same time (different weeks or venues) adds the venue instead of a second block
-  const byKey = new Map<string, GridLesson>();
+  // the same time (different weeks or venues) adds the venue instead of a second block. Classes
+  // that meet in the same room at the same time are one lesson, so they share a block too
+  const blocks = new Map<string, GridLesson>();
   const personColour = (profile: Profile) =>
     profile.colour ?? default_colour_fallback;
 
-  const add = (
-    timetable: TimetableDetailedResponse,
+  const block = (
     moduleCode: string,
     lesson: RawLesson,
-    isChoice: boolean,
+    profile: Profile,
+  ): Omit<GridLesson, "key" | "timetableId"> => ({
+    day: dayOf(lesson),
+    start: toMinutes(lesson.startTime),
+    end: toMinutes(lesson.endTime),
+    moduleCode,
+    moduleName: modules.get(moduleCode)?.title ?? "",
+    lesson,
+    classNos: [lesson.classNo],
+    owners: [],
+    colour:
+      colourMode === "module"
+        ? (colours.get(moduleCode) ?? module_palette[0])
+        : personColour(profile),
+    isChoice: false,
+    options: [],
+    alsoAt: "",
+  });
+
+  const add = (
+    timetable: TimetableDetailedResponse,
+    stored: TimetableModule,
+    lesson: RawLesson,
   ) => {
-    const day = WEEKDAYS.indexOf(lesson.day as (typeof WEEKDAYS)[number]);
-    if (day === -1) return;
-    const key = [
-      // Choices belong to the one timetable being changed
-      isChoice ? timetable.id : "",
-      moduleCode,
-      lesson.lessonType,
-      lesson.classNo,
-      lesson.day,
-      lesson.startTime,
-      lesson.endTime,
-      isChoice,
-    ].join("|");
-    const owner = { timetableId: timetable.id, profile: timetable.profile };
-    const existing = byKey.get(key);
-    if (existing) {
-      if (!existing.lesson.venue.split(", ").includes(lesson.venue)) {
-        existing.lesson = {
-          ...existing.lesson,
-          venue: `${existing.lesson.venue}, ${lesson.venue}`,
-        };
+    const { moduleCode } = stored;
+    const time = `${moduleCode}|${lesson.lessonType}|${slotOf(lesson)}`;
+    const classKey = `${time}|${lesson.classNo}`;
+    const roomKey = lesson.venue
+      ? `${time}|@${lesson.venue}|${JSON.stringify(lesson.weeks)}`
+      : classKey;
+    const owner: LessonOwner = {
+      timetableId: timetable.id,
+      profile: timetable.profile,
+      classNo: lesson.classNo,
+      isTa: !!stored.isTa,
+    };
+    const existing = blocks.get(classKey) ?? blocks.get(roomKey);
+    if (!existing) {
+      const created: GridLesson = {
+        ...block(moduleCode, lesson, timetable.profile),
+        key: classKey,
+        owners: [owner],
+        timetableId: timetable.id,
+      };
+      if (!stored.isTa) {
+        created.alsoAt = describeMeetings(
+          meetingsOf(slotsOf(moduleCode), lesson).filter(
+            (m) => slotOf(m) !== slotOf(lesson),
+          ),
+        );
       }
-      if (!existing.owners.some((o) => o.timetableId === timetable.id)) {
-        existing.owners.push(owner);
-        if (timetable.profile.userId === currentUserId) {
-          existing.timetableId = timetable.id;
-        }
-        if (colourMode === "person") existing.colour = SHARED_LESSON_COLOUR;
-      }
+      blocks.set(classKey, created);
+      blocks.set(roomKey, created);
+      lessons.push(created);
       return;
     }
-    const gridLesson: GridLesson = {
-      key,
-      day,
-      start: toMinutes(lesson.startTime),
-      end: toMinutes(lesson.endTime),
-      moduleCode,
-      moduleName: modules.get(moduleCode)?.title ?? "",
-      lesson,
-      owners: [owner],
-      timetableId: timetable.id,
-      colour:
-        colourMode === "module"
-          ? (colours.get(moduleCode) ?? module_palette[0])
-          : personColour(timetable.profile),
-      isChoice,
-    };
-    byKey.set(key, gridLesson);
-    lessons.push(gridLesson);
+
+    blocks.set(classKey, existing);
+    blocks.set(roomKey, existing);
+    if (!existing.lesson.venue.split(", ").includes(lesson.venue)) {
+      existing.lesson = {
+        ...existing.lesson,
+        venue: `${existing.lesson.venue}, ${lesson.venue}`,
+      };
+    }
+    if (!existing.classNos.includes(lesson.classNo)) {
+      existing.classNos.push(lesson.classNo);
+      // Each class goes on to different meetings
+      existing.alsoAt = "";
+    }
+    if (!existing.owners.some((o) => o.timetableId === timetable.id)) {
+      existing.owners.push(owner);
+      if (timetable.profile.userId === currentUserId) {
+        existing.timetableId = timetable.id;
+      }
+      if (colourMode === "person") existing.colour = SHARED_LESSON_COLOUR;
+    }
   };
 
-  for (const timetable of timetables) {
-    for (const selected of timetable.metaData) {
-      const slots = semesterLessons(modules.get(selected.moduleCode), semester);
-      for (const lesson of slots) {
-        if (
-          lesson.lessonType === selected.lessonType &&
-          lesson.classNo === selected.lessonNo
-        ) {
-          add(timetable, selected.moduleCode, lesson, false);
-        }
-      }
-    }
+  const slotsOf = (moduleCode: string) =>
+    semesterLessons(modules.get(moduleCode), semester);
 
-    if (choice?.moduleCode && choice.selectedTimetableId === timetable.id) {
-      const slots = semesterLessons(modules.get(choice.moduleCode), semester);
-      for (const lesson of slots) {
-        if (
-          lesson.lessonType === choice.lessonType &&
-          lesson.classNo !== choice.classNo
-        ) {
-          add(timetable, choice.moduleCode, lesson, true);
+  for (const timetable of timetables) {
+    for (const stored of timetable.metaData) {
+      for (const lesson of slotsOf(stored.moduleCode)) {
+        if (dayOf(lesson) !== -1 && includesMeeting(stored, lesson)) {
+          add(timetable, stored, lesson);
         }
       }
     }
   }
 
+  const changing = timetables.find((t) => t.id === choice?.selectedTimetableId);
+  if (!choice?.moduleCode || !changing) return lessons;
+
+  // Classes to pick from, one block per time however many classes meet then
+  const { moduleCode } = choice;
+  const own = changing.metaData.filter((m) => m.moduleCode === moduleCode);
+  const teaching = own.some((m) => m.isTa);
+  const offered = slotsOf(moduleCode).filter(
+    (l) => dayOf(l) !== -1 && (teaching || l.lessonType === choice.lessonType),
+  );
+  for (const [time, meetings] of Map.groupBy(
+    offered,
+    (l) => `${l.lessonType}|${slotOf(l)}`,
+  )) {
+    const options = classOptions(meetings, offered, (lesson) => ({
+      selected: own.some((m) => includesMeeting(m, lesson)),
+      people: timetables
+        .filter(
+          (t) =>
+            t !== changing &&
+            t.metaData.some(
+              (m) => m.moduleCode === moduleCode && includesMeeting(m, lesson),
+            ),
+        )
+        .map((t) => t.profile),
+    }));
+    if (options.every((o) => o.selected)) continue;
+
+    const drawn = lessons.find(
+      (l) =>
+        l.moduleCode === moduleCode &&
+        `${l.lesson.lessonType}|${slotOf(l.lesson)}` === time &&
+        l.owners.some((o) => o.timetableId === changing.id),
+    );
+    if (drawn) {
+      drawn.options = options;
+      continue;
+    }
+    lessons.push({
+      ...block(moduleCode, meetings[0], changing.profile),
+      key: `choice|${changing.id}|${moduleCode}|${time}`,
+      timetableId: changing.id,
+      classNos: options.map((o) => o.classNo),
+      isChoice: true,
+      options,
+      alsoAt: options.length === 1 ? options[0].alsoAt : "",
+    });
+  }
   return lessons;
 }
 
-function semesterLessons(
+const dayOf = (lesson: RawLesson) =>
+  WEEKDAYS.indexOf(lesson.day as (typeof WEEKDAYS)[number]);
+
+const meetingsOf = (
+  lessons: readonly RawLesson[],
+  { lessonType, classNo }: Pick<RawLesson, "lessonType" | "classNo">,
+) =>
+  lessons.filter((l) => l.lessonType === lessonType && l.classNo === classNo);
+
+/** "Tue 08:00–10:00, Thu 12:00–13:00", in week order and each time once. */
+function describeMeetings(meetings: readonly RawLesson[]): string {
+  const inOrder = meetings.toSorted(
+    (a, b) => dayOf(a) - dayOf(b) || a.startTime.localeCompare(b.startTime),
+  );
+  return [
+    ...new Set(
+      inOrder.map(
+        (m) =>
+          `${m.day.slice(0, 3)} ${clock(toMinutes(m.startTime))}–${clock(toMinutes(m.endTime))}`,
+      ),
+    ),
+  ].join(", ");
+}
+
+/** The classes behind meetings at one time, with what tells them apart. */
+function classOptions(
+  meetings: readonly RawLesson[],
+  offered: readonly RawLesson[],
+  describe: (lesson: RawLesson) => Pick<ClassOption, "selected" | "people">,
+): ClassOption[] {
+  const byClass = Map.groupBy(meetings, (m) => m.classNo);
+  const others = new Map(
+    [...byClass].map(([classNo, [first]]) => [
+      classNo,
+      meetingsOf(offered, first).filter((m) => slotOf(m) !== slotOf(first)),
+    ]),
+  );
+  const shared = (slot: string) =>
+    others.size > 1 &&
+    [...others.values()].every((list) => list.some((m) => slotOf(m) === slot));
+  return [...byClass]
+    .map(([classNo, same]) => ({
+      classNo,
+      lessonType: same[0].lessonType,
+      slot: slotOf(same[0]),
+      venue: [...new Set(same.map((m) => m.venue))].join(", "),
+      alsoAt: describeMeetings(
+        others.get(classNo)!.filter((m) => !shared(slotOf(m))),
+      ),
+      ...describe(same[0]),
+    }))
+    .sort((a, b) =>
+      a.classNo.localeCompare(b.classNo, undefined, { numeric: true }),
+    );
+}
+
+/** Names a class across its meetings, to light them up together. */
+export const classId = (
+  moduleCode: string,
+  lessonType: string,
+  classNo: string,
+) => `${moduleCode}|${lessonType}|${classNo}`;
+
+/** Every class a block belongs to, including those it could be picked for. */
+export const classIdsOf = (lesson: GridLesson): string[] =>
+  [
+    ...new Set([...lesson.classNos, ...lesson.options.map((o) => o.classNo)]),
+  ].map((no) => classId(lesson.moduleCode, lesson.lesson.lessonType, no));
+
+export function semesterLessons(
   module: Module | undefined,
   semester: number,
 ): readonly RawLesson[] {

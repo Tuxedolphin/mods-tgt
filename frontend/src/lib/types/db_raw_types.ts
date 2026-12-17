@@ -133,7 +133,10 @@ export interface SolveResponse {
   withoutPreferences: string[];
   /** What it was worked out from; see `isOutdated`. */
   basedOn: {
-    timetables: Record<string, (LessonKey & { classNo: string })[]>;
+    timetables: Record<
+      string,
+      (LessonKey & { classNo: string; slot?: string | null })[]
+    >;
     keptTimes: string[];
   };
 }
@@ -147,6 +150,10 @@ export interface TimetableModule {
   lessonNo: string;
   lessonType: string;
   colour: string;
+  /** Set when teaching the module: any number of its classes, and none has to be taken. */
+  isTa?: boolean | null;
+  /** The one weekly meeting of the class that is taught, as made by `slotOf`; absent for all of them. */
+  slot?: string | null;
 }
 
 export interface TimetablePostTemplate {

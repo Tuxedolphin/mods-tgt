@@ -1,11 +1,6 @@
 <script lang="ts">
   import { ArrowRightLeft, TriangleAlert } from "@lucide/svelte";
-  import { get } from "svelte/store";
-  import {
-    chooseModState,
-    NO_CHOICE,
-    currentUserInformation,
-  } from "#lib/shared/shared.svelte.js";
+  import { currentUserInformation } from "#lib/shared/shared.svelte.js";
   import type { Placement } from "#lib/timetable/layout.js";
   import {
     BLOCK_PADDING_PX,
@@ -15,7 +10,6 @@
     clock,
     type GridLesson,
   } from "#lib/timetable/week.js";
-  import { saveModules, withClass } from "#lib/timetable/modules.js";
   import { LESSON_TYPE_ABBREV } from "#lib/utils/nusmods_parser.js";
   import { displayName } from "#lib/utils/formatting_utils.js";
   import BlobHuddle from "#lib/components/Profile/BlobHuddle.svelte";
@@ -25,7 +19,11 @@
     hours: { start: number; end: number };
     canEdit: boolean;
     showOwner: boolean;
-    timetable_name: string;
+    /** Another meeting of the class being pointed at. */
+    linked?: boolean;
+    onpress: (lesson: GridLesson, block: HTMLElement) => void;
+    /** The pointer or focus came to this block, or left it. */
+    onpoint: (lesson: GridLesson | null) => void;
     /** Kept times this class runs into. */
     runsInto?: readonly string[];
     /** A suggestion being tried out puts this class here. */
@@ -36,7 +34,9 @@
     hours,
     canEdit,
     showOwner,
-    timetable_name,
+    linked = false,
+    onpress,
+    onpoint,
     runsInto = [],
     moved = false,
   }: LessonBlockProps = $props();
@@ -51,7 +51,14 @@
   const MAX_BADGES = 3;
   const ownerNames = $derived(
     lesson.owners
-      .map((o) => displayName(o.profile, $currentUserInformation.userId, ""))
+      .map((o) => {
+        const name = displayName(
+          o.profile,
+          $currentUserInformation.userId,
+          o.isTa ? "Someone" : "",
+        );
+        return o.isTa ? `${name} (TA)` : name;
+      })
       .filter(Boolean),
   );
   const codeParts = $derived(
@@ -59,59 +66,44 @@
       lesson.moduleCode,
     ],
   );
+  const taught = $derived(lesson.owners.some((o) => o.isTa));
+  /** Classes to pick from here, beyond the one already drawn. */
+  const others = $derived(lesson.options.filter((o) => !o.selected).length);
+  const classLabel = $derived(
+    lesson.isChoice && others > 1
+      ? `×${others}`
+      : lesson.classNos.join(", ") +
+          (!lesson.isChoice && others > 0 ? ` +${others}` : ""),
+  );
+  const pickHint = $derived.by(() => {
+    if (others === 0) return "";
+    if (!lesson.isChoice || others > 1) return "click to see the classes";
+    return "click to switch to this class";
+  });
   const description = $derived(
     [
       `${lesson.moduleCode} ${lesson.moduleName}`.trim(),
-      `${lesson.lesson.lessonType} ${lesson.lesson.classNo}`,
+      lesson.isChoice && others > 1
+        ? `${lesson.lesson.lessonType}, ${others} classes`
+        : `${lesson.lesson.lessonType} ${lesson.classNos.join(", ")}`,
       `${clock(lesson.start)}–${clock(lesson.end)}`,
-      lesson.lesson.venue,
+      lesson.alsoAt ? `also ${lesson.alsoAt}` : "",
+      lesson.isChoice && others > 1 ? "" : lesson.lesson.venue,
       ownerNames.join(", "),
       runsInto.length > 0 ? `runs into ${runsInto.join(", ")}` : "",
       moved ? "suggested class" : "",
-      lesson.isChoice ? "click to switch to this class" : "",
+      pickHint,
     ]
       .filter(Boolean)
       .join(" · "),
   );
-
-  function resetChoice() {
-    chooseModState.set(NO_CHOICE);
-  }
-
-  async function onclick() {
-    // Read on click rather than subscribed, so starting a choice doesn't touch every block
-    const choosing = get(chooseModState);
-    if (!choosing.lessonType) {
-      chooseModState.set({
-        lessonType: lesson.lesson.lessonType,
-        moduleCode: lesson.moduleCode,
-        classNo: lesson.lesson.classNo,
-        colour: lesson.colour,
-        selectedTimetableId: lesson.timetableId,
-      });
-      return;
-    }
-
-    if (!lesson.isChoice) {
-      resetChoice();
-      return;
-    }
-
-    resetChoice();
-    await saveModules(lesson.timetableId, timetable_name, (metaData) =>
-      withClass(
-        metaData,
-        lesson.moduleCode,
-        lesson.lesson.lessonType,
-        lesson.lesson.classNo,
-      ),
-    );
-  }
 </script>
 
 <button
   type="button"
-  class="group @container absolute rounded-lg p-px text-left focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-base-content disabled:cursor-default"
+  class="group @container absolute rounded-lg p-px text-left focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-base-content disabled:cursor-default {linked
+    ? 'z-5'
+    : ''}"
   style:top="{top}%"
   style:height="{height}%"
   style:left="{left}%"
@@ -119,17 +111,25 @@
   disabled={!canEdit}
   title={description}
   aria-label={description}
-  {onclick}
+  onclick={(e) => onpress(lesson, e.currentTarget)}
+  onpointerenter={(e) => e.pointerType === "mouse" && onpoint(lesson)}
+  onpointerleave={() => onpoint(null)}
+  onfocus={() => onpoint(lesson)}
+  onblur={() => onpoint(null)}
 >
   <!-- A class to switch to fades only its colour, so its text keeps full contrast -->
   <div
     class="relative isolate flex h-full w-full flex-col overflow-hidden rounded-lg border-[1.5px] border-ink px-1 py-0.5 leading-tight text-ink {moved
       ? 'inset-ring-2 inset-ring-ink'
-      : ''} {lesson.isChoice ? 'border-dashed bg-white' : lesson.colour}"
+      : ''} {linked ? 'ring-3 ring-base-content' : ''} {lesson.isChoice
+      ? 'border-dashed bg-white'
+      : lesson.colour}"
   >
     {#if lesson.isChoice}
       <span
-        class="absolute inset-0 -z-10 opacity-40 transition-opacity group-hover:opacity-80 {lesson.colour}"
+        class="absolute inset-0 -z-10 transition-opacity group-hover:opacity-80 {linked
+          ? 'opacity-80'
+          : 'opacity-40'} {lesson.colour}"
         aria-hidden="true"
       ></span>
     {/if}
@@ -141,13 +141,19 @@
       / {lesson.moduleCode.length * CODE_GLYPH_EM}), {CODE_MAX_PX}px)"
       >{codeParts[0]}{#if codeParts[1]}<wbr />{codeParts[1]}{/if}</span
     >
-    <span class="truncate text-[11px]">
+    <!-- Wraps in a narrow column: the class number is what tells two choices apart -->
+    <span class="line-clamp-2 shrink-0 text-[11px] wrap-anywhere">
       {LESSON_TYPE_ABBREV[lesson.lesson.lessonType] ?? lesson.lesson.lessonType}
-      {lesson.lesson.classNo}
+      {classLabel}
     </span>
-    <span class="hidden truncate text-[11px] @[5rem]:block">
-      {lesson.lesson.venue}
-    </span>
+    {#if !(lesson.isChoice && others > 1)}
+      <span class="hidden truncate text-[11px] @[5rem]:block">
+        {lesson.lesson.venue}
+      </span>
+    {/if}
+    {#if taught}
+      <span class="text-[11px] font-medium">TA</span>
+    {/if}
     {#if moved || runsInto.length > 0}
       <span
         class="absolute right-0.5 bottom-0.5 flex gap-0.5 rounded-full bg-white p-0.5"

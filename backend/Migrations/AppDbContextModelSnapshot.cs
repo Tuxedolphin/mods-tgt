@@ -454,6 +454,8 @@ namespace Backend.Migrations
                             b1.Property<string>("Colour")
                                 .HasMaxLength(64);
 
+                            b1.Property<bool?>("IsTa");
+
                             b1.Property<string>("LessonNo")
                                 .IsRequired()
                                 .HasMaxLength(64);
@@ -464,6 +466,9 @@ namespace Backend.Migrations
 
                             b1.Property<string>("ModuleCode")
                                 .IsRequired()
+                                .HasMaxLength(64);
+
+                            b1.Property<string>("Slot")
                                 .HasMaxLength(64);
 
                             b1.HasKey("TimetableId", "__synthesizedOrdinal");

@@ -55,9 +55,9 @@ Frontend runs at `http://localhost:5173`.
 
 | Path                                   | What it holds                                                                                                                                              |
 | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `timetable/week.ts`                    | Turns everyone's timetables into grid lessons: merges shared classes, picks colours, and holds the grid's sizing constants                                 |
+| `timetable/week.ts`                    | Turns everyone's timetables into grid lessons: merges shared classes, groups the classes to pick from by time, and holds sizing constants                  |
 | `timetable/layout.ts`                  | Places clashing lessons side by side within a day                                                                                                          |
-| `timetable/modules.ts`                 | Adding, removing and switching classes, and `saveModules`, the one path that sends those edits to the room                                                 |
+| `timetable/modules.ts`                 | Adding, removing, switching and teaching (TA) classes, and `saveModules`, the one path that sends those edits to the room                                  |
 | `timetable/kept_times.ts`              | Times the whole room keeps free (lunch, study, a day off) and which classes run into them                                                                  |
 | `timetable/better_fit.ts`              | Previewing, applying and undoing a suggestion from the optimiser; applying goes through `saveModules` like any other edit                                  |
 | `timetable/room_context.ts`            | What the open planner works out once (whether you can edit, module colours) for the components inside it                                                   |

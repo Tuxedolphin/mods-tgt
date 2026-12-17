@@ -1,8 +1,10 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { TimetableDetailedResponse } from "#lib/types/db_raw_types.js";
 import type { Module } from "#lib/types/modules.js";
 import {
   buildLessons,
+  classIdsOf,
   type GridLesson,
   lunchesTogether,
   moduleColours,
@@ -291,5 +293,100 @@ describe("lunchesTogether", () => {
   it("offers the whole window when lessons are only early or late", () => {
     const lunches = lunchesTogether(busy([3, 8, 10], [3, 15, 17]));
     expect(lunches.get(3)).toEqual({ start: 11 * 60, end: 14 * 60 });
+  });
+});
+
+// Each CS2103T class has two meetings of its own and two that all of them share
+describe("classes that meet several times a week", () => {
+  const cs2103t = JSON.parse(
+    readFileSync("e2e/fixtures/nusmods/CS2103T.json", "utf8"),
+  ) as Module;
+  const build = (
+    timetables: TimetableDetailedResponse[],
+    choosing?: { id: string; classNo: string },
+  ) =>
+    buildLessons({
+      timetables,
+      modules: new Map([["CS2103T", cs2103t]]),
+      semester: 1,
+      colourMode: "module",
+      choice: choosing && {
+        moduleCode: "CS2103T",
+        lessonType: "Lecture",
+        classNo: choosing.classNo,
+        colour: "",
+        selectedTimetableId: choosing.id,
+      },
+    });
+  const g01 = timetable("t1", "me", "bg-x", [["CS2103T", "Lecture", "G01"]]);
+  const g05 = timetable("t2", "friend", "bg-y", [
+    ["CS2103T", "Lecture", "G05"],
+  ]);
+  const at = (lessons: GridLesson[], day: number, hour: number) =>
+    lessons.filter((l) => l.day === day && l.start === hour * 60);
+
+  it("says when else the class meets", () => {
+    expect(at(build([g01]), 2, 9)[0].alsoAt).toBe(
+      "Mon 10:00–12:00, Mon 14:00–16:00, Fri 16:00–18:00",
+    );
+  });
+
+  it("draws a lecture two classes share once", () => {
+    const lessons = build([g01, g05]);
+    expect(lessons).toHaveLength(6);
+    const [lecture] = at(lessons, 0, 10);
+    expect(lecture.classNos).toEqual(["G01", "G05"]);
+    expect(lecture.owners.map((o) => o.classNo)).toEqual(["G01", "G05"]);
+  });
+
+  it("offers one block per time, not one per class", () => {
+    const lessons = build([g01, g05], { id: "t1", classNo: "G01" });
+    const times = lessons
+      .filter((l) => l.isChoice)
+      .map((l) => `${l.day}|${l.start}|${l.end}`);
+    expect(new Set(times).size).toBe(times.length);
+
+    // The shared lecture stays one block, and lists every class by what differs
+    const [lecture, ...more] = at(lessons, 0, 10);
+    expect(more).toEqual([]);
+    expect(lecture.options).toHaveLength(26);
+    const option = lecture.options.find((o) => o.classNo === "G05")!;
+    expect(option.alsoAt).toBe("Tue 08:00–10:00, Thu 12:00–13:00");
+    expect(option.people.map((p) => p.userId)).toEqual(["friend"]);
+    expect(lecture.options.find((o) => o.selected)?.classNo).toBe("G01");
+  });
+
+  it("ties the meetings of one class together", () => {
+    const lessons = build([g01], { id: "t1", classNo: "G01" });
+    const g05Meetings = lessons.filter((l) =>
+      classIdsOf(l).includes("CS2103T|Lecture|G05"),
+    );
+    expect(g05Meetings.map((l) => [l.day, l.start / 60]).sort()).toEqual([
+      [0, 10],
+      [1, 8],
+      [3, 12],
+      [4, 16],
+    ]);
+  });
+
+  it("draws only the meetings someone teaches, and offers the rest", () => {
+    const ta = {
+      ...g01,
+      metaData: [
+        { ...g01.metaData[0], isTa: true, slot: "Wednesday|0900|1000" },
+        {
+          ...g01.metaData[0],
+          lessonNo: "G05",
+          isTa: true,
+          slot: "Thursday|1200|1300",
+        },
+      ],
+    };
+    expect(build([ta]).map((l) => [l.day, l.classNos])).toEqual([
+      [2, ["G01"]],
+      [3, ["G05"]],
+    ]);
+    const choosing = build([ta], { id: "t1", classNo: "G01" });
+    expect(at(choosing, 0, 10)[0]).toMatchObject({ isChoice: true });
   });
 });

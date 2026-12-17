@@ -151,7 +151,7 @@ public class OptimiserService(
             t => t.Id,
             t =>
                 (IReadOnlyList<LessonClass>)
-                    [.. t.MetaData.Select(m => new LessonClass(m.ModuleCode, m.LessonType, m.LessonNo))]
+                    [.. t.MetaData.Select(m => new LessonClass(m.ModuleCode, m.LessonType, m.LessonNo, m.Slot))]
         );
         return (participants, classes, skipped, withoutPreferences);
     }

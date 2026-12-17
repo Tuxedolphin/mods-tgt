@@ -53,6 +53,8 @@
   const id = $props.id();
   const me = $derived($currentUserInformation.userId);
   const mine = $derived(timetables.find((t) => t.profile.userId === me));
+  // Classes someone teaches are fixed, so there is nothing to decide about them
+  const movable = $derived(mine?.metaData.filter((m) => !m.isTa) ?? []);
   const isGroup = $derived(timetables.length > 1);
   const profileOf = (userId: string) =>
     timetables.find((t) => t.profile.userId === userId)?.profile;
@@ -525,7 +527,7 @@
           </div>
         </div>
 
-        {#if mine.metaData.length > 0}
+        {#if movable.length > 0}
           <details class="group">
             <summary
               class="cursor-pointer rounded-field font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
@@ -540,7 +542,7 @@
               Recorded classes can overlap anything, as you watch them later.
             </p>
             <ul class="mt-2 flex flex-col gap-1.5">
-              {#each mine.metaData as lesson (lesson.moduleCode + lesson.lessonType)}
+              {#each movable as lesson (lesson.moduleCode + lesson.lessonType)}
                 <li class="flex items-center justify-between gap-2">
                   <span>
                     <span class="font-medium">{lesson.moduleCode}</span>
