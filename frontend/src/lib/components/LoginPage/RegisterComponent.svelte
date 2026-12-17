@@ -1,6 +1,6 @@
 <script lang="ts">
   import { resolve } from "$app/paths";
-  import { register_db } from "$lib/utils/db_operations";
+  import { register_db } from "#lib/utils/db_operations.js";
 
   let emailInput = $state("");
   let passwordInput = $state("");

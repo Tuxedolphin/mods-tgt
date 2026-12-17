@@ -5,19 +5,19 @@
     currentWorkingTimetable,
     refreshTimetableLists,
     currentUserInformation,
-  } from "$lib/shared/shared.svelte";
+  } from "#lib/shared/shared.svelte.js";
   import {
     delete_timetable_by_id,
     rename_tt_by_id,
-  } from "$lib/utils/db_operations";
+  } from "#lib/utils/db_operations.js";
   import {
     format_AY_name,
     format_semester_name,
-  } from "$lib/utils/formatting_utils";
+  } from "#lib/utils/formatting_utils.js";
   import { Pencil, Trash2 } from "@lucide/svelte";
-  import GenericDialog from "$lib/components/GenericDialog.svelte";
-  import { notify } from "$lib/stores/toasts";
-  import type { SharedTimetableSummaryResponse } from "$lib/types/db_raw_types";
+  import GenericDialog from "#lib/components/GenericDialog.svelte";
+  import { notify } from "#lib/stores/toasts.js";
+  import type { SharedTimetableSummaryResponse } from "#lib/types/db_raw_types.js";
 
   let selected_timetable_name = $state("");
   let selected_timetable_id = $state("");

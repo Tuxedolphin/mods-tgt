@@ -1,6 +1,6 @@
 <script lang="ts">
-  import PageHeading from "$lib/components/PageHeading.svelte";
-  import donate from "$lib/assets/mods_tgt_qr.png?enhanced";
+  import PageHeading from "#lib/components/PageHeading.svelte";
+  import donate from "#lib/assets/mods_tgt_qr.png?enhanced";
 </script>
 
 <PageHeading title="Support" heading="Support Mods Together" />

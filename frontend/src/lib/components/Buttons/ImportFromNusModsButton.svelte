@@ -1,9 +1,9 @@
 <script lang="ts">
-  import GenericDialog from "$lib/components/GenericDialog.svelte";
-  import NusModsLinkField from "$lib/components/NusModsLinkField.svelte";
-  import { roomHub } from "$lib/stores/roomHub";
-  import type { TimetablePostTemplate } from "$lib/types/db_raw_types";
-  import { readShareLink } from "$lib/utils/nusmods_parser";
+  import GenericDialog from "#lib/components/GenericDialog.svelte";
+  import NusModsLinkField from "#lib/components/NusModsLinkField.svelte";
+  import { roomHub } from "#lib/stores/roomHub.js";
+  import type { TimetablePostTemplate } from "#lib/types/db_raw_types.js";
+  import { readShareLink } from "#lib/utils/nusmods_parser.js";
 
   interface ImportFromNusModsButtonProps {
     acad_year: string;

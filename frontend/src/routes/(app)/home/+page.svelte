@@ -1,17 +1,17 @@
 <script lang="ts">
-  import GreetingComponent from "$lib/components/GreetingComponent.svelte";
-  import ImportFromNUSMods from "$lib/components/ImportFromNUSMods.svelte";
+  import GreetingComponent from "#lib/components/GreetingComponent.svelte";
+  import ImportFromNUSMods from "#lib/components/ImportFromNUSMods.svelte";
   import {
     currentUserInformation,
     refreshTimetableLists,
-  } from "$lib/shared/shared.svelte";
-  import { timetableList } from "$lib/shared/timetable_list.svelte";
-  import CreateNewTimetableButton from "$lib/components/CreateNewTimetableButton.svelte";
-  import LoadError from "$lib/components/UtilityComponents/LoadError.svelte";
-  import TimetableListSkeleton from "$lib/components/UtilityComponents/TimetableListSkeleton.svelte";
-  import { get_timetables } from "$lib/utils/db_operations";
+  } from "#lib/shared/shared.svelte.js";
+  import { timetableList } from "#lib/shared/timetable_list.svelte.js";
+  import CreateNewTimetableButton from "#lib/components/CreateNewTimetableButton.svelte";
+  import LoadError from "#lib/components/UtilityComponents/LoadError.svelte";
+  import TimetableListSkeleton from "#lib/components/UtilityComponents/TimetableListSkeleton.svelte";
+  import { get_timetables } from "#lib/utils/db_operations.js";
   import TimetableList from "../shared/TimetableList.svelte";
-  import mods_tgt_thinking from "$lib/assets/mods_tgt_thinking.png?enhanced";
+  import mods_tgt_thinking from "#lib/assets/mods_tgt_thinking.png?enhanced";
   import { CirclePlus, Import } from "@lucide/svelte";
 
   const list = timetableList(async () => {

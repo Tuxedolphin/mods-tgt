@@ -1,7 +1,7 @@
 <script lang="ts">
   import { page } from "$app/state";
   import { resolve } from "$app/paths";
-  import mods_tgt_thinking from "$lib/assets/mods_tgt_thinking.png?enhanced";
+  import mods_tgt_thinking from "#lib/assets/mods_tgt_thinking.png?enhanced";
 
   const notFound = $derived(page.status === 404);
 </script>

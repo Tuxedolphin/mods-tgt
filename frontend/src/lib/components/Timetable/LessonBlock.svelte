@@ -5,8 +5,8 @@
     chooseModState,
     NO_CHOICE,
     currentUserInformation,
-  } from "$lib/shared/shared.svelte";
-  import type { Placement } from "$lib/timetable/layout";
+  } from "#lib/shared/shared.svelte.js";
+  import type { Placement } from "#lib/timetable/layout.js";
   import {
     BLOCK_PADDING_PX,
     CODE_GLYPH_EM,
@@ -14,11 +14,11 @@
     CODE_MIN_PX,
     clock,
     type GridLesson,
-  } from "$lib/timetable/week";
-  import { saveModules, withClass } from "$lib/timetable/modules";
-  import { LESSON_TYPE_ABBREV } from "$lib/utils/nusmods_parser";
-  import { displayName } from "$lib/utils/formatting_utils";
-  import BlobHuddle from "$lib/components/Profile/BlobHuddle.svelte";
+  } from "#lib/timetable/week.js";
+  import { saveModules, withClass } from "#lib/timetable/modules.js";
+  import { LESSON_TYPE_ABBREV } from "#lib/utils/nusmods_parser.js";
+  import { displayName } from "#lib/utils/formatting_utils.js";
+  import BlobHuddle from "#lib/components/Profile/BlobHuddle.svelte";
 
   interface LessonBlockProps {
     placement: Placement<GridLesson>;

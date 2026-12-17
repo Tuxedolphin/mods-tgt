@@ -1,6 +1,6 @@
 import { Err, Ok, type Result } from "ts-results-es";
-import type { TimetableModule } from "$lib/types/db_raw_types";
-import { format_semester_name } from "$lib/utils/formatting_utils";
+import type { TimetableModule } from "#lib/types/db_raw_types.js";
+import { format_semester_name } from "#lib/utils/formatting_utils.js";
 
 type lessonTypeAbbrev = { [lessonType: string]: string };
 

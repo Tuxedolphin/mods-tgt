@@ -64,8 +64,8 @@ vi.mock("@microsoft/signalr", async (original) => {
   }
   return { ...actual, HubConnectionBuilder: Builder };
 });
-vi.mock("$env/static/public", () => ({ PUBLIC_DB_LINK: "http://api.test/" }));
-vi.mock("$lib/auth/session", async () => {
+vi.mock("$app/env/public", () => ({ PUBLIC_DB_LINK: "http://api.test/" }));
+vi.mock("#lib/auth/session.js", async () => {
   const { writable } = await import("svelte/store");
   return {
     getAccessToken: async () => "token",
@@ -73,8 +73,8 @@ vi.mock("$lib/auth/session", async () => {
     session: writable("signed-in"),
   };
 });
-vi.mock("$lib/shared/shared.svelte", () => ({ sendToLogin: vi.fn() }));
-vi.mock("$lib/stores/toasts", () => ({ notify: { error: vi.fn() } }));
+vi.mock("#lib/shared/shared.svelte.js", () => ({ sendToLogin: vi.fn() }));
+vi.mock("#lib/stores/toasts.js", () => ({ notify: { error: vi.fn() } }));
 
 const handlers = (): RoomHandlers => ({
   onRoomInformation: vi.fn(),

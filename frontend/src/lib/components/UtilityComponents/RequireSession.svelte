@@ -1,9 +1,9 @@
 <script lang="ts">
   import { isHTTPError } from "ky";
   import { onMount, type Snippet } from "svelte";
-  import { restoreSession, session } from "$lib/auth/session";
-  import { sendToLogin } from "$lib/shared/shared.svelte";
-  import { get_user_info } from "$lib/utils/db_operations";
+  import { restoreSession, session } from "#lib/auth/session.js";
+  import { sendToLogin } from "#lib/shared/shared.svelte.js";
+  import { get_user_info } from "#lib/utils/db_operations.js";
 
   let { children }: { children: Snippet } = $props();
   let problem = $state("");

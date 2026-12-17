@@ -1,6 +1,6 @@
 <script lang="ts">
   import { page } from "$app/state";
-  import type { NavigationItemProp } from "$lib/types/internal";
+  import type { NavigationItemProp } from "#lib/types/internal.js";
 
   interface NavigationLargeItemInfo {
     information: NavigationItemProp;

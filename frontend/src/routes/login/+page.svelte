@@ -1,6 +1,6 @@
 <script lang="ts">
-  import LoginComponent from "$lib/components/LoginPage/LoginComponent.svelte";
-  import ModTogetherHero from "$lib/components/LoginPage/ModTogetherHero.svelte";
+  import LoginComponent from "#lib/components/LoginPage/LoginComponent.svelte";
+  import ModTogetherHero from "#lib/components/LoginPage/ModTogetherHero.svelte";
 </script>
 
 <svelte:head><title>Log in · Mods Together</title></svelte:head>

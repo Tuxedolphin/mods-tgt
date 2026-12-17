@@ -2,13 +2,13 @@
   import type { Snippet } from "svelte";
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
-  import GenericDialog from "$lib/components/GenericDialog.svelte";
-  import { create_timetable } from "$lib/utils/db_operations";
+  import GenericDialog from "#lib/components/GenericDialog.svelte";
+  import { create_timetable } from "#lib/utils/db_operations.js";
   import {
     format_AY_name,
     format_semester_name,
     planningDefaults,
-  } from "$lib/utils/formatting_utils";
+  } from "#lib/utils/formatting_utils.js";
 
   const { children }: { children: Snippet } = $props();
 

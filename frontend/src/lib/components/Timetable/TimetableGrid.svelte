@@ -6,13 +6,13 @@
     NO_CHOICE,
     currentUserInformation,
     grid_colour_mode,
-  } from "$lib/shared/shared.svelte";
-  import { displayName } from "$lib/utils/formatting_utils";
-  import SegmentedControl from "$lib/components/SegmentedControl.svelte";
-  import BlobHuddle from "$lib/components/Profile/BlobHuddle.svelte";
-  import PersonBlob from "$lib/components/Profile/PersonBlob.svelte";
-  import { layoutDay } from "$lib/timetable/layout";
-  import { movedKey } from "$lib/timetable/better_fit";
+  } from "#lib/shared/shared.svelte.js";
+  import { displayName } from "#lib/utils/formatting_utils.js";
+  import SegmentedControl from "#lib/components/SegmentedControl.svelte";
+  import BlobHuddle from "#lib/components/Profile/BlobHuddle.svelte";
+  import PersonBlob from "#lib/components/Profile/PersonBlob.svelte";
+  import { layoutDay } from "#lib/timetable/layout.js";
+  import { movedKey } from "#lib/timetable/better_fit.js";
   import {
     keepFree,
     KEPT_KINDS,
@@ -20,8 +20,8 @@
     keptHours,
     lunchHour,
     overlapping,
-  } from "$lib/timetable/kept_times";
-  import { getRoomView } from "$lib/timetable/room_context";
+  } from "#lib/timetable/kept_times.js";
+  import { getRoomView } from "#lib/timetable/room_context.js";
   import {
     buildLessons,
     clock,
@@ -32,14 +32,14 @@
     visibleHours,
     WEEKDAYS,
     type ColourMode,
-  } from "$lib/timetable/week";
+  } from "#lib/timetable/week.js";
   import type {
     KeptTime,
     TimetableDetailedResponse,
     WeekDay,
-  } from "$lib/types/db_raw_types";
-  import type { Module } from "$lib/types/modules";
-  import { loadModules } from "$lib/utils/fetch_from_cache";
+  } from "#lib/types/db_raw_types.js";
+  import type { Module } from "#lib/types/modules.js";
+  import { loadModules } from "#lib/utils/fetch_from_cache.js";
   import LessonBlock from "./LessonBlock.svelte";
   import TimetableSkeleton from "./TimetableSkeleton.svelte";
 

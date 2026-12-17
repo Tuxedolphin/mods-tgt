@@ -1,7 +1,7 @@
 <script lang="ts">
   let { attempt_redirect = true, children } = $props();
 
-  import mods_tgt_logo from "$lib/assets/mods_tgt_logo.png?enhanced";
+  import mods_tgt_logo from "#lib/assets/mods_tgt_logo.png?enhanced";
   import RedirectToHomeComponent from "../UtilityComponents/RedirectToHomeComponent.svelte";
 </script>
 

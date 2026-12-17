@@ -2,9 +2,9 @@
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
-  import ModTogetherHero from "$lib/components/LoginPage/ModTogetherHero.svelte";
-  import { reset_password } from "$lib/utils/db_operations";
-  import { sleep } from "$lib/utils/frontend_utils";
+  import ModTogetherHero from "#lib/components/LoginPage/ModTogetherHero.svelte";
+  import { reset_password } from "#lib/utils/db_operations.js";
+  import { sleep } from "#lib/utils/frontend_utils.js";
 
   let token_hash = $state("");
   let type = $state("");

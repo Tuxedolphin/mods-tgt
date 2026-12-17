@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ModSummary } from "$lib/types/mod_summaries";
+import type { ModSummary } from "#lib/types/mod_summaries.js";
 import { searchModules } from "./module_search";
 
 const mod = (moduleCode: string, title: string, semesters = [1, 2]) => ({

@@ -1,16 +1,16 @@
 import * as signalR from "@microsoft/signalr";
 import { get, writable } from "svelte/store";
-import { PUBLIC_DB_LINK } from "$env/static/public";
-import { getAccessToken, refreshSession, session } from "$lib/auth/session";
-import { sendToLogin } from "$lib/shared/shared.svelte";
-import { notify } from "$lib/stores/toasts";
+import { PUBLIC_DB_LINK } from "$app/env/public";
+import { getAccessToken, refreshSession, session } from "#lib/auth/session.js";
+import { sendToLogin } from "#lib/shared/shared.svelte.js";
+import { notify } from "#lib/stores/toasts.js";
 import type {
   KeptTime,
   RoomInformation,
   RoomProfile,
   RoomVisibility,
   TimetableDetailedResponse,
-} from "$lib/types/db_raw_types";
+} from "#lib/types/db_raw_types.js";
 
 export type HubStatus =
   "idle" | "connecting" | "connected" | "reconnecting" | "disconnected";

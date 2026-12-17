@@ -4,12 +4,12 @@
     currentlySelectedMods,
     currentUserInformation,
     grid_colour_mode,
-  } from "$lib/shared/shared.svelte";
-  import { getRoomView } from "$lib/timetable/room_context";
-  import { getFullModInfo } from "$lib/utils/fetch_from_cache";
-  import { saveModules, withoutModule } from "$lib/timetable/modules";
-  import { notify } from "$lib/stores/toasts";
-  import { displayName } from "$lib/utils/formatting_utils";
+  } from "#lib/shared/shared.svelte.js";
+  import { getRoomView } from "#lib/timetable/room_context.js";
+  import { getFullModInfo } from "#lib/utils/fetch_from_cache.js";
+  import { saveModules, withoutModule } from "#lib/timetable/modules.js";
+  import { notify } from "#lib/stores/toasts.js";
+  import { displayName } from "#lib/utils/formatting_utils.js";
 
   interface SelectedModuleListProps {
     acadYear: string;

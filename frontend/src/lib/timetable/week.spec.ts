@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { TimetableDetailedResponse } from "$lib/types/db_raw_types";
-import type { Module } from "$lib/types/modules";
+import type { TimetableDetailedResponse } from "#lib/types/db_raw_types.js";
+import type { Module } from "#lib/types/modules.js";
 import {
   buildLessons,
   type GridLesson,

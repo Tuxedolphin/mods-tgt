@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { WeekDay } from "$lib/types/db_raw_types";
+  import type { WeekDay } from "#lib/types/db_raw_types.js";
 
   interface DayPickerProps {
     /** Names the group for screen readers. */

@@ -1,27 +1,27 @@
 <script lang="ts">
-  import PageHeading from "$lib/components/PageHeading.svelte";
-  import { notify } from "$lib/stores/toasts";
+  import PageHeading from "#lib/components/PageHeading.svelte";
+  import { notify } from "#lib/stores/toasts.js";
   import { Pencil } from "@lucide/svelte";
   import { onMount } from "svelte";
   import { get } from "svelte/store";
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
-  import UserAvatarComponent from "$lib/components/Profile/UserAvatarComponent.svelte";
+  import UserAvatarComponent from "#lib/components/Profile/UserAvatarComponent.svelte";
   import {
     clearUserData,
     currentUserInformation,
-  } from "$lib/shared/shared.svelte";
-  import type { Profile } from "$lib/types/db_raw_types";
+  } from "#lib/shared/shared.svelte.js";
+  import type { Profile } from "#lib/types/db_raw_types.js";
   import {
     delete_user,
     get_user_info,
     update_user_password,
     save_profile,
-  } from "$lib/utils/db_operations";
-  import GenericDialog from "$lib/components/GenericDialog.svelte";
+  } from "#lib/utils/db_operations.js";
+  import GenericDialog from "#lib/components/GenericDialog.svelte";
   import ProfilePictureChangeComponent from "../ProfilePictureChangeComponent.svelte";
-  import HandleField from "$lib/components/Profile/HandleField.svelte";
-  import ColourPicker from "$lib/components/Profile/ColourPicker.svelte";
+  import HandleField from "#lib/components/Profile/HandleField.svelte";
+  import ColourPicker from "#lib/components/Profile/ColourPicker.svelte";
 
   let current_user_info: Profile | undefined = $state();
 

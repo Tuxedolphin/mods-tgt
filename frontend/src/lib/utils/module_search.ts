@@ -1,4 +1,4 @@
-import type { ModSummary } from "$lib/types/mod_summaries";
+import type { ModSummary } from "#lib/types/mod_summaries.js";
 
 const MAX_RESULTS = 30;
 const RANKS = 6;

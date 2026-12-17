@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Result } from "ts-results-es";
-  import { format_semester_name } from "$lib/utils/formatting_utils";
-  import type { ShareLinkContents } from "$lib/utils/nusmods_parser";
+  import { format_semester_name } from "#lib/utils/formatting_utils.js";
+  import type { ShareLinkContents } from "#lib/utils/nusmods_parser.js";
 
   interface NusModsLinkFieldProps {
     link: string;

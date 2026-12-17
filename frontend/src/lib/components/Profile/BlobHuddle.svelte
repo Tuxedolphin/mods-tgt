@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Profile } from "$lib/types/db_raw_types";
+  import type { Profile } from "#lib/types/db_raw_types.js";
   import PersonBlob from "./PersonBlob.svelte";
 
   interface BlobHuddleProps {

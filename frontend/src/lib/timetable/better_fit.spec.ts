@@ -1,19 +1,19 @@
 import { get } from "svelte/store";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { currentlySelectedMods } from "$lib/shared/shared.svelte";
-import { roomHub } from "$lib/stores/roomHub";
-import { notify } from "$lib/stores/toasts";
+import { currentlySelectedMods } from "#lib/shared/shared.svelte.js";
+import { roomHub } from "#lib/stores/roomHub.js";
+import { notify } from "#lib/stores/toasts.js";
 import type {
   LessonChange,
   TimetableDetailedResponse,
-} from "$lib/types/db_raw_types";
+} from "#lib/types/db_raw_types.js";
 import { applyChanges, isOutdated, withChanges } from "./better_fit";
 
-vi.mock("$lib/stores/roomHub", () => ({
+vi.mock("#lib/stores/roomHub.js", () => ({
   roomHub: { edit: vi.fn(async () => true) },
 }));
-vi.mock("$lib/stores/toasts", () => ({ notify: { info: vi.fn() } }));
-vi.mock("$lib/shared/shared.svelte", async () => {
+vi.mock("#lib/stores/toasts.js", () => ({ notify: { info: vi.fn() } }));
+vi.mock("#lib/shared/shared.svelte.js", async () => {
   const { writable } = await import("svelte/store");
   return { currentlySelectedMods: writable([]) };
 });

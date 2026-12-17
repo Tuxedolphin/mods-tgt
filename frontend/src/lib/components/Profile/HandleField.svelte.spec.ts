@@ -2,7 +2,7 @@ import { Ok } from "ts-results-es";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
-import type { HandleAvailabilityResponse } from "$lib/types/db_raw_types";
+import type { HandleAvailabilityResponse } from "#lib/types/db_raw_types.js";
 import HandleField from "./HandleField.svelte";
 
 const replies = new Map<
@@ -10,7 +10,7 @@ const replies = new Map<
   { delay: number; reply: HandleAvailabilityResponse }
 >();
 
-vi.mock("$lib/utils/db_operations", () => ({
+vi.mock("#lib/utils/db_operations.js", () => ({
   check_handle: (handle: string) => {
     const { delay, reply } = replies.get(handle) ?? {
       delay: 0,

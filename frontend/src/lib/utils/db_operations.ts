@@ -1,14 +1,17 @@
 import ky from "ky";
 import { Err, Ok, type Result } from "ts-results-es";
-import { PUBLIC_DB_LINK } from "$env/static/public";
-import { problemMessage } from "$lib/api/problem";
+import { PUBLIC_DB_LINK } from "$app/env/public";
+import { problemMessage } from "#lib/api/problem.js";
 import {
   endSession,
   getAccessToken,
   refreshSession,
   startSession,
-} from "$lib/auth/session";
-import { sendToLogin, currentUserInformation } from "$lib/shared/shared.svelte";
+} from "#lib/auth/session.js";
+import {
+  sendToLogin,
+  currentUserInformation,
+} from "#lib/shared/shared.svelte.js";
 import type {
   AuthResponse,
   FitPreferences,

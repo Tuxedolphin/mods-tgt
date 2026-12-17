@@ -1,17 +1,17 @@
 <script lang="ts">
-  import { notify } from "$lib/stores/toasts";
+  import { notify } from "#lib/stores/toasts.js";
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
-  import ModTogetherHero from "$lib/components/LoginPage/ModTogetherHero.svelte";
-  import type { Profile } from "$lib/types/db_raw_types";
-  import { get_user_info, save_profile } from "$lib/utils/db_operations";
-  import { default_colour_fallback } from "$lib/utils/formatting_utils";
-  import HandleField from "$lib/components/Profile/HandleField.svelte";
-  import ColourPicker from "$lib/components/Profile/ColourPicker.svelte";
-  import { daisy_ui_themes } from "$lib/utils/frontend_utils";
-  import { OWN_THEMES, SYSTEM_THEME } from "$lib/theme/theme.svelte";
-  import RequireSession from "$lib/components/UtilityComponents/RequireSession.svelte";
-  import { session } from "$lib/auth/session";
+  import ModTogetherHero from "#lib/components/LoginPage/ModTogetherHero.svelte";
+  import type { Profile } from "#lib/types/db_raw_types.js";
+  import { get_user_info, save_profile } from "#lib/utils/db_operations.js";
+  import { default_colour_fallback } from "#lib/utils/formatting_utils.js";
+  import HandleField from "#lib/components/Profile/HandleField.svelte";
+  import ColourPicker from "#lib/components/Profile/ColourPicker.svelte";
+  import { daisy_ui_themes } from "#lib/utils/frontend_utils.js";
+  import { OWN_THEMES, SYSTEM_THEME } from "#lib/theme/theme.svelte.js";
+  import RequireSession from "#lib/components/UtilityComponents/RequireSession.svelte";
+  import { session } from "#lib/auth/session.js";
   import { onMount } from "svelte";
   let welcome_back = $state(false);
   let loading = $state(false);

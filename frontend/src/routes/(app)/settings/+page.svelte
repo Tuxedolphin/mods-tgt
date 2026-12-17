@@ -1,15 +1,15 @@
 <script lang="ts">
-  import PageHeading from "$lib/components/PageHeading.svelte";
-  import { notify } from "$lib/stores/toasts";
+  import PageHeading from "#lib/components/PageHeading.svelte";
+  import { notify } from "#lib/stores/toasts.js";
   import { onDestroy, onMount } from "svelte";
   import {
     get_user_info,
     update_user_preferences,
-  } from "$lib/utils/db_operations";
-  import { currentUserInformation } from "$lib/shared/shared.svelte";
-  import { type Profile } from "$lib/types/db_raw_types";
-  import { daisy_ui_themes } from "$lib/utils/frontend_utils";
-  import { OWN_THEMES, SYSTEM_THEME } from "$lib/theme/theme.svelte";
+  } from "#lib/utils/db_operations.js";
+  import { currentUserInformation } from "#lib/shared/shared.svelte.js";
+  import { type Profile } from "#lib/types/db_raw_types.js";
+  import { daisy_ui_themes } from "#lib/utils/frontend_utils.js";
+  import { OWN_THEMES, SYSTEM_THEME } from "#lib/theme/theme.svelte.js";
 
   let current_user_info: Profile | undefined = $state();
   // The last saved settings, restored on leaving so an unsaved theme preview doesn't stick

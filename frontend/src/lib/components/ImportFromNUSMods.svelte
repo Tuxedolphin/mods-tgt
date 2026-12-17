@@ -2,16 +2,16 @@
   import type { Snippet } from "svelte";
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
-  import GenericDialog from "$lib/components/GenericDialog.svelte";
-  import NusModsLinkField from "$lib/components/NusModsLinkField.svelte";
-  import { currentUserInformation } from "$lib/shared/shared.svelte";
-  import { create_timetable } from "$lib/utils/db_operations";
+  import GenericDialog from "#lib/components/GenericDialog.svelte";
+  import NusModsLinkField from "#lib/components/NusModsLinkField.svelte";
+  import { currentUserInformation } from "#lib/shared/shared.svelte.js";
+  import { create_timetable } from "#lib/utils/db_operations.js";
   import {
     default_colour_fallback,
     format_AY_name,
     planningDefaults,
-  } from "$lib/utils/formatting_utils";
-  import { readShareLink } from "$lib/utils/nusmods_parser";
+  } from "#lib/utils/formatting_utils.js";
+  import { readShareLink } from "#lib/utils/nusmods_parser.js";
 
   const { children }: { children: Snippet } = $props();
 

@@ -1,16 +1,16 @@
 <script lang="ts">
   import { X } from "@lucide/svelte";
-  import DayPicker from "$lib/components/DayPicker.svelte";
-  import GenericDialog from "$lib/components/GenericDialog.svelte";
+  import DayPicker from "#lib/components/DayPicker.svelte";
+  import GenericDialog from "#lib/components/GenericDialog.svelte";
   import {
     KEPT_KINDS,
     keptHours,
     stopKeeping,
-  } from "$lib/timetable/kept_times";
-  import { roomHub } from "$lib/stores/roomHub";
-  import { getRoomView } from "$lib/timetable/room_context";
-  import { clock } from "$lib/timetable/week";
-  import type { KeptTimeKind, WeekDay } from "$lib/types/db_raw_types";
+  } from "#lib/timetable/kept_times.js";
+  import { roomHub } from "#lib/stores/roomHub.js";
+  import { getRoomView } from "#lib/timetable/room_context.js";
+  import { clock } from "#lib/timetable/week.js";
+  import type { KeptTimeKind, WeekDay } from "#lib/types/db_raw_types.js";
 
   let { dialog = $bindable() }: { dialog?: HTMLDialogElement } = $props();
 

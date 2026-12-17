@@ -1,13 +1,13 @@
 import { get } from "svelte/store";
-import { currentlySelectedMods } from "$lib/shared/shared.svelte";
-import { notify } from "$lib/stores/toasts";
+import { currentlySelectedMods } from "#lib/shared/shared.svelte.js";
+import { notify } from "#lib/stores/toasts.js";
 import type {
   KeptTime,
   LessonChange,
   SolutionIssue,
   SolveResponse,
   TimetableDetailedResponse,
-} from "$lib/types/db_raw_types";
+} from "#lib/types/db_raw_types.js";
 import { saveModules, withClass } from "./modules";
 
 export const movedKey = (

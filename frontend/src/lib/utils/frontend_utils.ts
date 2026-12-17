@@ -1,4 +1,4 @@
-import type { RoomRole, RoomVisibility } from "$lib/types/db_raw_types";
+import type { RoomRole, RoomVisibility } from "#lib/types/db_raw_types.js";
 
 /** Themes offered in Settings. Valentine is left out because its text fails WCAG AA contrast. */
 export const daisy_ui_themes = [

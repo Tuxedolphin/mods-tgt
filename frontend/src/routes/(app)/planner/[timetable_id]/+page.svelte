@@ -3,17 +3,17 @@
   import { onDestroy, untrack } from "svelte";
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
-  import TimetableGrid from "$lib/components/Timetable/TimetableGrid.svelte";
-  import TimetableSkeleton from "$lib/components/Timetable/TimetableSkeleton.svelte";
+  import TimetableGrid from "#lib/components/Timetable/TimetableGrid.svelte";
+  import TimetableSkeleton from "#lib/components/Timetable/TimetableSkeleton.svelte";
   import {
     chooseModState,
     currentlySelectedMods,
     currentUserInformation,
     currentWorkingTimetable,
     NO_CHOICE,
-  } from "$lib/shared/shared.svelte";
-  import { roomHub } from "$lib/stores/roomHub";
-  import { notify } from "$lib/stores/toasts";
+  } from "#lib/shared/shared.svelte.js";
+  import { roomHub } from "#lib/stores/roomHub.js";
+  import { notify } from "#lib/stores/toasts.js";
   import type {
     KeptTime,
     LessonChange,
@@ -22,18 +22,18 @@
     RoomVisibility,
     TimetableDetailedResponse,
     TimetableResponse,
-  } from "$lib/types/db_raw_types";
+  } from "#lib/types/db_raw_types.js";
   import {
     displayName,
     format_AY_name,
     format_semester_name,
-  } from "$lib/utils/formatting_utils";
+  } from "#lib/utils/formatting_utils.js";
   import type { PageProps } from "./$types";
   import ShareTimetableDialog from "./ShareTimetableDialog.svelte";
-  import { canEditRoom } from "$lib/timetable/permissions";
-  import { movedKey, withChanges } from "$lib/timetable/better_fit";
-  import { setRoomView } from "$lib/timetable/room_context";
-  import { moduleColours } from "$lib/timetable/week";
+  import { canEditRoom } from "#lib/timetable/permissions.js";
+  import { movedKey, withChanges } from "#lib/timetable/better_fit.js";
+  import { setRoomView } from "#lib/timetable/room_context.js";
+  import { moduleColours } from "#lib/timetable/week.js";
   import ModsSelectionComponent from "./ModsSelectionComponent.svelte";
   import BetterFitPanel from "./BetterFitPanel.svelte";
   import KeptTimesDialog from "./KeptTimesDialog.svelte";

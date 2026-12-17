@@ -1,6 +1,6 @@
 import ky, { isHTTPError } from "ky";
 import { writable } from "svelte/store";
-import { PUBLIC_DB_LINK } from "$env/static/public";
+import { PUBLIC_DB_LINK } from "$app/env/public";
 
 export interface AuthTokens {
   accessToken: string;

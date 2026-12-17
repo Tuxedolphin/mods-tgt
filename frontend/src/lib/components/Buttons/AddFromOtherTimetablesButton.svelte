@@ -1,11 +1,11 @@
 <script lang="ts">
-  import GenericDialog from "$lib/components/GenericDialog.svelte";
-  import { roomHub } from "$lib/stores/roomHub";
+  import GenericDialog from "#lib/components/GenericDialog.svelte";
+  import { roomHub } from "#lib/stores/roomHub.js";
   import type {
     TimetablePostTemplate,
     TimetableSummaryResponse,
-  } from "$lib/types/db_raw_types";
-  import { get_timetables } from "$lib/utils/db_operations";
+  } from "#lib/types/db_raw_types.js";
+  import { get_timetables } from "#lib/utils/db_operations.js";
 
   interface AddFromOtherTimetablesButtonProps {
     acad_year: string;
