@@ -2,9 +2,9 @@
   import "./layout.css";
 
   import { ModeWatcher } from "mode-watcher";
-  import Toasts from "$lib/components/UtilityComponents/Toasts.svelte";
-  import { currentUserInformation } from "$lib/shared/shared.svelte";
-  import { applyTheme, DEFAULT_THEME } from "$lib/theme/theme.svelte";
+  import Toasts from "#lib/components/UtilityComponents/Toasts.svelte";
+  import { currentUserInformation } from "#lib/shared/shared.svelte.js";
+  import { applyTheme, DEFAULT_THEME } from "#lib/theme/theme.svelte.js";
   let { children } = $props();
 
   $effect(() => applyTheme($currentUserInformation.defaultTheme));

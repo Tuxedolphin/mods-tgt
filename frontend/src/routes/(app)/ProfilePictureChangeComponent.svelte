@@ -1,13 +1,13 @@
 <script lang="ts">
-  import { notify } from "$lib/stores/toasts";
+  import { notify } from "#lib/stores/toasts.js";
   import Cropper, { type CropArea } from "svelte-easy-crop";
   import {
     delete_user_profile_photo,
     get_user_info,
     update_user_profile_photo,
-  } from "$lib/utils/db_operations";
+  } from "#lib/utils/db_operations.js";
 
-  import { currentUserInformation } from "$lib/shared/shared.svelte";
+  import { currentUserInformation } from "#lib/shared/shared.svelte.js";
 
   interface ProfilePictureChangeComponentProps {
     /** Called after the picture is changed or removed, e.g. to close the dialog. */

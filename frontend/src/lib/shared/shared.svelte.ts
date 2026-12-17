@@ -1,12 +1,12 @@
 import { writable } from "svelte/store";
-import { SYSTEM_THEME } from "$lib/theme/theme.svelte";
+import { SYSTEM_THEME } from "#lib/theme/theme.svelte.js";
 import { goto } from "$app/navigation";
 import { resolve } from "$app/paths";
 import { persisted } from "svelte-persisted-store";
 import type {
   Profile,
   TimetableDetailedResponse,
-} from "$lib/types/db_raw_types";
+} from "#lib/types/db_raw_types.js";
 // First param `preferences` is the local storage key.
 // Second param is the initial value.
 export const currentlySelectedMods = persisted(

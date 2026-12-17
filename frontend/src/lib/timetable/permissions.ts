@@ -1,4 +1,4 @@
-import type { RoomProfile, RoomVisibility } from "$lib/types/db_raw_types";
+import type { RoomProfile, RoomVisibility } from "#lib/types/db_raw_types.js";
 
 /** Whether the viewer may change timetables in the room: anyone in a public-edit room, else editors and the owner. */
 export function canEditRoom(

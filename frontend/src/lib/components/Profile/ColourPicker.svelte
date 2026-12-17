@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Check } from "@lucide/svelte";
-  import { colours } from "$lib/utils/formatting_utils";
+  import { colours } from "#lib/utils/formatting_utils.js";
 
   let { value = $bindable() }: { value: string | null } = $props();
 </script>

@@ -1,13 +1,13 @@
-import type { LessonInfo } from "$lib/shared/shared.svelte";
+import type { LessonInfo } from "#lib/shared/shared.svelte.js";
 import type {
   Profile,
   TimetableDetailedResponse,
-} from "$lib/types/db_raw_types";
-import type { Module, RawLesson } from "$lib/types/modules";
+} from "#lib/types/db_raw_types.js";
+import type { Module, RawLesson } from "#lib/types/modules.js";
 import {
   default_colour_fallback,
   module_palette,
-} from "$lib/utils/formatting_utils";
+} from "#lib/utils/formatting_utils.js";
 
 export const WEEKDAYS = [
   "Monday",

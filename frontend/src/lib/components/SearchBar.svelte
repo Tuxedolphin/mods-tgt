@@ -1,18 +1,18 @@
 <script lang="ts">
-  import { currentlySelectedMods } from "$lib/shared/shared.svelte";
-  import { roomHub } from "$lib/stores/roomHub";
-  import { notify } from "$lib/stores/toasts";
+  import { currentlySelectedMods } from "#lib/shared/shared.svelte.js";
+  import { roomHub } from "#lib/stores/roomHub.js";
+  import { notify } from "#lib/stores/toasts.js";
   import type {
     TimetableModule,
     TimetablePostTemplate,
-  } from "$lib/types/db_raw_types";
-  import type { ModSummary } from "$lib/types/mod_summaries";
+  } from "#lib/types/db_raw_types.js";
+  import type { ModSummary } from "#lib/types/mod_summaries.js";
   import {
     getFullModInfo,
     getListOfModsSummary,
-  } from "$lib/utils/fetch_from_cache";
-  import { saveModules, withModule } from "$lib/timetable/modules";
-  import { searchModules } from "$lib/utils/module_search";
+  } from "#lib/utils/fetch_from_cache.js";
+  import { saveModules, withModule } from "#lib/timetable/modules.js";
+  import { searchModules } from "#lib/utils/module_search.js";
 
   interface SearchBarProps {
     acadYear: string;

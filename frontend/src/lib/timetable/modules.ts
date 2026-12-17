@@ -1,8 +1,8 @@
 import { get } from "svelte/store";
-import { currentlySelectedMods } from "$lib/shared/shared.svelte";
-import { roomHub } from "$lib/stores/roomHub";
-import type { TimetableModule } from "$lib/types/db_raw_types";
-import type { RawLesson } from "$lib/types/modules";
+import { currentlySelectedMods } from "#lib/shared/shared.svelte.js";
+import { roomHub } from "#lib/stores/roomHub.js";
+import type { TimetableModule } from "#lib/types/db_raw_types.js";
+import type { RawLesson } from "#lib/types/modules.js";
 
 /** A module's first class of each lesson type, so a new module starts with a full set. */
 export function withModule(

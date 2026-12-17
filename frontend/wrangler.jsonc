@@ -3,7 +3,6 @@
   "name": "frontend",
   "compatibility_date": "2026-05-29",
   "compatibility_flags": ["nodejs_compat"],
-  "main": ".svelte-kit/cloudflare/_worker.js",
   "assets": {
     "binding": "ASSETS",
     "directory": ".svelte-kit/cloudflare",

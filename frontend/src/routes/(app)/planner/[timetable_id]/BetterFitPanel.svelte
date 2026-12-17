@@ -1,19 +1,19 @@
 <script lang="ts">
   import { ArrowRight, TriangleAlert, X } from "@lucide/svelte";
   import { onMount } from "svelte";
-  import DayPicker from "$lib/components/DayPicker.svelte";
-  import BlobHuddle from "$lib/components/Profile/BlobHuddle.svelte";
-  import PersonBlob from "$lib/components/Profile/PersonBlob.svelte";
-  import SegmentedControl from "$lib/components/SegmentedControl.svelte";
-  import { currentUserInformation } from "$lib/shared/shared.svelte";
-  import { notify } from "$lib/stores/toasts";
+  import DayPicker from "#lib/components/DayPicker.svelte";
+  import BlobHuddle from "#lib/components/Profile/BlobHuddle.svelte";
+  import PersonBlob from "#lib/components/Profile/PersonBlob.svelte";
+  import SegmentedControl from "#lib/components/SegmentedControl.svelte";
+  import { currentUserInformation } from "#lib/shared/shared.svelte.js";
+  import { notify } from "#lib/stores/toasts.js";
   import {
     applyChanges,
     describeIssue,
     isOutdated,
-  } from "$lib/timetable/better_fit";
-  import { getRoomView } from "$lib/timetable/room_context";
-  import { clock } from "$lib/timetable/week";
+  } from "#lib/timetable/better_fit.js";
+  import { getRoomView } from "#lib/timetable/room_context.js";
+  import { clock } from "#lib/timetable/week.js";
   import type {
     FitPreferences,
     LessonChange,
@@ -22,15 +22,15 @@
     SolveResponse,
     SolveScope,
     TimetableDetailedResponse,
-  } from "$lib/types/db_raw_types";
+  } from "#lib/types/db_raw_types.js";
   import {
     get_better_fit,
     get_fit_preferences,
     save_fit_preferences,
     solve_better_fit,
-  } from "$lib/utils/db_operations";
-  import { displayName } from "$lib/utils/formatting_utils";
-  import { LESSON_TYPE_ABBREV } from "$lib/utils/nusmods_parser";
+  } from "#lib/utils/db_operations.js";
+  import { displayName } from "#lib/utils/formatting_utils.js";
+  import { LESSON_TYPE_ABBREV } from "#lib/utils/nusmods_parser.js";
 
   interface BetterFitPanelProps {
     roomId: string;

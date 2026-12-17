@@ -1,10 +1,10 @@
 <script lang="ts">
-  import SearchBar from "$lib/components/SearchBar.svelte";
+  import SearchBar from "#lib/components/SearchBar.svelte";
   import SelectedModuleList from "./SelectedModuleList.svelte";
-  import { currentlySelectedMods } from "$lib/shared/shared.svelte";
-  import ImportFromNusModsButton from "$lib/components/Buttons/ImportFromNusModsButton.svelte";
-  import AddFromOtherTimetablesButton from "$lib/components/Buttons/AddFromOtherTimetablesButton.svelte";
-  import { getRoomView } from "$lib/timetable/room_context";
+  import { currentlySelectedMods } from "#lib/shared/shared.svelte.js";
+  import ImportFromNusModsButton from "#lib/components/Buttons/ImportFromNusModsButton.svelte";
+  import AddFromOtherTimetablesButton from "#lib/components/Buttons/AddFromOtherTimetablesButton.svelte";
+  import { getRoomView } from "#lib/timetable/room_context.js";
 
   interface ModsSelectionComponentProps {
     acadYear: string;

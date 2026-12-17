@@ -5,7 +5,7 @@
     pauseToasts,
     resumeToasts,
     toasts,
-  } from "$lib/stores/toasts";
+  } from "#lib/stores/toasts.js";
 
   let hovered = false;
   let focused = false;

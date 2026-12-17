@@ -1,6 +1,6 @@
 import { untrack } from "svelte";
 import type { Result } from "ts-results-es";
-import type { SharedTimetableSummaryResponse } from "$lib/types/db_raw_types";
+import type { SharedTimetableSummaryResponse } from "#lib/types/db_raw_types.js";
 import { timetableListVersion } from "./shared.svelte";
 
 /**

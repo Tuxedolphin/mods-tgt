@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { SVGAttributes } from "svelte/elements";
-  import type { Profile } from "$lib/types/db_raw_types";
-  import { cssColour, initialOf } from "$lib/utils/formatting_utils";
+  import type { Profile } from "#lib/types/db_raw_types.js";
+  import { cssColour, initialOf } from "#lib/utils/formatting_utils.js";
 
   interface PersonBlobProps extends SVGAttributes<SVGSVGElement> {
     profile: Pick<Profile, "userId" | "username" | "handle" | "colour">;

@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import type { KeptTime } from "$lib/types/db_raw_types";
+import type { KeptTime } from "#lib/types/db_raw_types.js";
 import { keptHours, lunchHour, overlapping } from "./kept_times";
 
-vi.mock("$lib/stores/roomHub", () => ({ roomHub: {} }));
-vi.mock("$lib/shared/shared.svelte", () => ({ currentWorkingTimetable: {} }));
+vi.mock("#lib/stores/roomHub.js", () => ({ roomHub: {} }));
+vi.mock("#lib/shared/shared.svelte.js", () => ({
+  currentWorkingTimetable: {},
+}));
 
 const lunch: KeptTime = {
   id: "1",

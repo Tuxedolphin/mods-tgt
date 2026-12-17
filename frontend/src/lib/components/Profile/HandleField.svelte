@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onDestroy } from "svelte";
-  import { check_handle } from "$lib/utils/db_operations";
+  import { check_handle } from "#lib/utils/db_operations.js";
 
   interface HandleFieldProps {
     value: string;

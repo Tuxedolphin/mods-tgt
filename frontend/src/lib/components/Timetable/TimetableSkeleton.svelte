@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { HOUR_HEIGHT_REM } from "$lib/timetable/week";
+  import { HOUR_HEIGHT_REM } from "#lib/timetable/week.js";
   const { toolbar = true }: { toolbar?: boolean } = $props();
 
   // Placeholder lessons as [day, start hour offset, length in hours], spread like a real week

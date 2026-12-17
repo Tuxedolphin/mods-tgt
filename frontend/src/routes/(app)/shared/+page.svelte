@@ -1,11 +1,11 @@
 <script lang="ts">
-  import PageHeading from "$lib/components/PageHeading.svelte";
-  import { refreshTimetableLists } from "$lib/shared/shared.svelte";
-  import { timetableList } from "$lib/shared/timetable_list.svelte";
-  import { get_shared_timetables } from "$lib/utils/db_operations";
-  import LoadError from "$lib/components/UtilityComponents/LoadError.svelte";
-  import TimetableListSkeleton from "$lib/components/UtilityComponents/TimetableListSkeleton.svelte";
-  import mods_tgt_peek from "$lib/assets/mods_tgt_peek.png?enhanced";
+  import PageHeading from "#lib/components/PageHeading.svelte";
+  import { refreshTimetableLists } from "#lib/shared/shared.svelte.js";
+  import { timetableList } from "#lib/shared/timetable_list.svelte.js";
+  import { get_shared_timetables } from "#lib/utils/db_operations.js";
+  import LoadError from "#lib/components/UtilityComponents/LoadError.svelte";
+  import TimetableListSkeleton from "#lib/components/UtilityComponents/TimetableListSkeleton.svelte";
+  import mods_tgt_peek from "#lib/assets/mods_tgt_peek.png?enhanced";
   import TimetableList from "./TimetableList.svelte";
 
   const list = timetableList(get_shared_timetables);

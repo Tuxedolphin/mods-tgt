@@ -6,10 +6,10 @@ import {
   Utensils,
 } from "@lucide/svelte";
 import { get } from "svelte/store";
-import { currentWorkingTimetable } from "$lib/shared/shared.svelte";
-import { roomHub } from "$lib/stores/roomHub";
-import { notify } from "$lib/stores/toasts";
-import type { KeptTime, KeptTimeKind } from "$lib/types/db_raw_types";
+import { currentWorkingTimetable } from "#lib/shared/shared.svelte.js";
+import { roomHub } from "#lib/stores/roomHub.js";
+import { notify } from "#lib/stores/toasts.js";
+import type { KeptTime, KeptTimeKind } from "#lib/types/db_raw_types.js";
 import { clock, WEEKDAYS, type GridLesson } from "./week";
 
 export const KEPT_KINDS: Record<

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
 
-  import { replaceState } from "$app/navigation";
+  import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
   import LoginButton from "./LoginButton.svelte";
 
@@ -30,7 +30,10 @@
     infoMessage = known(hash.get("info_message"));
     // Drop the message from the address bar so a reload doesn't show it again
     if (window.location.hash) {
-      replaceState(window.location.pathname + window.location.search, {});
+      void goto(window.location.pathname + window.location.search, {
+        shallow: true,
+        replace: true,
+      });
     }
   });
 </script>

@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { displayName } from "$lib/utils/formatting_utils";
-  import UserAvatarComponent from "$lib/components/Profile/UserAvatarComponent.svelte";
-  import { currentUserInformation } from "$lib/shared/shared.svelte";
-  import type { RoomProfile } from "$lib/types/db_raw_types";
+  import { displayName } from "#lib/utils/formatting_utils.js";
+  import UserAvatarComponent from "#lib/components/Profile/UserAvatarComponent.svelte";
+  import { currentUserInformation } from "#lib/shared/shared.svelte.js";
+  import type { RoomProfile } from "#lib/types/db_raw_types.js";
 
   interface CurrentlyViewingDocumentComponentProps {
     profiles: RoomProfile[];

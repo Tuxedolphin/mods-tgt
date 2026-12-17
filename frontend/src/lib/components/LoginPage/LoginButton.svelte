@@ -1,8 +1,8 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
-  import { safeReturnPath } from "$lib/utils/redirect";
-  import { get_user_info, login_to_db } from "$lib/utils/db_operations";
+  import { safeReturnPath } from "#lib/utils/redirect.js";
+  import { get_user_info, login_to_db } from "#lib/utils/db_operations.js";
 
   interface LoginButtonProps {
     email: string;
@@ -42,7 +42,9 @@
         }
       }
 
-      await goto(safeReturnPath(urlParams.get("next")) ?? resolve("/home"));
+      await goto(
+        safeReturnPath(urlParams.get("next")) ?? resolve("/(app)/home"),
+      );
     } else {
       errorMessage = result.error;
     }

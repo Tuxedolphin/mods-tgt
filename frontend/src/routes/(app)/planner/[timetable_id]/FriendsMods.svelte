@@ -1,17 +1,17 @@
 <script lang="ts">
   import { Plus } from "@lucide/svelte";
   import { SvelteSet } from "svelte/reactivity";
-  import UserAvatarComponent from "$lib/components/Profile/UserAvatarComponent.svelte";
-  import SearchBar from "$lib/components/SearchBar.svelte";
+  import UserAvatarComponent from "#lib/components/Profile/UserAvatarComponent.svelte";
+  import SearchBar from "#lib/components/SearchBar.svelte";
   import {
     currentlySelectedMods,
     currentUserInformation,
-  } from "$lib/shared/shared.svelte";
-  import { getRoomView } from "$lib/timetable/room_context";
+  } from "#lib/shared/shared.svelte.js";
+  import { getRoomView } from "#lib/timetable/room_context.js";
   import {
     default_colour_fallback,
     displayName,
-  } from "$lib/utils/formatting_utils";
+  } from "#lib/utils/formatting_utils.js";
   import SelectedModuleList from "./SelectedModuleList.svelte";
 
   const friends = $derived(

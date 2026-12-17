@@ -1,6 +1,6 @@
 <script lang="ts">
   import { page } from "$app/state";
-  import ModTogetherHero from "$lib/components/LoginPage/ModTogetherHero.svelte";
+  import ModTogetherHero from "#lib/components/LoginPage/ModTogetherHero.svelte";
 
   const name = $derived(page.state.farewellName ?? "");
 </script>

@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import type { TimetableModule } from "$lib/types/db_raw_types";
-import type { RawLesson } from "$lib/types/modules";
+import type { TimetableModule } from "#lib/types/db_raw_types.js";
+import type { RawLesson } from "#lib/types/modules.js";
 import { withClass, withModule, withoutModule } from "./modules";
 
-vi.mock("$lib/stores/roomHub", () => ({ roomHub: {} }));
+vi.mock("#lib/stores/roomHub.js", () => ({ roomHub: {} }));
 
 const cs2100: TimetableModule[] = [
   { moduleCode: "CS2100", lessonType: "Lecture", lessonNo: "1", colour: "c" },

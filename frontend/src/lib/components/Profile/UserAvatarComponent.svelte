@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { currentUserInformation } from "$lib/shared/shared.svelte";
+  import { currentUserInformation } from "#lib/shared/shared.svelte.js";
   import PersonBlob from "./PersonBlob.svelte";
-  import type { Profile } from "$lib/types/db_raw_types";
+  import type { Profile } from "#lib/types/db_raw_types.js";
 
   interface UserAvatarProps {
     size?: number;

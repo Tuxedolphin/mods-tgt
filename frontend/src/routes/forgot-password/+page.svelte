@@ -1,7 +1,7 @@
 <script lang="ts">
   import { resolve } from "$app/paths";
-  import ModTogetherHero from "$lib/components/LoginPage/ModTogetherHero.svelte";
-  import { forgot_password } from "$lib/utils/db_operations";
+  import ModTogetherHero from "#lib/components/LoginPage/ModTogetherHero.svelte";
+  import { forgot_password } from "#lib/utils/db_operations.js";
 
   let emailInput = $state("");
   let loading = $state(false);

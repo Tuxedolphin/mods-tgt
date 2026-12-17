@@ -7,7 +7,7 @@
     Share2,
     UserRound,
   } from "@lucide/svelte";
-  import mods_tgt_header from "$lib/assets/mods_tgt_header.png?enhanced";
+  import mods_tgt_header from "#lib/assets/mods_tgt_header.png?enhanced";
   import type { Snippet } from "svelte";
   import NavItemLargeScreen from "./NavItemLargeScreen.svelte";
   import UserAvatar from "./UserAvatar.svelte";
@@ -18,12 +18,12 @@
   import {
     currentUserInformation,
     currentWorkingTimetable,
-  } from "$lib/shared/shared.svelte";
-  import type { NavigationItemProp } from "$lib/types/internal";
+  } from "#lib/shared/shared.svelte.js";
+  import type { NavigationItemProp } from "#lib/types/internal.js";
   import {
     PUBLIC_VERSION_NUMBER,
     PUBLIC_GITHUB_SHA_VALUE,
-  } from "$env/static/public";
+  } from "$app/env/public";
 
   // There is no planner index page, so go back to the last timetable opened
   const planner_path = $derived(

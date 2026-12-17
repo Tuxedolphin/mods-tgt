@@ -2,13 +2,13 @@
   import { Pencil } from "@lucide/svelte";
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
-  import UserAvatarComponent from "$lib/components/Profile/UserAvatarComponent.svelte";
+  import UserAvatarComponent from "#lib/components/Profile/UserAvatarComponent.svelte";
   import {
     sendToLogin,
     currentUserInformation,
-  } from "$lib/shared/shared.svelte";
-  import { logout_db } from "$lib/utils/db_operations";
-  import GenericDialog from "$lib/components/GenericDialog.svelte";
+  } from "#lib/shared/shared.svelte.js";
+  import { logout_db } from "#lib/utils/db_operations.js";
+  import GenericDialog from "#lib/components/GenericDialog.svelte";
   import ProfilePictureChangeComponent from "./ProfilePictureChangeComponent.svelte";
 
   let dialog: HTMLDialogElement | undefined = $state();

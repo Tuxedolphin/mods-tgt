@@ -1,5 +1,5 @@
 import { isHTTPError, isNetworkError, isTimeoutError } from "ky";
-import type { ProblemDetails } from "$lib/types/db_raw_types";
+import type { ProblemDetails } from "#lib/types/db_raw_types.js";
 
 /** A message for the user, preferring what the API said over the generic fallback. */
 export function problemMessage(error: unknown, fallback: string): string {

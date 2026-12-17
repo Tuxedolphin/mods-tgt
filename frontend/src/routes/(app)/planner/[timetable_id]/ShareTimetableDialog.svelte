@@ -1,25 +1,25 @@
 <script lang="ts">
-  import { displayName } from "$lib/utils/formatting_utils";
+  import { displayName } from "#lib/utils/formatting_utils.js";
   import { Check, Link, UserMinus } from "@lucide/svelte";
   import { debounce } from "es-toolkit";
   import { onDestroy } from "svelte";
-  import GenericDialog from "$lib/components/GenericDialog.svelte";
-  import UserAvatarComponent from "$lib/components/Profile/UserAvatarComponent.svelte";
-  import { currentUserInformation } from "$lib/shared/shared.svelte";
-  import { roomHub } from "$lib/stores/roomHub";
-  import { notify } from "$lib/stores/toasts";
+  import GenericDialog from "#lib/components/GenericDialog.svelte";
+  import UserAvatarComponent from "#lib/components/Profile/UserAvatarComponent.svelte";
+  import { currentUserInformation } from "#lib/shared/shared.svelte.js";
+  import { roomHub } from "#lib/stores/roomHub.js";
+  import { notify } from "#lib/stores/toasts.js";
   import type {
     Profile,
     RoomProfile,
     RoomRole,
     RoomVisibility,
     TimetableResponse,
-  } from "$lib/types/db_raw_types";
+  } from "#lib/types/db_raw_types.js";
   import {
     format_room_role_to_string,
     format_room_visibility_to_string,
     get_room_visibility_description,
-  } from "$lib/utils/frontend_utils";
+  } from "#lib/utils/frontend_utils.js";
 
   interface ShareTimetableDialogProps {
     timetable_metadata: TimetableResponse;
