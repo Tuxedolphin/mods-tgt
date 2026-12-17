@@ -6,8 +6,9 @@
     profiles: Profile[];
     /** Width of each blob in rem; they squeeze closer together when the space is narrower. */
     size: number;
+    asleep?: boolean;
   }
-  const { profiles, size }: BlobHuddleProps = $props();
+  const { profiles, size, asleep = false }: BlobHuddleProps = $props();
 </script>
 
 <!-- Every slot but the last can shrink, and its blob spills over the next one -->
@@ -19,6 +20,7 @@
     >
       <PersonBlob
         {profile}
+        {asleep}
         class="max-w-none"
         style="width: {size}rem; height: {size}rem"
       />

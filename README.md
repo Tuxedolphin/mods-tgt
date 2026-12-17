@@ -58,6 +58,8 @@ Frontend runs at `http://localhost:5173`.
 | `timetable/week.ts`                    | Turns everyone's timetables into grid lessons: merges shared classes, picks colours, and holds the grid's sizing constants                                 |
 | `timetable/layout.ts`                  | Places clashing lessons side by side within a day                                                                                                          |
 | `timetable/modules.ts`                 | Adding, removing and switching classes, and `saveModules`, the one path that sends those edits to the room                                                 |
+| `timetable/kept_times.ts`              | Times the whole room keeps free (lunch, study, a day off) and which classes run into them                                                                  |
+| `timetable/better_fit.ts`              | Previewing, applying and undoing a suggestion from the optimiser; applying goes through `saveModules` like any other edit                                  |
 | `timetable/room_context.ts`            | What the open planner works out once (whether you can edit, module colours) for the components inside it                                                   |
 | `stores/roomHub.ts`                    | The SignalR connection to a room: live edits, members and presence                                                                                         |
 | `stores/toasts.ts`                     | Notifications. Errors stay until dismissed; others pause while hovered and can carry an action such as Undo                                                |
@@ -70,6 +72,14 @@ Frontend runs at `http://localhost:5173`.
 
 The app's look comes from its logo and lives in `frontend/src/routes/layout.css`: the `modstgt` and `modstgt-night`
 themes, the palette behind people's and modules' colours, and the four button roles.
+
+**Finding a better fit** (in `backend/Services/Optimiser/`)
+
+`OptimiserService` gathers an open room's timetables, kept times and preferences, and `SolverModelBuilder` picks a class
+for every lesson with [OR-Tools' CP-SAT solver](https://developers.google.com/optimization/cp/cp_solver). Clashes, kept
+times and days off are heavy penalties rather than rules, so there is always an answer, and it lists what it couldn't
+avoid. The server only suggests; the planner applies a suggestion as ordinary edits. One search runs at a time, for at
+most about six seconds. Set `NusMods__BaseUrl` to read module data from somewhere other than the live API.
 
 ---
 

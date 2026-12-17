@@ -6,6 +6,7 @@ using Google.OrTools.Sat;
 namespace Backend.Services.Optimiser;
 
 public record Solution(
+    long Violations,
     long Score,
     IReadOnlyDictionary<(Guid UserId, string ModuleCode, string LessonType), LessonOption> Assignment
 );
@@ -71,6 +72,9 @@ public class SolverModelBuilder
         var totalScore = LinearExpr.Sum(score);
         model.Maximize(totalScore - ViolationWeight * totalViolations);
 
+        foreach (var choice in choices.Values.SelectMany(c => c))
+            model.AddHint(choice.Var, choice.Option.ClassNo == choice.Lesson.CurrentClassNo);
+
         return Enumerate(
             model,
             [.. choices.SelectMany(kv => kv.Value.Select(c => (UserId: kv.Key, Choice: c)))],
@@ -93,6 +97,9 @@ public class SolverModelBuilder
     )
     {
         var solutions = new List<Solution>();
+        // "core" proves the best answer for a usual room in about a second, against never with the
+        // default mix. Rooms too hard for it go back to the mix, which finds alternatives faster
+        var strategy = "subsolvers:\"core\",subsolvers:\"default_lp\"";
 
         while (solutions.Count < maxSolutions)
         {
@@ -100,19 +107,28 @@ public class SolverModelBuilder
             if (solutions.Count > 0 && remaining <= 0)
                 break;
 
+            // The best answer gets most of the time, but never all that the alternatives need
+            var limit = solutions.Count == 0 ? remaining * 0.6 : remaining / (maxSolutions - solutions.Count);
             var solver = new CpSolver
             {
                 StringParameters = FormattableString.Invariant(
-                    $"max_time_in_seconds:{Math.Max(0.5, remaining):F2},num_search_workers:{workers},random_seed:42"
+                    $"max_time_in_seconds:{Math.Max(0.5, limit):F2},random_seed:42,num_search_workers:{workers},{strategy}"
                 ),
             };
-            if (solver.Solve(model) is not (CpSolverStatus.Optimal or CpSolverStatus.Feasible))
+            var status = solver.Solve(model);
+            if (status is not (CpSolverStatus.Optimal or CpSolverStatus.Feasible))
                 break;
+            if (status is CpSolverStatus.Feasible)
+                strategy = string.Empty;
 
             var chosen = choices.Where(c => solver.BooleanValue(c.Choice.Var)).ToList();
             var chosenScore = solver.Value(score);
+            model.ClearHints();
+            foreach (var (_, choice) in choices)
+                model.AddHint(choice.Var, solver.BooleanValue(choice.Var));
             solutions.Add(
                 new Solution(
+                    solver.Value(violations),
                     chosenScore,
                     chosen.ToDictionary(
                         c => (c.UserId, c.Choice.Lesson.ModuleCode, c.Choice.Lesson.LessonType),
@@ -138,7 +154,8 @@ public class SolverModelBuilder
             );
         }
 
-        return solutions;
+        // Cut short, the first search can be beaten by a later one
+        return [.. solutions.OrderBy(s => s.Violations).ThenByDescending(s => s.Score)];
     }
 
     private static List<Choice> AddChoices(CpModel model, ParticipantInput participant)
@@ -161,18 +178,26 @@ public class SolverModelBuilder
         for (var i = 0; i < lessons.Count; i++)
             for (var j = i + 1; j < lessons.Count; j++)
             {
-                var conflicts = (
-                    from a in lessons[i]
-                    from b in lessons[j]
-                    where TimetableRules.Clash(a.Option.Sessions, b.Option.Sessions)
-                    select (a, b)
-                ).ToList();
+                var conflicts = lessons[i]
+                    .Select(a =>
+                        (
+                            Choice: a,
+                            With: lessons[j]
+                                .Where(b => TimetableRules.Clash(a.Option.Sessions, b.Option.Sessions))
+                                .Select(b => b.Var)
+                                .ToList()
+                        )
+                    )
+                    .Where(c => c.With.Count > 0)
+                    .ToList();
                 if (conflicts.Count == 0)
                     continue;
 
+                // A lesson takes exactly one class, so summing its classes keeps this one constraint
+                // per class instead of one per pair, which the solver bounds far better
                 var clash = model.NewBoolVar(string.Empty);
-                foreach (var (a, b) in conflicts)
-                    model.AddBoolOr([a.Var.Not(), b.Var.Not(), clash]);
+                foreach (var (choice, with) in conflicts)
+                    model.Add(choice.Var + LinearExpr.Sum(with) <= 1 + clash);
                 // Two classes at once is worse than a class over lunch
                 violations.Add(LinearExpr.Term(clash, 2));
             }
@@ -228,8 +253,8 @@ public class SolverModelBuilder
             if (preferences.FewerCampusDays)
             {
                 var onCampus = model.NewBoolVar(string.Empty);
-                foreach (var choice in onDay)
-                    model.AddImplication(choice.Var, onCampus);
+                foreach (var lesson in onDay.GroupBy(c => c.Lesson))
+                    model.Add(LinearExpr.Sum(lesson.Select(c => c.Var)) <= onCampus);
                 score.Add(LinearExpr.Term(onCampus, -CampusDayWeight));
             }
 
@@ -287,12 +312,11 @@ public class SolverModelBuilder
     private static BoolVar HourIsFree(CpModel model, List<Choice> onDay, WeekDay day, int hour)
     {
         var free = model.NewBoolVar(string.Empty);
-        foreach (
-            var choice in onDay.Where(c =>
-                c.Option.Sessions.Any(s => s.Day == day && s.StartMin < (hour + 1) * 60 && hour * 60 < s.EndMin)
-            )
-        )
-            model.AddImplication(choice.Var, free.Not());
+        var busy = onDay.Where(c =>
+            c.Option.Sessions.Any(s => s.Day == day && s.StartMin < (hour + 1) * 60 && hour * 60 < s.EndMin)
+        );
+        foreach (var lesson in busy.GroupBy(c => c.Lesson))
+            model.Add(LinearExpr.Sum(lesson.Select(c => c.Var)) + free <= 1);
         return free;
     }
 

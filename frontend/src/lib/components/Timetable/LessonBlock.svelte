@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ArrowRightLeft, TriangleAlert } from "@lucide/svelte";
   import { get } from "svelte/store";
   import {
     chooseModState,
@@ -11,6 +12,7 @@
     CODE_GLYPH_EM,
     CODE_MAX_PX,
     CODE_MIN_PX,
+    clock,
     type GridLesson,
   } from "$lib/timetable/week";
   import { saveModules, withClass } from "$lib/timetable/modules";
@@ -24,6 +26,10 @@
     canEdit: boolean;
     showOwner: boolean;
     timetable_name: string;
+    /** Kept times this class runs into. */
+    runsInto?: readonly string[];
+    /** A suggestion being tried out puts this class here. */
+    moved?: boolean;
   }
   const {
     placement,
@@ -31,6 +37,8 @@
     canEdit,
     showOwner,
     timetable_name,
+    runsInto = [],
+    moved = false,
   }: LessonBlockProps = $props();
 
   const lesson = $derived(placement.item);
@@ -46,8 +54,6 @@
       .map((o) => displayName(o.profile, $currentUserInformation.userId, ""))
       .filter(Boolean),
   );
-  const time = (minutes: number) =>
-    `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
   const codeParts = $derived(
     /^([A-Z]+\d+)([A-Z]+)$/.exec(lesson.moduleCode)?.slice(1) ?? [
       lesson.moduleCode,
@@ -57,9 +63,11 @@
     [
       `${lesson.moduleCode} ${lesson.moduleName}`.trim(),
       `${lesson.lesson.lessonType} ${lesson.lesson.classNo}`,
-      `${time(lesson.start)}–${time(lesson.end)}`,
+      `${clock(lesson.start)}–${clock(lesson.end)}`,
       lesson.lesson.venue,
       ownerNames.join(", "),
+      runsInto.length > 0 ? `runs into ${runsInto.join(", ")}` : "",
+      moved ? "suggested class" : "",
       lesson.isChoice ? "click to switch to this class" : "",
     ]
       .filter(Boolean)
@@ -115,9 +123,9 @@
 >
   <!-- A class to switch to fades only its colour, so its text keeps full contrast -->
   <div
-    class="relative isolate flex h-full w-full flex-col overflow-hidden rounded-lg border-[1.5px] border-ink px-1 py-0.5 leading-tight text-ink {lesson.isChoice
-      ? 'border-dashed bg-white'
-      : lesson.colour}"
+    class="relative isolate flex h-full w-full flex-col overflow-hidden rounded-lg border-[1.5px] border-ink px-1 py-0.5 leading-tight text-ink {moved
+      ? 'inset-ring-2 inset-ring-ink'
+      : ''} {lesson.isChoice ? 'border-dashed bg-white' : lesson.colour}"
   >
     {#if lesson.isChoice}
       <span
@@ -140,6 +148,18 @@
     <span class="hidden truncate text-[11px] @[5rem]:block">
       {lesson.lesson.venue}
     </span>
+    {#if moved || runsInto.length > 0}
+      <span
+        class="absolute right-0.5 bottom-0.5 flex gap-0.5 rounded-full bg-white p-0.5"
+        aria-hidden="true"
+      >
+        {#if moved}<ArrowRightLeft size={12} strokeWidth={2.5} />{/if}
+        {#if runsInto.length > 0}<TriangleAlert
+            size={12}
+            strokeWidth={2.5}
+          />{/if}
+      </span>
+    {/if}
     {#if showOwner}
       <span class="mt-auto hidden shrink-0 items-end @[2.25rem]:flex">
         <BlobHuddle

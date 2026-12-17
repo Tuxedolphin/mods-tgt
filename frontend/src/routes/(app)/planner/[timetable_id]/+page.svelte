@@ -1,18 +1,22 @@
 <script lang="ts">
-  import { TriangleAlert, X } from "@lucide/svelte";
+  import { CalendarClock, Sparkles, TriangleAlert, X } from "@lucide/svelte";
   import { onDestroy, untrack } from "svelte";
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
   import TimetableGrid from "$lib/components/Timetable/TimetableGrid.svelte";
   import TimetableSkeleton from "$lib/components/Timetable/TimetableSkeleton.svelte";
   import {
+    chooseModState,
     currentlySelectedMods,
     currentUserInformation,
     currentWorkingTimetable,
+    NO_CHOICE,
   } from "$lib/shared/shared.svelte";
   import { roomHub } from "$lib/stores/roomHub";
   import { notify } from "$lib/stores/toasts";
   import type {
+    KeptTime,
+    LessonChange,
     RoomInformation,
     RoomProfile,
     RoomVisibility,
@@ -20,15 +24,19 @@
     TimetableResponse,
   } from "$lib/types/db_raw_types";
   import {
+    displayName,
     format_AY_name,
     format_semester_name,
   } from "$lib/utils/formatting_utils";
   import type { PageProps } from "./$types";
   import ShareTimetableDialog from "./ShareTimetableDialog.svelte";
   import { canEditRoom } from "$lib/timetable/permissions";
+  import { movedKey, withChanges } from "$lib/timetable/better_fit";
   import { setRoomView } from "$lib/timetable/room_context";
   import { moduleColours } from "$lib/timetable/week";
   import ModsSelectionComponent from "./ModsSelectionComponent.svelte";
+  import BetterFitPanel from "./BetterFitPanel.svelte";
+  import KeptTimesDialog from "./KeptTimesDialog.svelte";
   import FriendsMods from "./FriendsMods.svelte";
   import CurrentlyViewingDocumentComponent from "./CurrentlyViewingDocumentComponent.svelte";
 
@@ -67,7 +75,35 @@
     get colours() {
       return colours;
     },
+    get keptTimes() {
+      return keptTimes;
+    },
   });
+  let keptTimes: KeptTime[] = $state([]);
+  let kept_times_dialog: HTMLDialogElement | undefined = $state();
+
+  let betterFit: "closed" | "open" | "latest" = $state("closed");
+  let preview = $state<LessonChange[] | null>(null);
+  const previewed = $derived(
+    preview
+      ? withChanges(currentTimetableDisplay, preview)
+      : currentTimetableDisplay,
+  );
+  const moved = $derived(
+    preview
+      ? new Set(
+          preview.map((c) =>
+            movedKey(c.timetableId, c.moduleCode, c.lessonType),
+          ),
+        )
+      : undefined,
+  );
+
+  function openBetterFit(how: "open" | "latest") {
+    $chooseModState = NO_CHOICE;
+    betterFit = how;
+  }
+
   let error = $state("");
   const hubStatus = roomHub.status;
 
@@ -75,6 +111,7 @@
     room_information = room;
     visibility = room.visibility;
     profiles = room.members;
+    keptTimes = room.keptTimes;
     showTimetables(room.timetables);
   }
 
@@ -96,6 +133,7 @@
   async function openRoom(room_id: string) {
     is_timetable_loaded = false;
     room_information = undefined;
+    betterFit = "closed";
     error = "";
     $currentWorkingTimetable.timetable_id = room_id;
 
@@ -105,6 +143,15 @@
         onTimetables: showTimetables,
         onMembers: (members) => (profiles = members),
         onVisibility: (v) => (visibility = v),
+        onKeptTimes: (k) => (keptTimes = k),
+        onBetterFit: (userId) => {
+          if (userId === $currentUserInformation.userId) return;
+          const finder = profiles.find((p) => p.userId === userId);
+          notify.info(
+            `${finder ? displayName(finder) : "Someone"} found a better fit for everyone.`,
+            { label: "See it", run: () => openBetterFit("latest") },
+          );
+        },
         onRemoved: () => {
           notify.info(
             `You no longer have access to '${timetable_metadata.name}'.`,
@@ -150,8 +197,8 @@
 {/if}
 
 {#if is_timetable_loaded}
-  <div class="flex items-center justify-between gap-2 pt-2">
-    <div class="flex min-w-0 flex-col">
+  <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+    <div class="flex min-w-0 flex-1 flex-col">
       <h1 class="min-w-0 truncate text-2xl font-semibold">
         {timetable_metadata.name}
       </h1>
@@ -160,6 +207,28 @@
           timetable_metadata.semester,
         )}
       </h2>
+    </div>
+    <div class="flex gap-2 max-md:order-last max-md:w-full max-md:*:flex-1">
+      {#if canEdit && currentTimetableDisplay.some((t) => t.metaData.length > 0)}
+        <button
+          type="button"
+          class="btn gap-1.5"
+          aria-expanded={betterFit !== "closed"}
+          onclick={() =>
+            betterFit === "closed"
+              ? openBetterFit("open")
+              : (betterFit = "closed")}
+          ><Sparkles size={16} aria-hidden="true" /> Better fit</button
+        >
+      {/if}
+      {#if canEdit || keptTimes.length > 0}
+        <button
+          type="button"
+          class="btn gap-1.5"
+          onclick={() => kept_times_dialog?.showModal()}
+          ><CalendarClock size={16} aria-hidden="true" /> Keep free</button
+        >
+      {/if}
     </div>
     <!-- Profile View -->
     <div class="flex h-8 items-center gap-1">
@@ -185,20 +254,39 @@
       <div class="min-w-0 flex-1 lg:w-[75%]">
         <TimetableGrid
           timetable_name={timetable_metadata.name}
-          timetables={currentTimetableDisplay}
+          timetables={previewed}
+          {moved}
+          onkepttimes={() => kept_times_dialog?.showModal()}
           acadYear={timetable_metadata.academicYear}
           semester={timetable_metadata.semester}
         />
       </div>
 
-      <div class="lg:w-[25%] lg:px-2">
-        <ModsSelectionComponent
-          user_favourite_color={$currentUserInformation.colour!}
-          timetable_name={timetable_metadata.name}
-          acadYear={timetable_metadata.academicYear}
-          semester={timetable_metadata.semester}
-          timetable_id={user_tt?.id}
-        ></ModsSelectionComponent>
+      <!-- On a phone the panel goes above the timetable it changes -->
+      <div
+        class="lg:w-[25%] lg:px-2 {betterFit === 'closed'
+          ? ''
+          : 'max-lg:order-first max-lg:mb-4'}"
+      >
+        {#if betterFit !== "closed"}
+          {#key betterFit}
+            <BetterFitPanel
+              roomId={params.timetable_id}
+              timetables={currentTimetableDisplay}
+              showLatest={betterFit === "latest"}
+              onpreview={(changes) => (preview = changes)}
+              onclose={() => (betterFit = "closed")}
+            />
+          {/key}
+        {:else}
+          <ModsSelectionComponent
+            user_favourite_color={$currentUserInformation.colour!}
+            timetable_name={timetable_metadata.name}
+            acadYear={timetable_metadata.academicYear}
+            semester={timetable_metadata.semester}
+            timetable_id={user_tt?.id}
+          ></ModsSelectionComponent>
+        {/if}
       </div>
     </div>
     <FriendsMods />
@@ -243,6 +331,7 @@
 {/if}
 
 {#if room_information}
+  <KeptTimesDialog bind:dialog={kept_times_dialog} />
   <ShareTimetableDialog
     room_visibility={visibility}
     base_timetable_id={params.timetable_id}

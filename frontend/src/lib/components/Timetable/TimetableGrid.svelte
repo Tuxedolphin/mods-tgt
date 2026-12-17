@@ -12,17 +12,32 @@
   import BlobHuddle from "$lib/components/Profile/BlobHuddle.svelte";
   import PersonBlob from "$lib/components/Profile/PersonBlob.svelte";
   import { layoutDay } from "$lib/timetable/layout";
+  import { movedKey } from "$lib/timetable/better_fit";
+  import {
+    keepFree,
+    KEPT_KINDS,
+    keptDay,
+    keptHours,
+    lunchHour,
+    overlapping,
+  } from "$lib/timetable/kept_times";
   import { getRoomView } from "$lib/timetable/room_context";
   import {
     buildLessons,
+    clock,
     HOUR_HEIGHT_REM,
     lunchesTogether,
     MIN_LESSON_REM,
     visibleDays,
     visibleHours,
+    WEEKDAYS,
     type ColourMode,
   } from "$lib/timetable/week";
-  import type { TimetableDetailedResponse } from "$lib/types/db_raw_types";
+  import type {
+    KeptTime,
+    TimetableDetailedResponse,
+    WeekDay,
+  } from "$lib/types/db_raw_types";
   import type { Module } from "$lib/types/modules";
   import { loadModules } from "$lib/utils/fetch_from_cache";
   import LessonBlock from "./LessonBlock.svelte";
@@ -33,9 +48,19 @@
     acadYear: string;
     semester: number;
     timetable_name: string;
+    /** Set while trying out a suggestion: the classes it moves, by {@link movedKey}. */
+    moved?: ReadonlySet<string>;
+    /** Opens the list of kept times. */
+    onkepttimes: () => void;
   }
-  const { timetables, acadYear, semester, timetable_name }: TimetableGridProps =
-    $props();
+  const {
+    timetables,
+    acadYear,
+    semester,
+    timetable_name,
+    moved,
+    onkepttimes,
+  }: TimetableGridProps = $props();
 
   const room = getRoomView();
 
@@ -111,12 +136,51 @@
       colours: room.colours,
     }),
   );
-  const hours = $derived(visibleHours(lessons));
-  const dayCount = $derived(visibleDays(lessons));
+  const kept = $derived(
+    room.keptTimes
+      .map((time) => ({ time, day: keptDay(time) }))
+      .filter((k) => k.day !== -1),
+  );
+  const hours = $derived(
+    visibleHours([
+      ...lessons,
+      // A day off spans midnight to midnight, which needn't stretch the grid
+      ...kept.filter((k) => k.time.kind !== "dayOff").map((k) => k.time),
+    ]),
+  );
+  const dayCount = $derived(visibleDays([...lessons, ...kept]));
+  const canEdit = $derived(room.canEdit && !moved);
+  const isMoved = (lesson: (typeof lessons)[number]) =>
+    lesson.owners.some((o) =>
+      moved?.has(
+        movedKey(o.timetableId, lesson.moduleCode, lesson.lesson.lessonType),
+      ),
+    );
+
+  /** Where a stretch of the day sits in its column, in percent. */
+  function position(start: number, end: number) {
+    const total = (hours.end - hours.start) * 60;
+    const from = Math.max(0, start - hours.start * 60);
+    const to = Math.min(total, end - hours.start * 60);
+    return `top: ${(from / total) * 100}%; height: ${((to - from) / total) * 100}%`;
+  }
+
+  const keepLunch = (day: number, gap: { start: number; end: number }) =>
+    void keepFree([
+      {
+        kind: "lunch",
+        label: KEPT_KINDS.lunch.label,
+        day: WEEKDAYS[day].toLowerCase() as WeekDay,
+        ...lunchHour(gap),
+      },
+    ]);
+  const keptTitle = (time: KeptTime) =>
+    `${time.label}, ${keptHours(time)}: kept free for everyone`;
 
   // Only claimed when it's certain: everyone has a timetable, every lesson loaded, nothing mid-change
   const lunches = $derived(
     sharedView &&
+      !moved &&
       !loadingModules &&
       failedModules.length === 0 &&
       !$chooseModState.lessonType &&
@@ -146,6 +210,18 @@
     })),
   );
   const lessonsOn = (day: number) => lessons.some((l) => l.day === day);
+  const movesOn = (day: number) =>
+    lessons.some((l) => l.day === day && isMoved(l));
+
+  // A suggestion may leave the day on screen untouched, which would look like nothing happened
+  $effect(() => {
+    if (!moved?.size || !phone.current) return;
+    untrack(() => {
+      if (movesOn(phoneDay)) return;
+      const day = lessons.find(isMoved)?.day;
+      if (day !== undefined) chosenDay = day;
+    });
+  });
 
   // A day with a big clash gets more room so its lessons stay readable; capped so quiet days stay usable.
   // Screens too narrow for that minimum scroll sideways rather than squeeze lessons below it
@@ -253,7 +329,7 @@
     options={Array.from({ length: dayCount }, (_, day) => ({
       value: day,
       label: dayName(day),
-      marked: lessonsOn(day),
+      marked: moved ? movesOn(day) : lessonsOn(day),
     }))}
     value={phoneDay}
     onchange={(day) => (chosenDay = day)}
@@ -297,7 +373,11 @@
       </div>
 
       {#each days as { day, placements }, column (day)}
-        {@const lunch = lunches.get(day)}
+        {@const gap = lunches.get(day)}
+        {@const lunch =
+          gap && overlapping({ day, ...gap }, room.keptTimes).length === 0
+            ? gap
+            : undefined}
         <!-- Clicking empty space cancels a lesson change; Esc does the same from the keyboard -->
         <!-- svelte-ignore a11y_click_events_have_key_events -->
         <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -314,29 +394,62 @@
               style:height="{100 / (hours.end - hours.start)}%"
             ></div>
           {/each}
+          {#each kept.filter((k) => k.day === day) as { time } (time.id)}
+            {@const Icon = KEPT_KINDS[time.kind].icon}
+            <button
+              type="button"
+              class="kept absolute inset-x-0 flex cursor-pointer flex-col items-center justify-center gap-0.5 overflow-hidden px-1 text-center font-display text-base-content focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-2"
+              style={position(time.start, time.end)}
+              title={keptTitle(time)}
+              aria-label={keptTitle(time)}
+              onclick={onkepttimes}
+            >
+              {#if people.length > 1}
+                <BlobHuddle
+                  profiles={timetables.map((t) => t.profile)}
+                  size={1.5}
+                  asleep={time.kind === "dayOff"}
+                />
+              {/if}
+              <span
+                class="flex max-w-full items-center gap-1 rounded-full bg-base-100 px-1.5"
+              >
+                <Icon size={12} class="shrink-0" aria-hidden="true" />
+                <span class="truncate">{time.label}</span>
+              </span>
+            </button>
+          {/each}
           {#if lunch}
-            <div
-              class="pointer-events-none absolute inset-x-0 flex flex-col items-center justify-center gap-0.5 px-1 text-center font-display text-base-content"
-              style:top="{((lunch.start / 60 - hours.start) /
-                (hours.end - hours.start)) *
-                100}%"
-              style:height="{((lunch.end - lunch.start) /
-                60 /
-                (hours.end - hours.start)) *
-                100}%"
+            {@const hour = lunchHour(lunch)}
+            <svelte:element
+              this={canEdit ? "button" : "div"}
+              type={canEdit ? "button" : undefined}
+              role={canEdit ? "button" : undefined}
+              class="group/lunch absolute inset-x-0 flex flex-col items-center justify-center gap-0.5 px-1 text-center font-display text-base-content focus-visible:outline-2 focus-visible:-outline-offset-2 {canEdit
+                ? 'cursor-pointer hover:bg-base-200'
+                : 'pointer-events-none'}"
+              style={position(lunch.start, lunch.end)}
+              title={canEdit
+                ? `Keep ${clock(hour.start)}–${clock(hour.end)} free for everyone`
+                : undefined}
+              onclick={canEdit ? () => keepLunch(day, lunch) : undefined}
             >
               <BlobHuddle
                 profiles={visibleTimetables.map((t) => t.profile)}
                 size={1.5}
               />
               Lunch together?
-            </div>
+            </svelte:element>
           {/if}
           {#each placements as placement (placement.item.key)}
             <LessonBlock
               {placement}
               {hours}
-              canEdit={room.canEdit}
+              {canEdit}
+              runsInto={overlapping(placement.item, room.keptTimes).map(
+                (k) => k.label,
+              )}
+              moved={isMoved(placement.item)}
               showOwner={sharedView}
               {timetable_name}
             />
@@ -346,3 +459,13 @@
     </div>
   </div>
 {/if}
+
+<style>
+  .kept {
+    background: repeating-linear-gradient(
+      -45deg,
+      var(--color-base-200) 0 6px,
+      var(--color-base-300) 6px 8px
+    );
+  }
+</style>

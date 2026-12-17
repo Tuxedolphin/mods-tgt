@@ -119,11 +119,45 @@ export default async function globalSetup() {
     }),
   );
 
+  const lesson = (
+    moduleCode: string,
+    lessonType: string,
+    lessonNo: string,
+  ) => ({
+    moduleCode,
+    lessonType,
+    lessonNo,
+    colour: "bg-emerald-400",
+  });
+  const fit = await timetable("Better fit", [
+    lesson("CS2100", "Tutorial", "29"),
+    lesson("CS2100", "Laboratory", "05"),
+    lesson("CS2040S", "Laboratory", "02"),
+    lesson("CS2040S", "Lecture", "1"),
+  ]);
+  await inRoom(owner.accessToken, fit.id, (hub) =>
+    hub.invoke("UpdateRoomVisibility", fit.id, "publicEdit"),
+  );
+  await inRoom(friend.accessToken, fit.id, (hub) =>
+    hub.invoke("CreateTimetable", {
+      name: "Better fit",
+      semester: 1,
+      academicYear: "2026-2027",
+      metaData: [
+        lesson("CS2100", "Tutorial", "19"),
+        lesson("CS2100", "Laboratory", "40"),
+        lesson("CS2040S", "Laboratory", "10"),
+      ],
+    }),
+  );
+
   const state: E2EState = {
     owner: { email: owner.email, handle: owner.handle },
     crowdedId: (await timetable("Crowded Monday", crowded)).id,
     spareId: (await timetable("Spare", [])).id,
     sharedId: shared.id,
+    friend: { email: friend.email },
+    fitId: fit.id,
   };
   writeFileSync(STATE_FILE, JSON.stringify(state));
 }

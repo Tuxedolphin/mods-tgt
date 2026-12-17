@@ -283,7 +283,9 @@ builder.Services.AddScoped<IRoomService, RoomService>();
 builder.Services.AddMemoryCache(options => options.SizeLimit = 2048);
 builder.Services.AddHttpClient<INusModsClient, NusModsClient>(client =>
 {
-    client.BaseAddress = new Uri("https://api.nusmods.com/v2/");
+    client.BaseAddress = new Uri(
+        builder.Configuration["NusMods:BaseUrl"] ?? "https://api.nusmods.com/v2/"
+    );
     client.Timeout = TimeSpan.FromSeconds(15);
 });
 builder.Services.AddScoped<LessonCatalogueBuilder>();

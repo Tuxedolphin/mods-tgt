@@ -11,10 +11,14 @@ import {
 import { sendToLogin, currentUserInformation } from "$lib/shared/shared.svelte";
 import type {
   AuthResponse,
+  FitPreferences,
   HandleAvailabilityResponse,
   Profile,
   RegisterResponse,
   SharedTimetableSummaryResponse,
+  SolveFocus,
+  SolveResponse,
+  SolveScope,
   TimetablePostTemplate,
   TimetableSummaryResponse,
 } from "../types/db_raw_types";
@@ -249,5 +253,53 @@ export function delete_timetable_by_id(timetable_id: string) {
   return attempt(
     () => api.delete(`timetable/${timetable_id}`),
     "Couldn't delete the timetable.",
+  );
+}
+
+/** The user's own preferences for a room, or null if they never set any. */
+export function get_fit_preferences(
+  room_id: string,
+): Promise<Result<FitPreferences | null, string>> {
+  return attempt(async () => {
+    const response = await api.get(`optimiser/room/${room_id}/preferences`);
+    return response.status === 204
+      ? null
+      : await response.json<FitPreferences>();
+  }, "Couldn't load your preferences.");
+}
+
+export function save_fit_preferences(room_id: string, json: FitPreferences) {
+  return attempt(
+    () => api.put(`optimiser/room/${room_id}/preferences`, { json }),
+    "Couldn't save your preferences. Please try again.",
+  );
+}
+
+export function solve_better_fit(
+  room_id: string,
+  json: { scope: SolveScope; focus: SolveFocus },
+  signal: AbortSignal,
+): Promise<Result<SolveResponse, string>> {
+  return attempt(
+    () =>
+      // It may have to wait its turn behind someone else's search
+      api
+        .post(`optimiser/room/${room_id}/solve`, {
+          json,
+          signal,
+          timeout: 60_000,
+        })
+        .json<SolveResponse>(),
+    "Couldn't find a better fit just now. Please try again.",
+  );
+}
+
+/** The latest suggestion anyone made for everyone in the room. */
+export function get_better_fit(
+  room_id: string,
+): Promise<Result<SolveResponse, string>> {
+  return attempt(
+    () => api.get(`optimiser/room/${room_id}/result`).json<SolveResponse>(),
+    "Couldn't load the suggestion.",
   );
 }

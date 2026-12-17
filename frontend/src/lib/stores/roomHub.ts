@@ -5,6 +5,7 @@ import { getAccessToken, refreshSession, session } from "$lib/auth/session";
 import { sendToLogin } from "$lib/shared/shared.svelte";
 import { notify } from "$lib/stores/toasts";
 import type {
+  KeptTime,
   RoomInformation,
   RoomProfile,
   RoomVisibility,
@@ -21,6 +22,9 @@ export interface RoomHandlers {
   onTimetables(timetables: TimetableDetailedResponse[]): void;
   onMembers(members: RoomProfile[]): void;
   onVisibility(visibility: RoomVisibility): void;
+  onKeptTimes(keptTimes: KeptTime[]): void;
+  /** Someone found a suggestion for everyone, ready to load. */
+  onBetterFit(requestedBy: string): void;
   /** The owner removed this user, or made the room private. */
   onRemoved(): void;
   /** Rejoining after a reconnect failed, for example because access was revoked meanwhile. */
@@ -90,6 +94,12 @@ export function createRoomHub() {
     });
     built.on("ReceiveRoomVisibilityUpdate", (v: RoomVisibility) => {
       handlers?.onVisibility(v);
+    });
+    built.on("ReceiveKeptTimesUpdate", (k: KeptTime[]) => {
+      handlers?.onKeptTimes(k);
+    });
+    built.on("ReceiveBetterFit", (requestedBy: string) => {
+      handlers?.onBetterFit(requestedBy);
     });
     built.on("RemovedFromRoom", (removedFrom: string) => {
       if (removedFrom !== roomId) return;

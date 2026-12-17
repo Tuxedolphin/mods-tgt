@@ -2,6 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 // Separate ports so a run never touches the dev servers on 5173 and 5233
 export const API_URL = "http://localhost:5299";
+const NUSMODS_URL = "http://localhost:4198";
 export const WEB_URL = "http://localhost:4199";
 
 export default defineConfig({
@@ -32,6 +33,12 @@ export default defineConfig({
   ],
   webServer: [
     {
+      // The backend reads NUSMods too, so it gets the same saved files as the browser
+      command: "node e2e/nusmods-server.mjs 4198",
+      url: `${NUSMODS_URL}/CS2100.json`,
+      reuseExistingServer: false,
+    },
+    {
       // A fresh database each run; emails are written to the log instead of sent
       command:
         "rm -rf e2e/.data && mkdir -p e2e/.data && cd ../backend && dotnet run --no-launch-profile > ../frontend/e2e/.data/backend.log 2>&1",
@@ -47,6 +54,7 @@ export default defineConfig({
         App__FrontendUrl: WEB_URL,
         Jwt__SigningKey: "e2e-signing-key-0123456789abcdef0123456789",
         Smtp__Host: "",
+        NusMods__BaseUrl: `${NUSMODS_URL}/`,
         App__AuthRequestsPerMinute: "1000",
       },
     },

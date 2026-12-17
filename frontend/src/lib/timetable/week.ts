@@ -65,6 +65,10 @@ export function toMinutes(time: string): number {
   return Number(time.slice(0, 2)) * 60 + Number(time.slice(2, 4));
 }
 
+/** Minutes from midnight as 24-hour time. */
+export const clock = (minutes: number): string =>
+  `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+
 /**
  * One colour per module across a room, by the order modules appear so they stay stable as
  * lessons change. Built from every timetable, so hiding someone doesn't recolour the rest.
@@ -211,8 +215,10 @@ function semesterLessons(
 const DEFAULT_START_HOUR = 8;
 const DEFAULT_END_HOUR = 18;
 
-/** Hours to draw: a normal school day, stretched to fit any earlier or later lesson. */
-export function visibleHours(lessons: readonly GridLesson[]): {
+/** Hours to draw: a normal school day, stretched to fit anything earlier or later. */
+export function visibleHours(
+  lessons: readonly Pick<GridLesson, "start" | "end">[],
+): {
   start: number;
   end: number;
 } {
@@ -254,6 +260,8 @@ export function lunchesTogether(
 }
 
 /** Monday to Friday, plus Saturday when something is on. */
-export function visibleDays(lessons: readonly GridLesson[]): number {
+export function visibleDays(
+  lessons: readonly Pick<GridLesson, "day">[],
+): number {
   return lessons.some((l) => l.day === 5) ? 6 : 5;
 }
