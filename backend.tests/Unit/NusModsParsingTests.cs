@@ -21,19 +21,35 @@ public class NusModsParsingTests
         NusModsParsing.ParseWeeks(doc.RootElement).ShouldBe(new[] { 1, 2, 3, 7, 13 }, ignoreOrder: true);
     }
 
-    [Fact]
-    public void ParseWeeks_RangeObjectWithWeeks_ReturnsListedWeeks()
+    private static IReadOnlySet<int> Weeks(string json)
     {
-        using var doc = JsonDocument.Parse("""{"start":"2026-08-10","end":"2026-11-13","weeks":[2,4,6]}""");
-        NusModsParsing.ParseWeeks(doc.RootElement).ShouldBe(new[] { 2, 4, 6 }, ignoreOrder: true);
+        using var doc = JsonDocument.Parse(json);
+        return NusModsParsing.ParseWeeks(doc.RootElement);
+    }
+
+    [Theory]
+    [InlineData("""{"start":"2026-08-10","end":"2026-11-13"}""", 14)]
+    [InlineData("""{"start":"2026-08-10","end":"2026-11-13","weekInterval":2}""", 7)]
+    [InlineData("""{"start":"2026-08-10","end":"2026-11-13","weeks":[1,4,6]}""", 3)]
+    public void ParseWeeks_DateRange_CountsItsWeeks(string json, int expected) =>
+        Weeks(json).Count.ShouldBe(expected);
+
+    [Fact]
+    public void WeeksOverlap_FortnightlyRanges_OnlyWhenInStep()
+    {
+        var first = Weeks("""{"start":"2026-08-10","end":"2026-11-13","weekInterval":2}""");
+        var second = Weeks("""{"start":"2026-08-17","end":"2026-11-13","weekInterval":2}""");
+        var third = Weeks("""{"start":"2026-08-24","end":"2026-11-13","weekInterval":2}""");
+
+        NusModsParsing.WeeksOverlap(first, second).ShouldBeFalse();
+        NusModsParsing.WeeksOverlap(first, third).ShouldBeTrue();
     }
 
     [Fact]
-    public void ParseWeeks_RangeObjectWithoutWeeks_FallsBackToAllTeachingWeeks()
-    {
-        using var doc = JsonDocument.Parse("""{"start":"2026-08-10","end":"2026-11-13"}""");
-        NusModsParsing.ParseWeeks(doc.RootElement).ShouldBe(Enumerable.Range(1, 13), ignoreOrder: true);
-    }
+    public void WeeksOverlap_DatesAgainstTeachingWeeks_AreAssumedTo() =>
+        NusModsParsing
+            .WeeksOverlap(Weeks("[1]"), Weeks("""{"start":"2026-08-10","end":"2026-08-14"}"""))
+            .ShouldBeTrue();
 
     [Fact]
     public void ParseModule_ValidDocument_ReturnsSessionsForRequestedSemester()

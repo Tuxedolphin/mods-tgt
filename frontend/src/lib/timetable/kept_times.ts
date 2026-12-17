@@ -5,6 +5,8 @@ import {
   Dumbbell,
   Utensils,
 } from "@lucide/svelte";
+import { get } from "svelte/store";
+import { currentWorkingTimetable } from "$lib/shared/shared.svelte";
 import { roomHub } from "$lib/stores/roomHub";
 import { notify } from "$lib/stores/toasts";
 import type { KeptTime, KeptTimeKind } from "$lib/types/db_raw_types";
@@ -59,8 +61,15 @@ export const keepFree = (times: Omit<KeptTime, "id">[]) =>
 export async function stopKeeping(kept: KeptTime) {
   if (!(await roomHub.edit("RemoveKeptTime", kept.id))) return;
   const { id: _, ...again } = kept;
-  notify.info(`${kept.label} is no longer kept free.`, {
+  const roomId = get(currentWorkingTimetable).timetable_id;
+  const day = WEEKDAYS[keptDay(kept)] ?? "";
+  notify.info(`${kept.label} on ${day} is no longer kept free.`, {
     label: "Undo",
-    run: () => void keepFree([again]),
+    run: () => {
+      // The toast outlives the planner, and another timetable may be open by now
+      if (get(currentWorkingTimetable).timetable_id === roomId) {
+        void keepFree([again]);
+      } else notify.info("Open that timetable again to change it.");
+    },
   });
 }

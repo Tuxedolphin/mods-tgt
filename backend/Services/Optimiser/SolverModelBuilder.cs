@@ -47,7 +47,8 @@ public class SolverModelBuilder
         SolveFocus focus,
         int maxSolutions,
         double timeLimitSeconds,
-        int workers
+        int workers,
+        CancellationToken ct = default
     )
     {
         var model = new CpModel();
@@ -82,7 +83,8 @@ public class SolverModelBuilder
             totalScore,
             maxSolutions,
             DateTime.UtcNow.AddSeconds(timeLimitSeconds),
-            workers
+            workers,
+            ct
         );
     }
 
@@ -93,7 +95,8 @@ public class SolverModelBuilder
         LinearExpr score,
         int maxSolutions,
         DateTime deadline,
-        int workers
+        int workers,
+        CancellationToken ct
     )
     {
         var solutions = new List<Solution>();
@@ -109,13 +112,16 @@ public class SolverModelBuilder
 
             // The best answer gets most of the time, but never all that the alternatives need
             var limit = solutions.Count == 0 ? remaining * 0.6 : remaining / (maxSolutions - solutions.Count);
+            // Wall time alone isn't enough: one search step can run for 20 seconds without checking it
             var solver = new CpSolver
             {
                 StringParameters = FormattableString.Invariant(
-                    $"max_time_in_seconds:{Math.Max(0.5, limit):F2},random_seed:42,num_search_workers:{workers},{strategy}"
+                    $"max_time_in_seconds:{Math.Max(0.5, limit):F2},max_deterministic_time:{Math.Max(1, 2 * limit):F2},random_seed:42,num_search_workers:{workers},{strategy}"
                 ),
             };
+            using var stop = ct.Register(solver.StopSearch);
             var status = solver.Solve(model);
+            ct.ThrowIfCancellationRequested();
             if (status is not (CpSolverStatus.Optimal or CpSolverStatus.Feasible))
                 break;
             if (status is CpSolverStatus.Feasible)

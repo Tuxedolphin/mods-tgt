@@ -3,6 +3,7 @@ import type { KeptTime } from "$lib/types/db_raw_types";
 import { keptHours, lunchHour, overlapping } from "./kept_times";
 
 vi.mock("$lib/stores/roomHub", () => ({ roomHub: {} }));
+vi.mock("$lib/shared/shared.svelte", () => ({ currentWorkingTimetable: {} }));
 
 const lunch: KeptTime = {
   id: "1",

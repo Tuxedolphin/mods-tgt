@@ -68,9 +68,9 @@ public class NusModsClient(HttpClient httpClient, IMemoryCache cache) : INusMods
         HttpResponseMessage response;
         try
         {
+            // Read whole, so the client's timeout covers a body that stalls half way
             response = await httpClient.GetAsync(
                 $"{Uri.EscapeDataString(academicYear)}/modules/{Uri.EscapeDataString(moduleCode)}.json",
-                HttpCompletionOption.ResponseHeadersRead,
                 ct
             );
         }

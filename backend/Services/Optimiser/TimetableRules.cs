@@ -15,7 +15,7 @@ public static class TimetableRules
                 x.Day == y.Day
                 && x.StartMin < y.EndMin
                 && y.StartMin < x.EndMin
-                && x.Weeks.Overlaps(y.Weeks)
+                && NusModsParsing.WeeksOverlap(x.Weeks, y.Weeks)
             )
         );
 

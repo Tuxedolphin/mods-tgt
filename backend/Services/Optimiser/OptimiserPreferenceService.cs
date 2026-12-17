@@ -34,24 +34,22 @@ public class OptimiserPreferenceService(AppDbContext context)
 
     public async Task SetAsync(Guid roomId, Guid userId, PreferencePayload payload)
     {
-        var row = await context.OptimiserPreferences.FindAsync(userId, roomId);
-        if (row is null)
-        {
-            context.OptimiserPreferences.Add(
+        var now = DateTime.UtcNow;
+        await context.UpsertAsync(
+            () =>
+                context
+                    .OptimiserPreferences.Where(p => p.UserId == userId && p.RoomId == roomId)
+                    .ExecuteUpdateAsync(set =>
+                        set.SetProperty(p => p.Payload, payload).SetProperty(p => p.UpdatedAt, now)
+                    ),
+            () =>
                 new OptimiserPreference
                 {
                     UserId = userId,
                     RoomId = roomId,
                     Payload = payload,
-                    UpdatedAt = DateTime.UtcNow,
+                    UpdatedAt = now,
                 }
-            );
-        }
-        else
-        {
-            row.Payload = payload;
-            row.UpdatedAt = DateTime.UtcNow;
-        }
-        await context.SaveChangesAsync();
+        );
     }
 }

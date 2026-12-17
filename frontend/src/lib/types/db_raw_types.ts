@@ -131,6 +131,11 @@ export interface SolveResponse {
   }[];
   skipped: (LessonKey & { userId: string })[];
   withoutPreferences: string[];
+  /** What it was worked out from; see `isOutdated`. */
+  basedOn: {
+    timetables: Record<string, (LessonKey & { classNo: string })[]>;
+    keptTimes: string[];
+  };
 }
 
 export interface TimetableDetailedResponse extends TimetableResponse {

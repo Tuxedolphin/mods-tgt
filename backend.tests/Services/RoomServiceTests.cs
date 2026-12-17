@@ -1007,9 +1007,24 @@ public class RoomServiceTests : IAsyncLifetime
             _service.AddKeptTimesAsync(
                 roomId,
                 editor,
-                [.. Enumerable.Repeat(Lunch(WeekDay.Monday), KeptTime.MaxPerRoom + 1)]
+                [
+                    .. Enumerable
+                        .Range(0, KeptTime.MaxPerRoom + 1)
+                        .Select(i => Lunch(WeekDay.Monday) with { Start = i }),
+                ]
             )
         );
+    }
+
+    [Fact]
+    public async Task KeptTimes_AddedTwice_AreKeptOnce()
+    {
+        var (roomId, editor, _) = await OpenRoomWithMembersAsync();
+
+        await _service.AddKeptTimesAsync(roomId, editor, [Lunch(WeekDay.Monday)]);
+        var all = await _service.AddKeptTimesAsync(roomId, editor, [Lunch(WeekDay.Monday)]);
+
+        all.Count.ShouldBe(1);
     }
 
     [Fact]

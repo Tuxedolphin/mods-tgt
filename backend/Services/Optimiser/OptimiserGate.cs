@@ -14,7 +14,7 @@ public class OptimiserGate
             throw new ConflictException("Lots of people are looking for a better fit. Try again in a minute.");
         try
         {
-            return await Task.Run(solve, CancellationToken.None);
+            return await Task.Run(solve, ct);
         }
         finally
         {

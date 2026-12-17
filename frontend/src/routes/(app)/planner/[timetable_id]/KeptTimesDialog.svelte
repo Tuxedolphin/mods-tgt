@@ -89,7 +89,9 @@
         {@const Icon = KEPT_KINDS[kept.kind].icon}
         <li class="flex items-center gap-3 py-1 pr-1 pl-3 text-sm">
           <Icon size={16} aria-hidden="true" />
-          <span class="min-w-0 flex-1 truncate font-medium">{kept.label}</span>
+          <span class="min-w-0 flex-1 font-medium wrap-anywhere"
+            >{kept.label}</span
+          >
           <span class="shrink-0 text-base-content/80">
             <span class="capitalize">{kept.day.slice(0, 3)}</span>,
             {keptHours(kept)}

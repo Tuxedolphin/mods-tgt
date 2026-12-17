@@ -107,6 +107,7 @@ public class OptimiserServiceTests : IAsyncLifetime
         best.Changes.ShouldBe([new LessonChange(_owner, _room, "CS2100", "Tutorial", "T01", "T02")]);
         best.SharedClasses.ShouldHaveSingleItem().UserIds.ShouldBe([_owner, _friend], ignoreOrder: true);
         response.WithoutPreferences.ShouldBe([_owner]);
+        response.BasedOn.Timetables[_room].ShouldBe([new LessonClass("CS2100", "Tutorial", "T01")]);
         await Should.ThrowAsync<NotFoundException>(() => _service.GetResultAsync(_room, _friend));
     }
 
@@ -193,6 +194,19 @@ public class OptimiserServiceTests : IAsyncLifetime
         await Should.ThrowAsync<BadRequestException>(() =>
             _service.SolveAsync(_room, _owner, For(SolveScope.Me))
         );
+    }
+
+    [Fact]
+    public async Task SolveAsync_Cancelled_IsNotKept()
+    {
+        OpenRoom();
+        using var cancelled = new CancellationTokenSource();
+        cancelled.Cancel();
+
+        await Should.ThrowAsync<OperationCanceledException>(() =>
+            _service.SolveAsync(_room, _owner, For(SolveScope.Everyone), cancelled.Token)
+        );
+        await Should.ThrowAsync<NotFoundException>(() => _service.GetResultAsync(_room, _owner));
     }
 
     [Fact]

@@ -165,8 +165,11 @@
     return `top: ${(from / total) * 100}%; height: ${((to - from) / total) * 100}%`;
   }
 
-  const keepLunch = (day: number, gap: { start: number; end: number }) =>
-    void keepFree([
+  let keepingLunch = false;
+  async function keepLunch(day: number, gap: { start: number; end: number }) {
+    if (keepingLunch) return;
+    keepingLunch = true;
+    await keepFree([
       {
         kind: "lunch",
         label: KEPT_KINDS.lunch.label,
@@ -174,6 +177,8 @@
         ...lunchHour(gap),
       },
     ]);
+    keepingLunch = false;
+  }
   const keptTitle = (time: KeptTime) =>
     `${time.label}, ${keptHours(time)}: kept free for everyone`;
 

@@ -83,6 +83,8 @@
   let kept_times_dialog: HTMLDialogElement | undefined = $state();
 
   let betterFit: "closed" | "open" | "latest" = $state("closed");
+  /** Counts openings, so "See it" loads a newer suggestion over the one on screen. */
+  let betterFitOpening = $state(0);
   let preview = $state<LessonChange[] | null>(null);
   const previewed = $derived(
     preview
@@ -102,6 +104,7 @@
   function openBetterFit(how: "open" | "latest") {
     $chooseModState = NO_CHOICE;
     betterFit = how;
+    betterFitOpening++;
   }
 
   let error = $state("");
@@ -269,7 +272,7 @@
           : 'max-lg:order-first max-lg:mb-4'}"
       >
         {#if betterFit !== "closed"}
-          {#key betterFit}
+          {#key betterFitOpening}
             <BetterFitPanel
               roomId={params.timetable_id}
               timetables={currentTimetableDisplay}

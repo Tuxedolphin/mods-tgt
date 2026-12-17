@@ -74,7 +74,8 @@
   });
   let scope: SolveScope = $state("me");
   let focus: SolveFocus = $state("balanced");
-  let step: "loading" | "setup" | "solving" | "result" = $state("loading");
+  let step: "loading" | "failed" | "setup" | "solving" | "result" =
+    $state("loading");
   let problem = $state("");
   let result = $state<SolveResponse | null>(null);
   /** Someone's earlier suggestion for everyone that still fits the timetables. */
@@ -83,10 +84,11 @@
   let applying = $state(false);
   let heading: HTMLHeadingElement | undefined = $state();
   let search: AbortController | undefined;
+  let closed = false;
 
   const solution = $derived(result?.solutions[option]);
   const outdated = $derived(
-    !applying && !!solution && isOutdated(timetables, solution.changes),
+    !applying && !!result && isOutdated(result, timetables, room.keptTimes),
   );
   const undecided = $derived(
     result?.withoutPreferences.filter((u) => u !== me) ?? [],
@@ -99,31 +101,45 @@
     heading?.scrollIntoView({ block: "nearest" });
     void load();
     return () => {
+      closed = true;
       search?.abort();
       onpreview(null);
     };
   });
 
   async function load() {
+    step = "loading";
+    problem = "";
     if (!mine) scope = "everyone";
     const [saved, found] = await Promise.all([
       get_fit_preferences(roomId),
       isGroup ? get_better_fit(roomId) : null,
     ]);
-    if (saved.isErr()) problem = saved.error;
-    else if (saved.value) preferences = saved.value;
+    if (closed) return;
+    // Searching saves the form, so it mustn't open on defaults in place of someone's own answers
+    if (saved.isErr()) {
+      problem = saved.error;
+      step = "failed";
+      return;
+    }
+    if (saved.value) preferences = saved.value;
     if (
       found?.isOk() &&
       found.value.solutions[0].changes.length > 0 &&
-      !isOutdated(timetables, found.value.solutions[0].changes)
+      !isOutdated(found.value, timetables, room.keptTimes)
     ) {
       latest = found.value;
     }
-    if (showLatest && latest) show(latest);
-    else {
-      if (showLatest) problem = "The timetables have changed since then.";
-      step = "setup";
+    if (showLatest && latest) {
+      show(latest);
+      return;
     }
+    if (showLatest) {
+      problem = found?.isErr()
+        ? found.error
+        : "That suggestion no longer fits, as the timetables have changed.";
+    }
+    step = "setup";
   }
 
   function show(response: SolveResponse) {
@@ -244,6 +260,11 @@
       <div class="h-8 skeleton"></div>
       <div class="h-8 skeleton"></div>
       <div class="h-24 skeleton"></div>
+    </div>
+  {:else if step === "failed"}
+    <div role="alert" class="flex flex-col items-start gap-3 text-sm">
+      <p>{problem}</p>
+      <button type="button" class="btn btn-sm" onclick={load}>Try again</button>
     </div>
   {:else if step === "solving"}
     <div

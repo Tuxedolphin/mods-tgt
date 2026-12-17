@@ -49,7 +49,7 @@ public class OptimiserService(
     {
         RequireAccess(roomId, callerId, a => a.CanEdit);
 
-        var (participants, skipped, withoutPreferences) = await LoadAsync(roomId, callerId, request.Scope);
+        var (participants, classes, skipped, withoutPreferences) = await LoadAsync(roomId, callerId, request.Scope);
         if (!participants.Any(p => p.Movable && p.Lessons.Any(l => l.Options.Count > 1)))
             throw new BadRequestException("None of the classes here can move. Add modules, or unpin some.");
 
@@ -59,7 +59,7 @@ public class OptimiserService(
             .ToListAsync(ct);
 
         var solutions = await gate.RunAsync(
-            () => solver.Solve(participants, keptTimes, request.Focus, MaxSolutions, TimeLimitSeconds, Workers),
+            () => solver.Solve(participants, keptTimes, request.Focus, MaxSolutions, TimeLimitSeconds, Workers, ct),
             ct
         );
         if (solutions.Count == 0)
@@ -74,6 +74,7 @@ public class OptimiserService(
             Solutions = [.. solutions.Select(s => Describe(s, participants, keptTimes))],
             Skipped = skipped,
             WithoutPreferences = withoutPreferences,
+            BasedOn = new SolveBasis(classes, [.. keptTimes.Select(k => k.Id)]),
         };
 
         if (request.Scope == SolveScope.Everyone)
@@ -102,6 +103,7 @@ public class OptimiserService(
 
     private async Task<(
         List<ParticipantInput> Participants,
+        Dictionary<Guid, IReadOnlyList<LessonClass>> Classes,
         List<SkippedLesson> Skipped,
         List<Guid> WithoutPreferences
     )> LoadAsync(Guid roomId, Guid callerId, SolveScope scope)
@@ -145,7 +147,13 @@ public class OptimiserService(
             skipped.AddRange(left);
             participants.Add(new ParticipantInput(userId, timetable.Id, movable, preferences, lessons));
         }
-        return (participants, skipped, withoutPreferences);
+        var classes = timetables.ToDictionary(
+            t => t.Id,
+            t =>
+                (IReadOnlyList<LessonClass>)
+                    [.. t.MetaData.Select(m => new LessonClass(m.ModuleCode, m.LessonType, m.LessonNo))]
+        );
+        return (participants, classes, skipped, withoutPreferences);
     }
 
     // Friends take the same modules, so fetching the distinct set first saves most of the waiting
@@ -247,11 +255,12 @@ public class OptimiserService(
     private async Task StoreAsync(Guid roomId, SolveResponse response)
     {
         var payload = JsonSerializer.Serialize(response);
-        var row = await context.OptimiserResults.FindAsync(roomId);
-        if (row is null)
-            context.OptimiserResults.Add(new OptimiserResult { RoomId = roomId, PayloadJson = payload });
-        else
-            row.PayloadJson = payload;
-        await context.SaveChangesAsync();
+        await context.UpsertAsync(
+            () =>
+                context
+                    .OptimiserResults.Where(r => r.RoomId == roomId)
+                    .ExecuteUpdateAsync(set => set.SetProperty(r => r.PayloadJson, payload)),
+            () => new OptimiserResult { RoomId = roomId, PayloadJson = payload }
+        );
     }
 }

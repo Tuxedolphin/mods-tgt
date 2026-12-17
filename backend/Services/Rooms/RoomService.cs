@@ -344,16 +344,27 @@ public class RoomService(
     {
         RequireAccess(roomId, userId, a => a.CanEdit, "edit this room");
 
-        if (await _context.KeptTimes.CountAsync(k => k.RoomId == roomId) + requests.Count > KeptTime.MaxPerRoom)
+        // Two people, or a double click, can ask for the same time
+        var existing = await GetKeptTimesAsync(roomId);
+        var added = requests
+            .Select(r => r with { Label = r.Label.Trim() })
+            .Distinct()
+            .Where(r =>
+                !existing.Any(k =>
+                    (k.Kind, k.Label, k.Day, k.Start, k.End) == (r.Kind, r.Label, r.Day, r.Start, r.End)
+                )
+            )
+            .ToList();
+        if (existing.Count + added.Count > KeptTime.MaxPerRoom)
             throw new BadRequestException($"A room can keep at most {KeptTime.MaxPerRoom} times free.");
 
         _context.KeptTimes.AddRange(
-            requests.Select(r => new KeptTime
+            added.Select(r => new KeptTime
             {
                 Id = Guid.NewGuid(),
                 RoomId = roomId,
                 Kind = r.Kind,
-                Label = r.Label.Trim(),
+                Label = r.Label,
                 Day = r.Day,
                 Start = r.Start,
                 End = r.End,

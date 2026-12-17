@@ -47,7 +47,7 @@ public class OptimiserController(
     {
         var userId = GetUserId();
         var response = await service.SolveAsync(roomId, userId, request, ct);
-        if (request.Scope == SolveScope.Everyone)
+        if (request.Scope == SolveScope.Everyone && response.Solutions[0].Changes.Count > 0)
             await roomHub.Clients.Group(roomId.ToString()).ReceiveBetterFit(userId);
         return Ok(response);
     }

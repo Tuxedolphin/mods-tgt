@@ -53,11 +53,31 @@ it("previews changes without touching the real timetables", () => {
   expect(classes()).toEqual(["1", "2"]);
 });
 
-it("spots a suggestion made before someone's edit", () => {
-  const now = get(currentlySelectedMods);
-  expect(isOutdated(now, [change("a", "1", "2")])).toBe(false);
-  expect(isOutdated(now, [change("a", "3", "2")])).toBe(true);
-  expect(isOutdated(now, [change("gone", "1", "2")])).toBe(true);
+describe("isOutdated", () => {
+  const classes = (classNo: string) => [
+    { moduleCode: "CS2100", lessonType: "Tutorial", classNo },
+  ];
+  const suggestion = {
+    basedOn: {
+      timetables: { a: classes("1"), b: classes("2") },
+      keptTimes: ["lunch"],
+    },
+  };
+  const lunch = [{ id: "lunch" }];
+
+  it("accepts the timetables it was made from, even if someone joined", () => {
+    const joined = [...get(currentlySelectedMods), timetable("c", "9")];
+    expect(isOutdated(suggestion, joined, lunch)).toBe(false);
+  });
+
+  it("spots moved classes, new modules, missing people and other kept times", () => {
+    const [a, b] = get(currentlySelectedMods);
+    const extra = { ...b, metaData: [...b.metaData, ...a.metaData] };
+    expect(isOutdated(suggestion, [a, timetable("b", "3")], lunch)).toBe(true);
+    expect(isOutdated(suggestion, [a, extra], lunch)).toBe(true);
+    expect(isOutdated(suggestion, [a], lunch)).toBe(true);
+    expect(isOutdated(suggestion, [a, b], [])).toBe(true);
+  });
 });
 
 describe("applyChanges", () => {
@@ -85,12 +105,18 @@ describe("applyChanges", () => {
     await vi.waitFor(() => expect(classes()).toEqual(["7", "2"]));
   });
 
-  it("stops and offers no undo when the room refuses", async () => {
-    vi.mocked(roomHub.edit).mockResolvedValueOnce(false);
+  it("stops when the room refuses, offering to undo what was moved", async () => {
+    vi.mocked(roomHub.edit)
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(false);
     expect(
       await applyChanges([change("a", "1", "5"), change("b", "2", "5")]),
     ).toBe(false);
-    expect(roomHub.edit).toHaveBeenCalledTimes(1);
-    expect(notify.info).not.toHaveBeenCalled();
+    expect(notify.info).toHaveBeenCalledWith(
+      "Moved 1 of 2 classes.",
+      expect.anything(),
+    );
+    undo();
+    await vi.waitFor(() => expect(classes()[0]).toBe("1"));
   });
 });

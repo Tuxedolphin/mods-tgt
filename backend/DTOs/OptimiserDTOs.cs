@@ -73,6 +73,16 @@ public record SuggestedTimetables(
 /// <summary>A lesson left as it is because NUSMods doesn't list the module or the class any more.</summary>
 public record SkippedLesson(Guid UserId, string ModuleCode, string LessonType);
 
+public record LessonClass(string ModuleCode, string LessonType, string ClassNo);
+
+/// <summary>What a suggestion was worked out from, so a reader can tell whether it still holds.</summary>
+/// <param name="Timetables">Each timetable's classes, by timetable id.</param>
+/// <param name="KeptTimes">Ids of the times the room kept free.</param>
+public record SolveBasis(
+    IReadOnlyDictionary<Guid, IReadOnlyList<LessonClass>> Timetables,
+    IReadOnlyList<Guid> KeptTimes
+);
+
 public record SolveResponse
 {
     public required SolveScope Scope { get; init; }
@@ -88,4 +98,5 @@ public record SolveResponse
 
     /// <summary>People whose classes could move but who haven't said what they prefer.</summary>
     public required IReadOnlyList<Guid> WithoutPreferences { get; init; }
+    public required SolveBasis BasedOn { get; init; }
 }
