@@ -114,7 +114,8 @@ public class LessonCatalogueBuilderTests
             [Taught("T01", "Friday|0800|0900"), Taught("T02", null)],
             "2026-2027",
             1,
-            new PreferencePayload(),
+            // Left over from when the module was taken rather than taught
+            new PreferencePayload { Recorded = [Tutorial] },
             movable: true
         );
 

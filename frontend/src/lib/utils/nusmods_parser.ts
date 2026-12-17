@@ -1,6 +1,8 @@
 import { Err, Ok, type Result } from "ts-results-es";
 import { slotOf } from "#lib/timetable/slots.js";
 import type { TimetableModule } from "#lib/types/db_raw_types.js";
+import { DaysOfWeek } from "#lib/types/modules.js";
+import { distinctBy } from "#lib/utils/collections.js";
 import { format_semester_name } from "#lib/utils/formatting_utils.js";
 
 type lessonTypeAbbrev = { [lessonType: string]: string };
@@ -28,15 +30,10 @@ const ABBREV_TO_LESSON_TYPE: lessonTypeAbbrev = Object.fromEntries(
   Object.entries(LESSON_TYPE_ABBREV).map(([type, abbrev]) => [abbrev, type]),
 );
 
-const DAYS: Record<string, string> = {
-  MON: "Monday",
-  TUE: "Tuesday",
-  WED: "Wednesday",
-  THU: "Thursday",
-  FRI: "Friday",
-  SAT: "Saturday",
-  SUN: "Sunday",
-};
+/** "TUE" to "Tuesday". */
+const DAYS: Record<string, string> = Object.fromEntries(
+  DaysOfWeek.map((day) => [day.slice(0, 3).toUpperCase(), day]),
+);
 
 type ParsedClass = Pick<TimetableModule, "lessonType" | "lessonNo" | "slot">;
 
@@ -84,15 +81,6 @@ function parseTaModules(params: URLSearchParams): Map<string, string> {
       .flatMap((list) => [...list.matchAll(/([^,()]+)(?:\(([^)]*)\))?/g)])
       .map(([, code, classes]) => [code, classes ?? ""]),
   );
-}
-
-/** Keeps the first of each, by what `key` gives. */
-function distinctBy<T>(items: readonly T[], key: (item: T) => string): T[] {
-  const seen = new Set<string>();
-  return items.filter((item) => {
-    const k = key(item);
-    return !seen.has(k) && seen.add(k);
-  });
 }
 
 interface ParsedLink {

@@ -69,26 +69,29 @@
   const taught = $derived(lesson.owners.some((o) => o.isTa));
   /** Classes to pick from here, beyond the one already drawn. */
   const others = $derived(lesson.options.filter((o) => !o.selected).length);
+  /** Stands for several classes, so it names none of them. */
+  const several = $derived(lesson.isChoice && others > 1);
   const classLabel = $derived(
-    lesson.isChoice && others > 1
+    several
       ? `×${others}`
       : lesson.classNos.join(", ") +
           (!lesson.isChoice && others > 0 ? ` +${others}` : ""),
   );
   const pickHint = $derived.by(() => {
     if (others === 0) return "";
-    if (!lesson.isChoice || others > 1) return "click to see the classes";
-    return "click to switch to this class";
+    return lesson.isChoice && !several
+      ? "click to switch to this class"
+      : "click to see the classes";
   });
   const description = $derived(
     [
       `${lesson.moduleCode} ${lesson.moduleName}`.trim(),
-      lesson.isChoice && others > 1
+      several
         ? `${lesson.lesson.lessonType}, ${others} classes`
         : `${lesson.lesson.lessonType} ${lesson.classNos.join(", ")}`,
       `${clock(lesson.start)}–${clock(lesson.end)}`,
       lesson.alsoAt ? `also ${lesson.alsoAt}` : "",
-      lesson.isChoice && others > 1 ? "" : lesson.lesson.venue,
+      several ? "" : lesson.lesson.venue,
       ownerNames.join(", "),
       runsInto.length > 0 ? `runs into ${runsInto.join(", ")}` : "",
       moved ? "suggested class" : "",
@@ -146,7 +149,7 @@
       {LESSON_TYPE_ABBREV[lesson.lesson.lessonType] ?? lesson.lesson.lessonType}
       {classLabel}
     </span>
-    {#if !(lesson.isChoice && others > 1)}
+    {#if !several}
       <span class="hidden truncate text-[11px] @[5rem]:block">
         {lesson.lesson.venue}
       </span>

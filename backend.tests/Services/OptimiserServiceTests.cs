@@ -112,6 +112,34 @@ public class OptimiserServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task SolveAsync_JoiningOneOfTheClassesSomeoneTeaches_IsShared()
+    {
+        _nusMods
+            .GetModuleAsync("2026-2027", 1, "CS2100")
+            .Returns(
+                new ModuleTimetable(
+                    "CS2100",
+                    [
+                        Session("T01", WeekDay.Monday),
+                        Session("T02", WeekDay.Tuesday),
+                        Session("T03", WeekDay.Wednesday),
+                    ]
+                )
+            );
+        OpenRoom(
+            owner: [Module("CS2100", "T02") with { IsTa = true }, Module("CS2100", "T03") with { IsTa = true }],
+            friend: [Module("CS2100", "T01")]
+        );
+
+        var response = await _service.SolveAsync(_room, _friend, For(SolveScope.Me));
+
+        response.SharedBefore.ShouldBe(0);
+        var shared = response.Solutions[0].SharedClasses.ShouldHaveSingleItem();
+        shared.ClassNo.ShouldBeOneOf("T02", "T03");
+        shared.UserIds.ShouldBe([_owner, _friend], ignoreOrder: true);
+    }
+
+    [Fact]
     public async Task SolveAsync_Everyone_IsKeptForTheOthersToOpen()
     {
         OpenRoom();

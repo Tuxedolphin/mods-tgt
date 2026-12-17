@@ -57,6 +57,7 @@ Frontend runs at `http://localhost:5173`.
 | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `timetable/week.ts`                    | Turns everyone's timetables into grid lessons: merges shared classes, groups the classes to pick from by time, and holds sizing constants                  |
 | `timetable/layout.ts`                  | Places clashing lessons side by side within a day                                                                                                          |
+| `timetable/slots.ts`                   | Names one weekly meeting of a class, as stored for the meetings a TA teaches; the optimiser makes the same text                                            |
 | `timetable/modules.ts`                 | Adding, removing, switching and teaching (TA) classes, and `saveModules`, the one path that sends those edits to the room                                  |
 | `timetable/kept_times.ts`              | Times the whole room keeps free (lunch, study, a day off) and which classes run into them                                                                  |
 | `timetable/better_fit.ts`              | Previewing, applying and undoing a suggestion from the optimiser; applying goes through `saveModules` like any other edit                                  |

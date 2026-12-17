@@ -39,6 +39,7 @@
     lunchesTogether,
     MIN_LESSON_REM,
     semesterLessons,
+    unlistedClasses,
     visibleDays,
     visibleHours,
     WEEKDAYS,
@@ -149,6 +150,11 @@
       currentUserId: $currentUserInformation.userId,
       colours: room.colours,
     }),
+  );
+  const unlisted = $derived(
+    visibleTimetables
+      .filter((t) => t.profile.userId === $currentUserInformation.userId)
+      .flatMap((t) => unlistedClasses(t, modules)),
   );
   const kept = $derived(
     room.keptTimes
@@ -277,18 +283,18 @@
   // standing for many classes would light up nearly everything, which says nothing
   const MAX_LINKED_CLASSES = 3;
   let pointed: { key: string; classes: string[] } | null = $state(null);
-  function pointAt(lesson: GridLesson | null) {
-    if (!lesson) {
-      pointed = null;
-      return;
-    }
-    const { moduleCode } = lesson;
-    const classes = lesson.classNos.map((no) =>
-      classId(moduleCode, lesson.lesson.lessonType, no),
-    );
+  function pointAt(
+    lesson: GridLesson | null,
+    classNos: readonly string[] = lesson?.classNos ?? [],
+  ) {
     pointed =
-      classes.length <= MAX_LINKED_CLASSES
-        ? { key: lesson.key, classes }
+      lesson && classNos.length <= MAX_LINKED_CLASSES
+        ? {
+            key: lesson.key,
+            classes: classNos.map((no) =>
+              classId(lesson.moduleCode, lesson.lesson.lessonType, no),
+            ),
+          }
         : null;
   }
   // Classes being taught are picked meeting by meeting, so nothing follows from one of them
@@ -306,80 +312,49 @@
 
   function press(lesson: GridLesson, block: HTMLElement) {
     if (!$chooseModState.lessonType) {
-      const owner = lesson.owners.find(
-        (o) => o.timetableId === lesson.timetableId,
-      );
       $chooseModState = {
         lessonType: lesson.lesson.lessonType,
         moduleCode: lesson.moduleCode,
-        classNo: owner?.classNo ?? lesson.lesson.classNo,
-        colour: lesson.colour,
         selectedTimetableId: lesson.timetableId,
       };
       return;
     }
 
-    const { options } = lesson;
-    if (
-      options.length > 1 ||
-      (options.length === 1 &&
-        options[0].alsoAt &&
-        !teaching &&
-        noHover.current)
-    ) {
+    const [first, ...more] = lesson.options;
+    if (!first) stopChoosing();
+    else if (more.length > 0 || (first.alsoAt && noHover.current)) {
       chooser = { lesson, anchor: block.getBoundingClientRect() };
-    } else if (options.length === 1) {
-      void pick(lesson.moduleCode, options[0]);
-    } else if (
-      teaching &&
-      lesson.moduleCode === $chooseModState.moduleCode &&
-      lesson.owners.some(
-        (o) => o.timetableId === $chooseModState.selectedTimetableId,
-      )
-    ) {
-      void pick(lesson.moduleCode, {
-        classNo: lesson.lesson.classNo,
-        lessonType: lesson.lesson.lessonType,
-        slot: slotOf(lesson.lesson),
-        selected: true,
-      });
-    } else stopChoosing();
+    } else void pick(lesson, first);
   }
 
   async function pick(
-    moduleCode: string,
-    option: Pick<ClassOption, "classNo" | "lessonType" | "slot" | "selected">,
+    { moduleCode, lesson }: GridLesson,
+    { classNo, selected }: ClassOption,
   ) {
     const id = $chooseModState.selectedTimetableId;
+    const { lessonType } = lesson;
     if (!teaching) {
       stopChoosing();
-      if (option.selected) return;
+      if (selected) return;
       await saveModules(id, timetable_name, (metaData) =>
-        withClass(metaData, moduleCode, option.lessonType, option.classNo),
+        withClass(metaData, moduleCode, lessonType, classNo),
       );
       return;
     }
 
-    const taught = lessons.filter(
-      (l) =>
-        l.moduleCode === moduleCode &&
-        l.owners.some((o) => o.timetableId === id),
+    // Stays in this mode, as a TA usually has more than one class to pick
+    const changed = withTaughtMeeting(
+      timetables.find((t) => t.id === id)?.metaData ?? [],
+      moduleCode,
+      semesterLessons(modules.get(moduleCode), semester),
+      { lessonType, lessonNo: classNo, slot: slotOf(lesson) },
     );
-    if (option.selected && taught.length === 1) {
+    if (changed) await saveModules(id, timetable_name, () => changed);
+    else {
       notify.info(
         `This is the last ${moduleCode} class. To drop it, remove the module.`,
       );
-      return;
     }
-    // Stays in this mode, as a TA usually has more than one class to pick
-    await saveModules(id, timetable_name, (metaData) =>
-      withTaughtMeeting(
-        metaData,
-        moduleCode,
-        semesterLessons(modules.get(moduleCode), semester),
-        option,
-      ),
-    );
   }
 </script>
 
@@ -397,6 +372,16 @@
     <button class="btn btn-sm" onclick={() => load(moduleCodes)}
       >Try again</button
     >
+  </div>
+{/if}
+
+{#if unlisted.length > 0}
+  <div role="status" class="mb-2 alert alert-soft text-sm alert-warning">
+    <span>
+      NUSMods no longer lists your {unlisted.join(", ")}
+      {unlisted.length === 1 ? "class" : "classes"}. To pick again, remove the
+      module and add it back.
+    </span>
   </div>
 {/if}
 
@@ -605,35 +590,19 @@
 {/if}
 
 {#if chooser}
-  {@const { lesson, anchor } = chooser}
-  <ClassChooser
-    {lesson}
-    {anchor}
-    {teaching}
-    onpick={(option) => pick(lesson.moduleCode, option)}
-    onpoint={(option) =>
-      (pointed =
-        option && !teaching
-          ? {
-              key: lesson.key,
-              classes: [
-                classId(lesson.moduleCode, option.lessonType, option.classNo),
-              ],
-            }
-          : null)}
-    onclose={() => {
-      chooser = null;
-      pointed = null;
-    }}
-  />
+  <!-- Clicking another block while it is open starts it afresh there -->
+  {#key chooser}
+    {@const { lesson, anchor } = chooser}
+    <ClassChooser
+      {lesson}
+      {anchor}
+      onpick={(option) => pick(lesson, option)}
+      onpoint={(option) =>
+        option && !teaching ? pointAt(lesson, [option.classNo]) : pointAt(null)}
+      onclose={() => {
+        chooser = null;
+        pointed = null;
+      }}
+    />
+  {/key}
 {/if}
-
-<style>
-  .kept {
-    background: repeating-linear-gradient(
-      -45deg,
-      var(--color-base-200) 0 6px,
-      var(--color-base-300) 6px 8px
-    );
-  }
-</style>

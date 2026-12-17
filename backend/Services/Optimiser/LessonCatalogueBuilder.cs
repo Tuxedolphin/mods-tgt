@@ -26,7 +26,9 @@ public class LessonCatalogueBuilder(INusModsClient client)
         {
             var stored = classes.First();
             var key = new LessonKey { ModuleCode = stored.ModuleCode, LessonType = stored.LessonType };
-            if (preferences.Recorded.Contains(key))
+            // "Recorded" is about watching a class later, which nobody can do with one they teach
+            var isTa = stored.IsTa == true;
+            if (!isTa && preferences.Recorded.Contains(key))
                 continue;
 
             var module = await client.GetModuleAsync(academicYear, semester, stored.ModuleCode);
@@ -37,37 +39,20 @@ public class LessonCatalogueBuilder(INusModsClient client)
                     .Select(g => new LessonOption(g.Key, [.. g]))
                     .ToList() ?? [];
 
-            if (stored.IsTa == true)
-            {
-                var taught = options
-                    .SelectMany(o => o.Sessions)
-                    .Where(s => classes.Any(c => c.LessonNo == s.ClassNo && (c.Slot is null || c.Slot == SlotOf(s))))
-                    .ToList();
-                if (taught.Count == 0)
-                {
-                    skipped.Add(new SkippedLesson(userId, stored.ModuleCode, stored.LessonType));
-                    continue;
-                }
-
-                // Someone teaches every one of these, so they count as a single class that can't move
-                var name = string.Join(", ", classes.Select(c => c.LessonNo).Distinct());
-                lessons.Add(new LessonInput(stored.ModuleCode, stored.LessonType, name, [new LessonOption(name, taught)]));
-                continue;
-            }
-
-            var current = options.Find(o => o.ClassNo == stored.LessonNo);
+            var current = isTa ? Taught(classes, options) : options.Find(o => o.ClassNo == stored.LessonNo);
             if (current is null)
             {
                 skipped.Add(new SkippedLesson(userId, stored.ModuleCode, stored.LessonType));
                 continue;
             }
 
+            var canMove = movable && !isTa && !preferences.Pinned.Contains(key);
             lessons.Add(
                 new LessonInput(
                     stored.ModuleCode,
                     stored.LessonType,
-                    stored.LessonNo,
-                    movable && !preferences.Pinned.Contains(key) ? options : [current]
+                    current.ClassNo,
+                    canMove ? options : [current]
                 )
             );
         }
@@ -75,9 +60,19 @@ public class LessonCatalogueBuilder(INusModsClient client)
         return (lessons, skipped);
     }
 
+    /// <summary>Everything someone teaches, as a single class that can't move, or null if none of it is listed.</summary>
+    private static LessonOption? Taught(IEnumerable<TimetableModule> classes, List<LessonOption> options)
+    {
+        var sessions = options
+            .SelectMany(o => o.Sessions)
+            .Where(s => classes.Any(c => c.LessonNo == s.ClassNo && (c.Slot is null || c.Slot == SlotOf(s))))
+            .ToList();
+        return sessions.Count == 0
+            ? null
+            : new LessonOption(string.Join(", ", sessions.Select(s => s.ClassNo).Distinct()), sessions);
+    }
+
     // The same text the frontend makes in slots.ts
     private static string SlotOf(NusModsSession session) =>
-        $"{session.Day}|{Clock(session.StartMin)}|{Clock(session.EndMin)}";
-
-    private static string Clock(int minutes) => $"{minutes / 60:D2}{minutes % 60:D2}";
+        $"{session.Day}|{NusModsParsing.ToHhmm(session.StartMin)}|{NusModsParsing.ToHhmm(session.EndMin)}";
 }

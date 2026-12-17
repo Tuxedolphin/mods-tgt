@@ -3,6 +3,7 @@ import { currentlySelectedMods } from "#lib/shared/shared.svelte.js";
 import { roomHub } from "#lib/stores/roomHub.js";
 import type { TimetableModule } from "#lib/types/db_raw_types.js";
 import type { RawLesson } from "#lib/types/modules.js";
+import { distinctBy } from "#lib/utils/collections.js";
 import { includesMeeting, slotOf } from "./slots";
 
 /** A module's first class of each lesson type, so a new module starts with a full set. */
@@ -12,15 +13,9 @@ export function withModule(
   lessons: readonly RawLesson[],
   colour: string,
 ): TimetableModule[] {
-  const firstOfType = new Map<string, RawLesson>();
-  for (const lesson of lessons) {
-    if (!firstOfType.has(lesson.lessonType)) {
-      firstOfType.set(lesson.lessonType, lesson);
-    }
-  }
   return [
     ...metaData,
-    ...[...firstOfType.values()].map((lesson) => ({
+    ...distinctBy(lessons, (l) => l.lessonType).map((lesson) => ({
       moduleCode,
       lessonType: lesson.lessonType,
       lessonNo: lesson.classNo,
@@ -54,6 +49,37 @@ export const isTaught = (
   moduleCode: string,
 ): boolean => metaData.some((m) => m.moduleCode === moduleCode && m.isTa);
 
+/** Swaps a module's classes where it stands, as the order of modules decides their colours. */
+export function withClasses(
+  metaData: readonly TimetableModule[],
+  moduleCode: string,
+  classes: readonly TimetableModule[],
+): TimetableModule[] {
+  const at = metaData.findIndex((m) => m.moduleCode === moduleCode);
+  if (at === -1) return [...metaData];
+  return withoutModule(metaData, moduleCode).toSpliced(at, 0, ...classes);
+}
+
+/**
+ * One module's classes as the single meetings someone teaches. A class NUSMods no longer lists at
+ * its time is kept as it is, so an unrelated edit doesn't lose it.
+ */
+function asMeetings(
+  classes: readonly TimetableModule[],
+  lessons: readonly RawLesson[],
+): TimetableModule[] {
+  const meetings = classes.flatMap((stored) => {
+    const listed = lessons.filter((l) => includesMeeting(stored, l));
+    return listed.length === 0
+      ? [{ ...stored, isTa: true }]
+      : listed.map((l) => ({ ...stored, isTa: true, slot: slotOf(l) }));
+  });
+  return distinctBy(
+    meetings,
+    (m) => `${m.lessonType}|${m.lessonNo}|${m.slot ?? ""}`,
+  );
+}
+
 /**
  * Switches a module between taken and taught, keeping its classes. Going back to taken keeps one
  * class of each type, the one with the most meetings taught, and fills in the types not taught.
@@ -65,77 +91,64 @@ export function withTeaching(
   teaching: boolean,
 ): TimetableModule[] {
   const own = metaData.filter((m) => m.moduleCode === moduleCode);
-  const colour = own[0]?.colour ?? "";
-  const meetings = lessons.filter((l) =>
-    own.some((m) => includesMeeting(m, l)),
-  );
-  let changed: TimetableModule[];
+  // Nothing on NUSMods to go by, so leave the module as it was
+  if (own.length === 0 || lessons.length === 0) return [...metaData];
   if (teaching) {
-    changed = meetings
-      .filter(
-        (l, i) =>
-          meetings.findIndex(
-            (o) =>
-              o.lessonType === l.lessonType &&
-              o.classNo === l.classNo &&
-              slotOf(o) === slotOf(l),
-          ) === i,
-      )
-      .map((l) => ({
-        moduleCode,
-        lessonType: l.lessonType,
-        lessonNo: l.classNo,
-        colour,
-        isTa: true,
-        slot: slotOf(l),
-      }));
-  } else {
-    const taught = (l: RawLesson) =>
-      meetings.filter(
-        (m) => m.lessonType === l.lessonType && m.classNo === l.classNo,
-      ).length;
-    changed = withModule(
+    return withClasses(metaData, moduleCode, asMeetings(own, lessons));
+  }
+
+  const taught = (l: RawLesson) =>
+    lessons.filter(
+      (m) =>
+        m.lessonType === l.lessonType &&
+        m.classNo === l.classNo &&
+        own.some((stored) => includesMeeting(stored, m)),
+    ).length;
+  return withClasses(
+    metaData,
+    moduleCode,
+    withModule(
       [],
       moduleCode,
       lessons.toSorted((a, b) => taught(b) - taught(a)),
-      colour,
-    );
-  }
-  // Nothing on NUSMods to go by, so leave the module as it was
-  if (changed.length === 0) return [...metaData];
-  const at = metaData.findIndex((m) => m.moduleCode === moduleCode);
-  return withoutModule(metaData, moduleCode).toSpliced(at, 0, ...changed);
+      own[0].colour,
+    ),
+  );
 }
 
-/** Adds or drops one meeting of a module being taught. The last one stays, or the module would vanish. */
+/** Adds or drops one meeting of a module being taught, or null if that would leave it with none. */
 export function withTaughtMeeting(
   metaData: readonly TimetableModule[],
   moduleCode: string,
   lessons: readonly RawLesson[],
-  lesson: Pick<RawLesson, "lessonType" | "classNo"> & { slot: string },
-): TimetableModule[] {
-  // Older links name whole classes; split them up so one meeting can go
-  const meetings = withTeaching(metaData, moduleCode, lessons, true);
-  const same = (m: TimetableModule) =>
-    m.moduleCode === moduleCode &&
-    m.lessonType === lesson.lessonType &&
-    m.lessonNo === lesson.classNo &&
-    m.slot === lesson.slot;
-  if (!meetings.some(same)) {
-    return [
-      ...meetings,
-      {
-        moduleCode,
-        lessonType: lesson.lessonType,
-        lessonNo: lesson.classNo,
-        colour: meetings.find((m) => m.moduleCode === moduleCode)?.colour ?? "",
-        isTa: true,
-        slot: lesson.slot,
-      },
-    ];
-  }
-  const left = meetings.filter((m) => !same(m));
-  return left.some((m) => m.moduleCode === moduleCode) ? left : meetings;
+  meeting: Pick<TimetableModule, "lessonType" | "lessonNo"> & { slot: string },
+): TimetableModule[] | null {
+  const own = metaData.filter((m) => m.moduleCode === moduleCode);
+  const meetings = asMeetings(own, lessons);
+  const others = meetings.filter(
+    (m) =>
+      m.lessonType !== meeting.lessonType ||
+      m.lessonNo !== meeting.lessonNo ||
+      m.slot !== meeting.slot,
+  );
+  if (others.length === 0) return null;
+  return withClasses(
+    metaData,
+    moduleCode,
+    others.length < meetings.length
+      ? others
+      : [
+          ...meetings,
+          {
+            moduleCode,
+            lessonType: meeting.lessonType,
+            lessonNo: meeting.lessonNo,
+            slot: meeting.slot,
+            isTa: true,
+            colour: own[0]?.colour ?? "",
+          },
+        ],
+  );
 }
 
 /**
