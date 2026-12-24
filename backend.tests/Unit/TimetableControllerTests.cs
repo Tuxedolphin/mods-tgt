@@ -20,7 +20,7 @@ public class TimetableControllerTests
     {
         var userId = Guid.NewGuid();
         var service = Substitute.For<ITimetableService>();
-        var expected = new List<SharedTimetableSummaryResponse>
+        var expected = new List<TimetableOverviewResponse>
         {
             new()
             {
@@ -37,6 +37,7 @@ public class TimetableControllerTests
                     null,
                     null
                 ),
+                Timetables = [],
             },
         };
         service.GetSharedTimetablesAsync(userId).Returns(expected);

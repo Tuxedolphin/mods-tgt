@@ -12,6 +12,7 @@ import {
   SHARED_LESSON_COLOUR,
   visibleDays,
   visibleHours,
+  withDistinctColours,
 } from "./week";
 
 function slot(
@@ -428,5 +429,32 @@ describe("classes that meet several times a week", () => {
     const loaded = new Map([["CS2103T", cs2103t]]);
     expect(unlistedClasses(g01, loaded)).toEqual([]);
     expect(unlistedClasses(moved, loaded)).toEqual(["CS2103T lecture"]);
+  });
+});
+
+describe("withDistinctColours", () => {
+  const colours = (...favourites: (string | null)[]) =>
+    withDistinctColours(
+      favourites.map(
+        (colour) =>
+          ({ profile: { colour } }) as unknown as TimetableDetailedResponse,
+      ),
+    ).map((t) => t.profile.colour);
+
+  it("leaves people with different favourites alone", () => {
+    expect(colours("bg-pink-400", "bg-sky-400")).toEqual([
+      "bg-pink-400",
+      "bg-sky-400",
+    ]);
+  });
+
+  it("lends a colour nobody has chosen to whoever comes second", () => {
+    const [first, second, third] = colours(
+      "bg-pink-400",
+      "bg-pink-400",
+      "bg-sky-400",
+    );
+    expect([first, third]).toEqual(["bg-pink-400", "bg-sky-400"]);
+    expect([first, third]).not.toContain(second);
   });
 });

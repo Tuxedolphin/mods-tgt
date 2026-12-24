@@ -5,7 +5,9 @@
   import ModTogetherHero from "#lib/components/LoginPage/ModTogetherHero.svelte";
   import type { Profile } from "#lib/types/db_raw_types.js";
   import { get_user_info, save_profile } from "#lib/utils/db_operations.js";
-  import { default_colour_fallback } from "#lib/utils/formatting_utils.js";
+  import { startingColour } from "#lib/utils/formatting_utils.js";
+  import { takeReturnPath } from "#lib/utils/redirect.js";
+  import PersonBlob from "#lib/components/Profile/PersonBlob.svelte";
   import HandleField from "#lib/components/Profile/HandleField.svelte";
   import ColourPicker from "#lib/components/Profile/ColourPicker.svelte";
   import { daisy_ui_themes } from "#lib/utils/frontend_utils.js";
@@ -38,7 +40,7 @@
       current_user_info = user_info.value;
 
       if (!current_user_info.colour) {
-        current_user_info.colour = default_colour_fallback;
+        current_user_info.colour = startingColour(current_user_info.userId);
       }
 
       const theme = current_user_info.defaultTheme;
@@ -74,7 +76,7 @@
       );
     }
 
-    goto(resolve("/(app)/home"));
+    goto(takeReturnPath() ?? resolve("/(app)/home"));
   }
 
   let handle_invalid = $state(false);
@@ -83,7 +85,13 @@
 
 <svelte:head><title>Welcome · Mods Together</title></svelte:head>
 
-<ModTogetherHero attempt_redirect={false}>
+{#snippet you()}
+  {#if current_user_info.userId}
+    <PersonBlob profile={current_user_info} detailed class="size-36" />
+  {/if}
+{/snippet}
+
+<ModTogetherHero attempt_redirect={false} art={you}>
   <RequireSession>
     {#if welcome_back}
       <h1 class="font-semibold">

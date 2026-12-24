@@ -12,11 +12,6 @@ public record TimetableSummaryResponse
     public required DateTime CreatedAt { get; init; }
 }
 
-public record SharedTimetableSummaryResponse : TimetableSummaryResponse
-{
-    public required ProfileResponse Profile { get; init; }
-}
-
 public record TimetableResponse : TimetableSummaryResponse
 {
     public required List<TimetableModule> MetaData { get; init; }
@@ -25,6 +20,15 @@ public record TimetableResponse : TimetableSummaryResponse
 public record TimetableDetailedResponse : TimetableResponse
 {
     public required ProfileResponse Profile { get; init; }
+}
+
+/// <summary>A main timetable in a list, with everyone's classes in it so it can be drawn small.</summary>
+public record TimetableOverviewResponse : TimetableSummaryResponse
+{
+    public required ProfileResponse Profile { get; init; }
+
+    /// <summary>The main timetable first, then the copies other people made in its room.</summary>
+    public required List<TimetableDetailedResponse> Timetables { get; init; }
 }
 
 public record CreateTimetableRequest

@@ -1,10 +1,12 @@
 <script lang="ts">
   import SearchBar from "#lib/components/SearchBar.svelte";
+  import Clashes from "./Clashes.svelte";
   import ModuleTotals from "./ModuleTotals.svelte";
   import SelectedModuleList from "./SelectedModuleList.svelte";
   import { currentlySelectedMods } from "#lib/shared/shared.svelte.js";
   import ImportFromNusModsButton from "#lib/components/Buttons/ImportFromNusModsButton.svelte";
   import AddFromOtherTimetablesButton from "#lib/components/Buttons/AddFromOtherTimetablesButton.svelte";
+  import type { LessonKey } from "#lib/types/db_raw_types.js";
   import { getRoomView } from "#lib/timetable/room_context.js";
 
   interface ModsSelectionComponentProps {
@@ -13,6 +15,8 @@
     timetable_id: string | undefined;
     timetable_name: string;
     user_favourite_color: string;
+    /** Classes the viewer skips, which can't clash. */
+    skipped: readonly LessonKey[];
   }
 
   let {
@@ -21,6 +25,7 @@
     timetable_id,
     timetable_name,
     user_favourite_color,
+    skipped,
   }: ModsSelectionComponentProps = $props();
 
   const metaData = $derived(
@@ -51,6 +56,7 @@
   {/if}
 
   {#if metaData.length > 0}
+    <Clashes {metaData} {acadYear} {semester} {skipped} />
     <SelectedModuleList {timetable_name} {acadYear} {timetable_id} />
   {:else}
     <p class="my-2 text-center text-sm text-base-content/80">No modules yet.</p>

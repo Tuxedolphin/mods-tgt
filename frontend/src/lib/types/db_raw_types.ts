@@ -48,8 +48,10 @@ export interface TimetableSummaryResponse {
   createdAt: string;
 }
 
-export interface SharedTimetableSummaryResponse extends TimetableSummaryResponse {
+/** A main timetable in a list, with everyone's classes in it: the main one first. */
+export interface TimetableOverviewResponse extends TimetableSummaryResponse {
   profile: Profile;
+  timetables: TimetableDetailedResponse[];
 }
 
 export interface TimetableResponse extends TimetableSummaryResponse {
@@ -100,6 +102,7 @@ export interface FitPreferences {
   fewerCampusDays: boolean;
   maxConsecutiveHours: number | null;
   pinned: LessonKey[];
+  /** Classes someone skips or watches later, which the search ignores. */
   recorded: LessonKey[];
 }
 

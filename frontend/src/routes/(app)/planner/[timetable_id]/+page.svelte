@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { CalendarClock, Sparkles, TriangleAlert, X } from "@lucide/svelte";
+  import { CalendarClock, Sparkles, TriangleAlert } from "@lucide/svelte";
   import { onDestroy, untrack } from "svelte";
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
@@ -15,6 +15,7 @@
   import { roomHub } from "#lib/stores/roomHub.js";
   import { notify } from "#lib/stores/toasts.js";
   import type {
+    LessonKey,
     KeptTime,
     LessonChange,
     RoomInformation,
@@ -32,9 +33,10 @@
   import ShareTimetableDialog from "./ShareTimetableDialog.svelte";
   import { canEditRoom } from "#lib/timetable/permissions.js";
   import { movedKey, withChanges } from "#lib/timetable/better_fit.js";
+  import { get_fit_preferences } from "#lib/utils/db_operations.js";
   import { setRoomView } from "#lib/timetable/room_context.js";
   import { hasClass } from "#lib/timetable/slots.js";
-  import { moduleColours } from "#lib/timetable/week.js";
+  import { moduleColours, withDistinctColours } from "#lib/timetable/week.js";
   import ModsSelectionComponent from "./ModsSelectionComponent.svelte";
   import BetterFitPanel from "./BetterFitPanel.svelte";
   import KeptTimesDialog from "./KeptTimesDialog.svelte";
@@ -42,6 +44,10 @@
   import CurrentlyViewingDocumentComponent from "./CurrentlyViewingDocumentComponent.svelte";
 
   let is_timetable_loaded = $state(false);
+  /** Decided on opening, so the page doesn't rearrange itself as the first module goes in. */
+  let startsEmpty = $state(false);
+  /** The viewer's classes that Better fit ignores, so they aren't warned about either. */
+  let skipped: LessonKey[] = $state([]);
   let profiles: RoomProfile[] = $state([]);
   let timetable_metadata: TimetableResponse = $state({
     academicYear: "",
@@ -51,6 +57,17 @@
     name: "",
     semester: 0,
   });
+  const roomColours = $derived(
+    new Map(
+      $currentlySelectedMods.map((t) => [t.profile.userId, t.profile.colour]),
+    ),
+  );
+  const people = $derived(
+    profiles.map((p) => ({
+      ...p,
+      colour: roomColours.get(p.userId) ?? p.colour,
+    })),
+  );
   let share_tt_dialog: HTMLDialogElement | undefined = $state();
   let currentTimetableDisplay = $derived(
     $currentlySelectedMods.filter(
@@ -122,7 +139,7 @@
   function showTimetables(timetables: TimetableDetailedResponse[]) {
     // The server sends the main timetable first; it gives the page its name and semester
     timetable_metadata = timetables[0];
-    $currentlySelectedMods = timetables;
+    $currentlySelectedMods = withDistinctColours(timetables);
     user_tt = timetables.find(
       (t) => t.profile.userId === $currentUserInformation.userId,
     );
@@ -138,6 +155,7 @@
     is_timetable_loaded = false;
     room_information = undefined;
     betterFit = "closed";
+    skipped = [];
     error = "";
     $currentWorkingTimetable.timetable_id = room_id;
 
@@ -170,7 +188,12 @@
       // A newer navigation may have replaced this room while it was joining
       if (room_id !== params.timetable_id) return;
       showRoom(room);
+      startsEmpty = !!user_tt && user_tt.metaData.length === 0;
       is_timetable_loaded = true;
+      const preferences = await get_fit_preferences(room_id);
+      if (room_id === params.timetable_id && preferences.isOk()) {
+        skipped = preferences.value?.recorded ?? [];
+      }
     } catch (e) {
       if (room_id === params.timetable_id) error = (e as Error).message;
     }
@@ -236,7 +259,7 @@
     </div>
     <!-- Profile View -->
     <div class="flex h-8 items-center gap-1">
-      <CurrentlyViewingDocumentComponent {profiles}
+      <CurrentlyViewingDocumentComponent profiles={people}
       ></CurrentlyViewingDocumentComponent>
       <button
         class="btn btn-primary"
@@ -244,12 +267,6 @@
       >
         Share
       </button>
-      <a
-        class="btn btn-circle btn-ghost"
-        href={resolve("/(app)/home")}
-        aria-label="Close and go back to your timetables"
-        title="Close"><X /></a
-      >
     </div>
   </div>
   <div class="flex flex-col py-1">
@@ -266,9 +283,9 @@
         />
       </div>
 
-      <!-- On a phone the panel goes above the timetable it changes -->
+      <!-- On a phone the panel goes above the timetable it changes or that has nothing in it yet -->
       <div
-        class="lg:w-[25%] lg:px-2 {betterFit === 'closed'
+        class="lg:w-[25%] lg:pl-4 {betterFit === 'closed' && !startsEmpty
           ? ''
           : 'max-lg:order-first max-lg:mb-4'}"
       >
@@ -279,6 +296,7 @@
               timetables={currentTimetableDisplay}
               showLatest={betterFit === "latest"}
               onpreview={(changes) => (preview = changes)}
+              onskip={(classes) => (skipped = classes)}
               onclose={() => (betterFit = "closed")}
             />
           {/key}
@@ -289,6 +307,7 @@
             acadYear={timetable_metadata.academicYear}
             semester={timetable_metadata.semester}
             timetable_id={user_tt?.id}
+            {skipped}
           ></ModsSelectionComponent>
         {/if}
       </div>
@@ -339,7 +358,7 @@
   <ShareTimetableDialog
     room_visibility={visibility}
     base_timetable_id={params.timetable_id}
-    {profiles}
+    profiles={people}
     {timetable_metadata}
     bind:share_tt_dialog
   ></ShareTimetableDialog>

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { tick, untrack } from "svelte";
   import { MediaQuery, SvelteSet } from "svelte/reactivity";
   import {
     chooseModState,
@@ -14,7 +14,7 @@
   import { notify } from "#lib/stores/toasts.js";
   import { layoutDay } from "#lib/timetable/layout.js";
   import { hasClass, slotOf } from "#lib/timetable/slots.js";
-  import { movedKey } from "#lib/timetable/better_fit.js";
+  import { applyChanges, movedKey } from "#lib/timetable/better_fit.js";
   import {
     keepFree,
     KEPT_KINDS,
@@ -26,7 +26,6 @@
   import {
     isTaught,
     saveModules,
-    withClass,
     withTaughtMeeting,
   } from "#lib/timetable/modules.js";
   import { getRoomView } from "#lib/timetable/room_context.js";
@@ -235,6 +234,8 @@
     })),
   );
   const lessonsOn = (day: number) => lessons.some((l) => l.day === day);
+  const choicesOn = (day: number) =>
+    lessons.some((l) => l.day === day && l.isChoice);
   const movesOn = (day: number) =>
     lessons.some((l) => l.day === day && isMoved(l));
 
@@ -275,6 +276,15 @@
       $chooseModState.moduleCode,
     ),
   );
+  const changing = $derived(
+    timetables.find((t) => t.id === $chooseModState.selectedTimetableId),
+  );
+  /** "Alex's " when it isn't the viewer's own timetable being changed. */
+  const whose = $derived(
+    changing && changing.profile.userId !== $currentUserInformation.userId
+      ? `${displayName(changing.profile)}'s `
+      : "",
+  );
   let chooser: { lesson: GridLesson; anchor: DOMRect } | null = $state(null);
   // Without a pointer to hover with, the chooser is what says where else a class meets
   const noHover = new MediaQuery("hover: none", false);
@@ -304,10 +314,26 @@
     !(teaching && lesson.isChoice) &&
     classIdsOf(lesson).some((c) => pointed!.classes.includes(c));
 
+  let grid: HTMLElement | undefined = $state();
   function stopChoosing() {
     if (!$chooseModState.lessonType) return;
+    const { selectedTimetableId, moduleCode, lessonType } = $chooseModState;
     $chooseModState = NO_CHOICE;
     pointed = null;
+    void returnFocus(`${selectedTimetableId}|${moduleCode}|${lessonType}`);
+  }
+
+  // The button just pressed is often gone, which would send the next Tab back to the top of the page
+  async function returnFocus(id: string) {
+    await tick();
+    if (document.activeElement && document.activeElement !== document.body)
+      return;
+    const block = [
+      ...(grid?.querySelectorAll<HTMLElement>("[data-lesson]") ?? []),
+    ].find((b) => b.dataset.lesson === id);
+    block?.focus({ preventScroll: true });
+    if (block?.matches(":focus-visible"))
+      block.scrollIntoView({ block: "nearest" });
   }
 
   function press(lesson: GridLesson, block: HTMLElement) {
@@ -334,10 +360,25 @@
     const id = $chooseModState.selectedTimetableId;
     const { lessonType } = lesson;
     if (!teaching) {
+      const userId = changing?.profile.userId;
+      const from = changing?.metaData.find(
+        (m) => m.moduleCode === moduleCode && m.lessonType === lessonType,
+      )?.lessonNo;
+      const message = `Moved ${whose || "your "}${moduleCode} ${lessonType.toLowerCase()} to ${classNo}.`;
       stopChoosing();
-      if (selected) return;
-      await saveModules(id, timetable_name, (metaData) =>
-        withClass(metaData, moduleCode, lessonType, classNo),
+      if (selected || userId === undefined || from === undefined) return;
+      await applyChanges(
+        [
+          {
+            userId,
+            timetableId: id,
+            moduleCode,
+            lessonType,
+            from,
+            to: classNo,
+          },
+        ],
+        message,
       );
       return;
     }
@@ -393,10 +434,11 @@
     <div role="status" class="flex flex-1 items-center gap-2">
       <span>
         {#if teaching}
-          Pick the {$chooseModState.moduleCode} classes to teach from the faded ones.
-          Click one again to drop it.
+          Pick {whose || "the "}{$chooseModState.moduleCode} classes to teach from
+          the faded ones. Click one again to drop it.
         {:else}
-          Choose a new {$chooseModState.moduleCode}
+          Choose {whose ? `${whose}new` : "a new"}
+          {$chooseModState.moduleCode}
           {$chooseModState.lessonType.toLowerCase()} from the faded classes{phone.current
             ? ""
             : ", or press Esc"}.
@@ -456,8 +498,17 @@
     options={Array.from({ length: dayCount }, (_, day) => ({
       value: day,
       label: dayName(day),
-      marked: moved ? movesOn(day) : lessonsOn(day),
+      marked: moved
+        ? movesOn(day)
+        : $chooseModState.lessonType
+          ? choicesOn(day)
+          : lessonsOn(day),
     }))}
+    markedMeans={moved
+      ? "classes move"
+      : $chooseModState.lessonType
+        ? "has classes to pick"
+        : "has classes"}
     value={phoneDay}
     onchange={(day) => (chosenDay = day)}
   />
@@ -470,6 +521,7 @@
 {:else}
   <div class="overflow-x-auto overscroll-x-contain">
     <div
+      bind:this={grid}
       class="grid text-xs"
       style:grid-template-columns="2.5rem {dayColumns.join(' ')}"
     >
@@ -506,9 +558,10 @@
             ? gap
             : undefined}
         <!-- Clicking empty space cancels a lesson change; Esc does the same from the keyboard -->
-        <!-- svelte-ignore a11y_click_events_have_key_events -->
-        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
         <div
+          role="group"
+          aria-label={WEEKDAYS[day]}
           class="relative border-l border-base-300 {column === days.length - 1
             ? 'border-r'
             : ''} border-b"
@@ -563,9 +616,14 @@
             >
               <BlobHuddle
                 profiles={visibleTimetables.map((t) => t.profile)}
-                size={1.5}
+                size={2}
               />
-              Lunch together?
+              <span
+                class="rounded-box bg-base-100 px-2 leading-tight group-hover/lunch:bg-base-200 lg:text-sm"
+                >Lunch together<span class="sr-only">
+                  on {WEEKDAYS[day]}</span
+                >?</span
+              >
             </svelte:element>
           {/if}
           {#each placements as placement (placement.item.key)}

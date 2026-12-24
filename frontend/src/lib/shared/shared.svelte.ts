@@ -3,6 +3,7 @@ import { SYSTEM_THEME } from "#lib/theme/theme.svelte.js";
 import { goto } from "$app/navigation";
 import { resolve } from "$app/paths";
 import { persisted } from "svelte-persisted-store";
+import { forgetReturnPath } from "#lib/utils/redirect.js";
 import type {
   Profile,
   TimetableDetailedResponse,
@@ -66,13 +67,13 @@ export function clearUserData() {
   currentlySelectedMods.reset();
 }
 
-/** Forgets the user and opens the login page with a notice. */
 /** Signs out locally and opens the login page, which brings the user back here afterwards. */
 export async function sendToLogin(
   message: string,
   { returnHere = true }: { returnHere?: boolean } = {},
 ) {
   clearUserData();
+  if (!returnHere) forgetReturnPath();
   const here = window.location.pathname + window.location.search;
   const next = returnHere ? `?next=${encodeURIComponent(here)}` : "";
   await goto(

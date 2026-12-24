@@ -70,22 +70,8 @@ public class TimetableService(
             : timetable.ToResponse();
     }
 
-    public async Task<List<TimetableSummaryResponse>> GetTimetablesAsync(Guid userId)
-    {
-        return await _context
-            .Timetables.AsNoTracking()
-            .Where(t => t.UserId == userId && t.Id == t.RoomId)
-            .OrderBy(t => t.CreatedAt)
-            .Select(t => new TimetableSummaryResponse
-            {
-                Id = t.Id,
-                Name = t.Name,
-                Semester = t.Semester,
-                AcademicYear = t.AcademicYear,
-                CreatedAt = t.CreatedAt,
-            })
-            .ToListAsync();
-    }
+    public Task<List<TimetableOverviewResponse>> GetTimetablesAsync(Guid userId) =>
+        GetOverviewsAsync(_context.Timetables.Where(t => t.UserId == userId && t.Id == t.RoomId));
 
     public async Task<Guid?> UpdateTimetableAsync(
         Guid id,
@@ -137,39 +123,70 @@ public class TimetableService(
         await transaction.CommitAsync();
     }
 
-    public async Task<List<SharedTimetableSummaryResponse>> GetSharedTimetablesAsync(Guid userId)
-    {
-        var timetables = await _context
-            .Timetables.AsNoTracking()
-            .Where(t =>
+    public Task<List<TimetableOverviewResponse>> GetSharedTimetablesAsync(Guid userId) =>
+        GetOverviewsAsync(
+            _context.Timetables.Where(t =>
                 t.RoomId == t.Id
                 && _context.RoomMembers.Any(r => r.UserId == userId && r.RoomId == t.RoomId)
             )
+        );
+
+    private async Task<List<TimetableOverviewResponse>> GetOverviewsAsync(
+        IQueryable<Timetable> mainTimetables
+    )
+    {
+        var roomIds = await mainTimetables.Select(t => t.RoomId).ToListAsync();
+
+        // Edits stay with an open room until someone leaves it. The rooms are read before the
+        // database, so one that closes in between has already been saved there
+        var openRooms = new Dictionary<Guid, IReadOnlyCollection<RoomTimetable>>();
+        foreach (var roomId in roomIds)
+            if (_roomTracker.TryGetTimetablesInRoom(roomId, out var open))
+                openRooms[roomId] = open;
+
+        var saved = await _context
+            .Timetables.AsNoTracking()
+            .Where(t => roomIds.Contains(t.RoomId))
             .ToListAsync();
+        var byRoom = saved
+            .Where(t => !openRooms.ContainsKey(t.RoomId))
+            .Select(t => t.ToRoomTimetable())
+            .Concat(openRooms.Values.SelectMany(open => open))
+            .OrderBy(t => t.CreatedAt)
+            .ToLookup(t => t.RoomId);
 
-        var ownerIds = timetables
-            .Where(t => t.UserId is not null)
-            .Select(t => t.UserId!.Value)
-            .Distinct()
-            .ToList();
-
+        var userIds = byRoom.SelectMany(room => room).Select(t => t.UserId).OfType<Guid>().Distinct().ToList();
         var profilesById = await _context
             .Profiles.AsNoTracking()
-            .Where(p => ownerIds.Contains(p.Id))
+            .Where(p => userIds.Contains(p.Id))
             .ToDictionaryAsync(p => p.Id);
+        ProfileResponse ProfileOf(RoomTimetable t) =>
+            t.UserId is { } id && profilesById.TryGetValue(id, out var profile)
+                ? _profileResponseMapper.ToResponse(profile)
+                : ProfileResponse.DeletedUser;
 
-        return timetables.ConvertAll(t => new SharedTimetableSummaryResponse
-        {
-            Id = t.Id,
-            Name = t.Name,
-            Semester = t.Semester,
-            AcademicYear = t.AcademicYear,
-            CreatedAt = t.CreatedAt,
-            Profile =
-                t.UserId is { } ownerId && profilesById.TryGetValue(ownerId, out var profile)
-                    ? _profileResponseMapper.ToResponse(profile)
-                    : ProfileResponse.DeletedUser,
-        });
+        return
+        [
+            .. byRoom
+                .SelectMany(room => room)
+                .Where(t => t.Id == t.RoomId)
+                .OrderBy(t => t.CreatedAt)
+                .Select(main => new TimetableOverviewResponse
+                {
+                    Id = main.Id,
+                    Name = main.Name,
+                    Semester = main.Semester,
+                    AcademicYear = main.AcademicYear,
+                    CreatedAt = main.CreatedAt,
+                    Profile = ProfileOf(main),
+                    Timetables =
+                    [
+                        .. byRoom[main.RoomId]
+                            .OrderByDescending(t => t.Id == main.Id)
+                            .Select(t => t.ToDetailedResponse(ProfileOf(t))),
+                    ],
+                }),
+        ];
     }
 
     private async Task<Timetable> FindOwnedAsync(Guid timetableId, Guid userId) =>

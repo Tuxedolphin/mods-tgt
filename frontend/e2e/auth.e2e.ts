@@ -1,5 +1,12 @@
 import { API_URL } from "../playwright.config";
-import { expect, logIn, PASSWORD, state, test } from "./support";
+import {
+  confirmationLink,
+  expect,
+  logIn,
+  PASSWORD,
+  state,
+  test,
+} from "./support";
 
 test("asks you to log in, as a notice rather than an error", async ({
   page,
@@ -19,6 +26,35 @@ test("logging in from a shared link opens that timetable", async ({ page }) => {
   await page.getByLabel("Email").fill(state().owner.email);
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByLabel("Password").press("Enter");
+  await expect(page).toHaveURL(new RegExp(`/planner/${state().sharedId}$`));
+});
+
+test("a shared link still opens after signing up from it", async ({ page }) => {
+  await page.goto(`/planner/${state().sharedId}`);
+  await expect(
+    page.getByText("Log in or create an account to open that timetable."),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Create an account" }).click();
+  await page.waitForLoadState("networkidle");
+
+  const email = `newcomer-${Date.now()}@example.com`;
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
+  await page.getByLabel("Confirm password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Register" }).click();
+  await expect(page.getByText("Thanks for registering!")).toBeVisible();
+
+  await page.goto(await confirmationLink(email), { waitUntil: "networkidle" });
+  await expect(page.getByText("Email confirmed!")).toBeVisible();
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByLabel("Password").press("Enter");
+  await expect(page).toHaveURL(/\/welcome$/);
+  await page.getByLabel("Your name").fill("Newcomer");
+  await page
+    .getByRole("textbox", { name: "Your handle" })
+    .fill(`new${Date.now() % 1000000}`);
+  await page.getByRole("button", { name: "Save and continue" }).click();
   await expect(page).toHaveURL(new RegExp(`/planner/${state().sharedId}$`));
 });
 

@@ -5,7 +5,7 @@ import { MediaQuery } from "svelte/reactivity";
 /** Stored as a profile's theme to follow the device's light or dark setting. */
 export const SYSTEM_THEME = "system";
 export const DEFAULT_THEME = "modstgt";
-const DARK_THEME = "modstgt-night";
+export const DARK_THEME = "modstgt-night";
 
 /** The app's own themes, by the names people see. */
 export const OWN_THEMES = [

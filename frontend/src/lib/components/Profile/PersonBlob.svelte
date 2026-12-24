@@ -1,16 +1,22 @@
 <script lang="ts">
   import type { SVGAttributes } from "svelte/elements";
   import type { Profile } from "#lib/types/db_raw_types.js";
-  import { cssColour, initialOf } from "#lib/utils/formatting_utils.js";
+  import { cssColour, initialOf, seedOf } from "#lib/utils/formatting_utils.js";
 
   interface PersonBlobProps extends SVGAttributes<SVGSVGElement> {
     profile: Pick<Profile, "userId" | "username" | "handle" | "colour">;
     /** Dozing and colourless, for someone hidden from the grid. */
     asleep?: boolean;
+    /** Adds the shine and blush marks the drawn characters have, which need some size to read. */
+    detailed?: boolean;
+    /** Left off where something covers the lower half. */
+    initial?: boolean;
   }
   let {
     profile,
     asleep = false,
+    detailed = false,
+    initial = true,
     class: className = "",
     ...rest
   }: PersonBlobProps = $props();
@@ -21,6 +27,12 @@
     "M16 2.5C9 2.5 5 8 3.6 15C2 24 5 30.5 16 30.5S30 24 28.4 15C27 8 23 2.5 16 2.5Z",
     "M14 2C8.6 2 7 6.5 6.6 11C6.2 15.5 2 18 2.2 23.5C2.4 28.8 8 30.5 16 30.5S30 28 29.6 22.5C29.2 17 25 15.5 23.2 10C21.6 5 19 2 14 2Z",
   ];
+  // Each follows its own body's shoulder
+  const SHINES = [
+    "M18.4 4.4Q20.6 5 21.6 7.2",
+    "M20 5Q23.4 6.4 25.1 9.4",
+    "M16.6 4.4Q19.4 5 20.6 7.6",
+  ];
   const MOUTHS = [
     "M13 13.2Q16 16 19 13.2",
     "M12.6 13Q14.3 15.4 16 13Q17.7 15.4 19.4 13",
@@ -29,9 +41,7 @@
   ];
 
   // Drawn from the account, so a person looks the same to everyone and everywhere
-  const seed = $derived(
-    [...profile.userId].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7),
-  );
+  const seed = $derived(seedOf(profile.userId));
   const body = $derived(BODIES[seed % BODIES.length]);
   const mouth = $derived(
     MOUTHS[Math.floor(seed / BODIES.length) % MOUTHS.length],
@@ -61,16 +71,26 @@
       <circle cx="9.9" cy="12.8" r="1.9" />
       <circle cx="22.1" cy="12.8" r="1.9" />
     </g>
+    {#if detailed}
+      <path d={SHINES[seed % SHINES.length]} class="stroke-shine" />
+      <path
+        d="M9.2 13.6L9.8 12.2M10.5 13.6L11.1 12.2M21 13.6L21.6 12.2M22.3 13.6L22.9 12.2"
+        class="stroke-blush"
+        stroke-width="0.7"
+      />
+    {/if}
     <path d={mouth} stroke-width="1.5" />
   {/if}
-  <text
-    x="16"
-    y="27.4"
-    text-anchor="middle"
-    font-size="11.5"
-    font-weight="700"
-    stroke="none"
-    fill="currentColor"
-    class="font-display">{initialOf(profile)}</text
-  >
+  {#if initial}
+    <text
+      x="16"
+      y="27.4"
+      text-anchor="middle"
+      font-size="11.5"
+      font-weight="700"
+      stroke="none"
+      fill="currentColor"
+      class="font-display">{initialOf(profile)}</text
+    >
+  {/if}
 </svg>

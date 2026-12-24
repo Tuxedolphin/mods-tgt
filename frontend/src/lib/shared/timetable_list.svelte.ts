@@ -1,6 +1,6 @@
 import { untrack } from "svelte";
 import type { Result } from "ts-results-es";
-import type { SharedTimetableSummaryResponse } from "#lib/types/db_raw_types.js";
+import type { TimetableOverviewResponse } from "#lib/types/db_raw_types.js";
 import { timetableListVersion } from "./shared.svelte";
 
 /**
@@ -9,10 +9,10 @@ import { timetableListVersion } from "./shared.svelte";
  * slower reply to an older load never replaces a newer one.
  */
 export function timetableList(
-  fetch: () => Promise<Result<SharedTimetableSummaryResponse[], string>>,
+  fetch: () => Promise<Result<TimetableOverviewResponse[], string>>,
 ) {
   const list = $state({
-    items: [] as SharedTimetableSummaryResponse[],
+    items: [] as TimetableOverviewResponse[],
     loaded: false,
     error: "",
   });

@@ -46,7 +46,7 @@ test("a class that meets several times is shown, and changed, as one", async ({
 }) => {
   await withTimetable(page, [cs2103t], async () => {
     await expect(block(page, "Lecture G01")).toHaveCount(4);
-    const tutorial = block(page, "Lecture G01 · 09:00–10:00");
+    const tutorial = block(page, "Lecture G01 · Wednesday 09:00–10:00");
     await expect(tutorial).toHaveAttribute("title", /also Mon 10:00–12:00/);
 
     // Pointing at one meeting lights up the other three
@@ -58,7 +58,7 @@ test("a class that meets several times is shown, and changed, as one", async ({
     await tutorial.click();
     await page.mouse.move(0, 0);
     await expect(block(page, "LT17")).toHaveCount(1);
-    const lab = block(page, "Lecture G05 · 08:00–10:00");
+    const lab = block(page, "Lecture G05 · Tuesday 08:00–10:00");
     await lab.hover();
     await expect(lit).toHaveCount(3);
 
@@ -105,9 +105,11 @@ test("a module can be taught, with any number of its classes", async ({
         .getByRole("status")
         .filter({ hasText: "Pick the CS2103T classes to teach" }),
     ).toBeVisible();
-    await block(page, "Lecture G05 · 12:00–13:00").click();
+    await block(page, "Lecture G05 · Thursday 12:00–13:00").click();
     await expect(taught).toHaveCount(5);
-    await taught.and(block(page, "Lecture G01 · 09:00–10:00")).click();
+    await taught
+      .and(block(page, "Lecture G01 · Wednesday 09:00–10:00"))
+      .click();
     await expect(taught).toHaveCount(4);
     await page.getByRole("button", { name: "Done" }).click();
 
@@ -121,7 +123,9 @@ test("a module can be taught, with any number of its classes", async ({
     // The classes picked come back if that was a slip
     await page.getByRole("button", { name: "Undo" }).click();
     await expect(taught).toHaveCount(4);
-    await expect(block(page, "Lecture G05 · 12:00–13:00")).toBeVisible();
+    await expect(
+      block(page, "Lecture G05 · Thursday 12:00–13:00"),
+    ).toBeVisible();
   });
 });
 
@@ -140,12 +144,12 @@ test("two classes taught together can be dropped one at a time", async ({
       await chooser.getByRole("button", { name: /^G05/ }).click();
       await expect(both).toHaveCount(0);
 
-      await block(page, "Lecture G01 · 10:00").click();
+      await block(page, "Lecture G01 · Monday 10:00").click();
       await chooser.getByRole("button", { name: /^G01/ }).click();
       await expect(
         page.getByText("This is the last CS2103T class"),
       ).toBeVisible();
-      await expect(block(page, "Lecture G01 · 10:00")).toHaveCount(1);
+      await expect(block(page, "Lecture G01 · Monday 10:00")).toHaveCount(1);
     },
   );
 });

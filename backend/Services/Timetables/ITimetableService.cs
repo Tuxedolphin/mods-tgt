@@ -15,10 +15,10 @@ namespace Backend.Services.Timetables;
 public interface ITimetableService
 {
     /// <summary>Gets the user's own (main) timetables.</summary>
-    Task<List<TimetableSummaryResponse>> GetTimetablesAsync(Guid userId);
+    Task<List<TimetableOverviewResponse>> GetTimetablesAsync(Guid userId);
 
     /// <summary>Gets main timetables of rooms the user has been added to.</summary>
-    Task<List<SharedTimetableSummaryResponse>> GetSharedTimetablesAsync(Guid userId);
+    Task<List<TimetableOverviewResponse>> GetSharedTimetablesAsync(Guid userId);
 
     /// <exception cref="Backend.Exceptions.NotFoundException">The user owns no such timetable.</exception>
     Task<TimetableResponse> GetTimetableByIdAsync(Guid timetableId, Guid userId);

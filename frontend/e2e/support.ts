@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { setTimeout as sleep } from "node:timers/promises";
 import { test as base, expect, type Page } from "@playwright/test";
 import { API_URL } from "../playwright.config";
 
@@ -35,6 +36,23 @@ async function useSavedNusmods(page: Page) {
       await route.fulfill({ status: 404, body: "Not in the e2e fixtures" });
     }
   });
+}
+
+const LOG_FILE = "e2e/.data/backend.log";
+
+/** The development backend logs emails instead of sending them; read the link from there. */
+export async function confirmationLink(email: string): Promise<string> {
+  for (let attempt = 0; attempt < 50; attempt++) {
+    const log = readFileSync(LOG_FILE, "utf8");
+    const at = log.lastIndexOf(email);
+    const match =
+      at === -1
+        ? null
+        : log.slice(at).match(/https?:\/\/\S+\/auth\/confirm-email\S+/);
+    if (match) return match[0];
+    await sleep(200);
+  }
+  throw new Error(`No confirmation email for ${email} in ${LOG_FILE}`);
 }
 
 /** Calls the backend directly, for setting up data. Throws on any non-2xx response. */

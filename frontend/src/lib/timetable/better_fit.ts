@@ -120,10 +120,11 @@ function moveBack(changes: readonly LessonChange[]) {
 
 /**
  * Makes the changes as ordinary edits, and offers to take back whatever was made. Resolves false
- * if the room refused any of them.
+ * if the room refused any of them. `message` replaces the usual count of classes moved.
  */
 export async function applyChanges(
   changes: readonly LessonChange[],
+  message?: string,
 ): Promise<boolean> {
   const moved = await move(changes);
   const complete = moved.length === changes.length;
@@ -132,7 +133,8 @@ export async function applyChanges(
       ? moved.length
       : `${moved.length} of ${changes.length}`;
     notify.info(
-      `Moved ${count} ${changes.length === 1 ? "class" : "classes"}.`,
+      message ??
+        `Moved ${count} ${changes.length === 1 ? "class" : "classes"}.`,
       { label: "Undo", run: () => moveBack(moved) },
     );
   }
