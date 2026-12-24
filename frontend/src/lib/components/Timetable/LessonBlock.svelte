@@ -23,6 +23,8 @@
     showOwner: boolean;
     /** Another meeting of the class being pointed at. */
     linked?: boolean;
+    /** Steps back while another class's meetings are being shown. */
+    faded?: boolean;
     onpress: (lesson: GridLesson, block: HTMLElement) => void;
     /** The pointer or focus came to this block, or left it. */
     onpoint: (lesson: GridLesson | null) => void;
@@ -37,6 +39,7 @@
     canEdit,
     showOwner,
     linked = false,
+    faded = false,
     onpress,
     onpoint,
     runsInto = [],
@@ -110,9 +113,9 @@
 
 <button
   type="button"
-  class="group @container absolute rounded-lg p-px text-left focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-base-content disabled:cursor-default {linked
-    ? 'z-5'
-    : ''}"
+  class="group @container absolute rounded-lg p-px text-left focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-base-content disabled:cursor-default {faded
+    ? 'opacity-35 transition-opacity delay-100'
+    : 'transition-opacity'}"
   style:top="{top}%"
   style:height="{height}%"
   style:left="{left}%"
@@ -131,9 +134,7 @@
   <div
     class="relative isolate flex h-full w-full flex-col overflow-hidden rounded-lg border-[1.5px] border-ink px-1 py-0.5 leading-tight text-ink {moved
       ? 'inset-ring-2 inset-ring-ink'
-      : ''} {linked ? 'ring-3 ring-base-content' : ''} {lesson.isChoice
-      ? 'border-dashed bg-white'
-      : lesson.colour}"
+      : ''} {lesson.isChoice ? 'border-dashed bg-white' : lesson.colour}"
   >
     {#if lesson.isChoice}
       <span

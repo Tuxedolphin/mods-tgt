@@ -289,8 +289,8 @@
   // Without a pointer to hover with, the chooser is what says where else a class meets
   const noHover = new MediaQuery("hover: none", false);
 
-  // A class can meet several times a week, so pointing at one meeting lights up the rest. A block
-  // standing for many classes would light up nearly everything, which says nothing
+  // A class can meet several times a week, so pointing at one meeting fades all but the rest of them.
+  // A block standing for many classes would leave nearly everything lit, which says nothing
   const MAX_LINKED_CLASSES = 3;
   let pointed: { key: string; classes: string[] } | null = $state(null);
   function pointAt(
@@ -313,6 +313,11 @@
     pointed.key !== lesson.key &&
     !(teaching && lesson.isChoice) &&
     classIdsOf(lesson).some((c) => pointed!.classes.includes(c));
+  const showingLinked = $derived(
+    days.some((d) => d.placements.some((p) => isLinked(p.item))),
+  );
+  const isFaded = (lesson: GridLesson) =>
+    showingLinked && pointed?.key !== lesson.key && !isLinked(lesson);
 
   let grid: HTMLElement | undefined = $state();
   function stopChoosing() {
@@ -637,6 +642,7 @@
               moved={isMoved(placement.item)}
               showOwner={sharedView}
               linked={isLinked(placement.item)}
+              faded={isFaded(placement.item)}
               onpress={press}
               onpoint={pointAt}
             />
