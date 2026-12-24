@@ -1,23 +1,14 @@
 <script lang="ts">
-  import {
-    Calendar1,
-    House,
-    Settings2,
-    Share2,
-    UserRound,
-  } from "@lucide/svelte";
+  import { Calendar1, House, Share2 } from "@lucide/svelte";
   import mods_tgt_header from "#lib/assets/mods_tgt_header.png?enhanced";
   import type { Snippet } from "svelte";
-  import NavItemLargeScreen from "./NavItemLargeScreen.svelte";
-  import UserAvatar from "./UserAvatar.svelte";
+  import AccountMenu from "./AccountMenu.svelte";
+  import NavTab from "./NavTab.svelte";
 
   let { children }: { children: Snippet } = $props();
 
   import { resolve } from "$app/paths";
-  import {
-    currentUserInformation,
-    currentWorkingTimetable,
-  } from "#lib/shared/shared.svelte.js";
+  import { currentWorkingTimetable } from "#lib/shared/shared.svelte.js";
   import type { NavigationItemProp } from "#lib/types/internal.js";
   import {
     PUBLIC_VERSION_NUMBER,
@@ -46,59 +37,37 @@
       short: "Shared",
       path: resolve("/(app)/shared"),
     },
-    { icon: UserRound, title: "Profile", path: resolve("/(app)/me") },
-    { icon: Settings2, title: "Settings", path: resolve("/(app)/settings") },
   ]);
 </script>
 
 <div class="flex min-h-screen flex-col">
-  <div class="grow-0 bg-base-200 px-4 shadow-sm">
-    <div class="container mx-auto flex justify-between">
-      <div class="flex items-center">
-        <a href={resolve("/(app)/home")} aria-label="Mods Together home">
-          <enhanced:img
-            class="aspect-5/2 h-14 w-auto align-middle"
-            src={mods_tgt_header}
-            alt=""
-          />
-        </a>
-      </div>
-
-      <div class="flex items-center gap-1">
-        <p class="hidden sm:block">@{$currentUserInformation.handle}</p>
-        <UserAvatar></UserAvatar>
-      </div>
-    </div>
-
-    <div>
+  <header class="border-b-[1.5px] border-base-content/80 bg-base-200 px-4">
+    <!-- One row on wide screens; on a phone the tabs drop to a row of their own -->
+    <div class="container mx-auto flex items-end gap-x-8 max-md:flex-wrap">
+      <a href={resolve("/(app)/home")} aria-label="Mods Together home">
+        <enhanced:img
+          class="aspect-5/2 h-14 w-auto"
+          src={mods_tgt_header}
+          alt=""
+        />
+      </a>
       <nav
         aria-label="Main"
-        class="flex w-full items-center justify-between pt-1 md:hidden"
+        class="flex max-md:order-last max-md:w-full md:gap-1"
       >
         {#each navigation_items as item (item.title)}
-          <NavItemLargeScreen information={item}></NavItemLargeScreen>
+          <NavTab {item} />
         {/each}
       </nav>
+      <div class="ml-auto self-center"><AccountMenu /></div>
     </div>
-  </div>
+  </header>
 
   <!-- Padded outside the container like the header and footer, so all three share their edges -->
   <div class="grow px-4">
-    <div class="container mx-auto">
-      <div class="flex md:gap-4 lg:gap-8">
-        <nav
-          aria-label="Main"
-          class="mt-5 hidden shrink-0 flex-col gap-1 md:flex md:w-16 lg:w-48"
-        >
-          {#each navigation_items as item (item.title)}
-            <NavItemLargeScreen information={item}></NavItemLargeScreen>
-          {/each}
-        </nav>
-        <main class="w-full min-w-0 pt-4 md:pt-6">
-          {@render children()}
-        </main>
-      </div>
-    </div>
+    <main class="container mx-auto pt-4 md:pt-6">
+      {@render children()}
+    </main>
   </div>
 
   <footer class="mt-12 bg-base-200 px-4 py-4 text-sm">
