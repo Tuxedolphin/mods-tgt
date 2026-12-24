@@ -82,7 +82,7 @@
 
 <svg viewBox="0 0 {WIDTH} 132" class="w-full" aria-hidden="true">
   <g class="transition-transform motion-safe:group-hover:-translate-y-1">
-    {#each holders as profile, i (profile.userId)}
+    {#each holders as profile, i (i)}
       <PersonBlob
         {profile}
         detailed
@@ -111,7 +111,7 @@
       stroke-width="1"
       stroke-opacity="0.25"
     />
-    {#each holders as profile, i (profile.userId)}
+    {#each holders as profile, i (i)}
       {#each [9, BLOB - 9] as reach (reach)}
         {@const x = blobX(i) + reach}
         <ellipse

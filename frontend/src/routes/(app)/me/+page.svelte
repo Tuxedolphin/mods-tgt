@@ -122,7 +122,10 @@
 <div class="relative w-fit">
   <UserAvatarComponent
     size={128}
-    user_info={current_user_info ?? $currentUserInformation}
+    user_info={{
+      ...(current_user_info ?? $currentUserInformation),
+      avatarUrl: $currentUserInformation.avatarUrl,
+    }}
   />
   <button
     type="button"

@@ -322,7 +322,8 @@ const dayOf = (lesson: RawLesson) =>
   WEEKDAYS.indexOf(lesson.day as (typeof WEEKDAYS)[number]);
 
 // NUSMods gives online classes a placeholder such as E-Learn_C, which says nothing about who meets
-const isRoom = (venue: string) => venue !== "" && !venue.startsWith("E-");
+export const isRoom = (venue: string) =>
+  venue !== "" && !venue.startsWith("E-");
 
 /** The same class at other times. */
 const otherMeetings = (lessons: readonly RawLesson[], lesson: RawLesson) =>

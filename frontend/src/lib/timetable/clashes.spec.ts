@@ -98,6 +98,28 @@ describe("clashesIn", () => {
     ).toHaveLength(1);
   });
 
+  it("lets a TA teach two classes held together, but not in two rooms", () => {
+    const teaching = ["1", "2"].map((lessonNo) =>
+      taking("AA1000", { lessonNo, isTa: true }),
+    );
+    const inRooms = (first: string, second: string) =>
+      clashesIn(
+        teaching,
+        new Map([
+          [
+            "AA1000",
+            module([
+              lesson("Friday", "1600", "1800", { venue: first }),
+              lesson("Friday", "1600", "1800", { classNo: "2", venue: second }),
+            ]),
+          ],
+        ]),
+        1,
+      );
+    expect(inRooms("LT1", "LT1")).toEqual([]);
+    expect(inRooms("LT1", "LT2")).toHaveLength(1);
+  });
+
   it("finds exams that overlap, in Singapore time, except for a module being taught", () => {
     const a = module([], "2027-05-03T06:00:00.000Z");
     const b = module([], "2027-05-03T07:00:00.000Z");

@@ -135,28 +135,42 @@ public class TimetableService(
         IQueryable<Timetable> mainTimetables
     )
     {
-        var roomIds = mainTimetables.Select(t => t.RoomId);
-        var timetables = await _context
+        var roomIds = await mainTimetables.Select(t => t.RoomId).ToListAsync();
+
+        // Edits stay with an open room until someone leaves it. The rooms are read before the
+        // database, so one that closes in between has already been saved there
+        var openRooms = new Dictionary<Guid, IReadOnlyCollection<RoomTimetable>>();
+        foreach (var roomId in roomIds)
+            if (_roomTracker.TryGetTimetablesInRoom(roomId, out var open))
+                openRooms[roomId] = open;
+
+        var saved = await _context
             .Timetables.AsNoTracking()
             .Where(t => roomIds.Contains(t.RoomId))
-            .OrderBy(t => t.CreatedAt)
             .ToListAsync();
+        var byRoom = saved
+            .Where(t => !openRooms.ContainsKey(t.RoomId))
+            .Select(t => t.ToRoomTimetable())
+            .Concat(openRooms.Values.SelectMany(open => open))
+            .OrderBy(t => t.CreatedAt)
+            .ToLookup(t => t.RoomId);
 
-        var userIds = timetables.Select(t => t.UserId).OfType<Guid>().Distinct().ToList();
+        var userIds = byRoom.SelectMany(room => room).Select(t => t.UserId).OfType<Guid>().Distinct().ToList();
         var profilesById = await _context
             .Profiles.AsNoTracking()
             .Where(p => userIds.Contains(p.Id))
             .ToDictionaryAsync(p => p.Id);
-        ProfileResponse ProfileOf(Timetable t) =>
+        ProfileResponse ProfileOf(RoomTimetable t) =>
             t.UserId is { } id && profilesById.TryGetValue(id, out var profile)
                 ? _profileResponseMapper.ToResponse(profile)
                 : ProfileResponse.DeletedUser;
 
-        var byRoom = timetables.ToLookup(t => t.RoomId);
         return
         [
-            .. timetables
+            .. byRoom
+                .SelectMany(room => room)
                 .Where(t => t.Id == t.RoomId)
+                .OrderBy(t => t.CreatedAt)
                 .Select(main => new TimetableOverviewResponse
                 {
                     Id = main.Id,
@@ -169,7 +183,7 @@ public class TimetableService(
                     [
                         .. byRoom[main.RoomId]
                             .OrderByDescending(t => t.Id == main.Id)
-                            .Select(t => t.ToRoomTimetable().ToDetailedResponse(ProfileOf(t))),
+                            .Select(t => t.ToDetailedResponse(ProfileOf(t))),
                     ],
                 }),
         ];

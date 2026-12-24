@@ -30,27 +30,39 @@
 
   onMount(async () => {
     const loaded = await get_user_info();
-    if (loaded.isOk()) profile = loaded.value;
-    else notify.error(loaded.error);
+    if (loaded.isOk()) {
+      profile = loaded.value;
+      savedTheme = profile.defaultTheme;
+    } else notify.error(loaded.error);
   });
 
-  let latest = 0;
-  /** Changes at once and saves behind it; the root layout applies whatever theme the profile holds. */
+  /** What the server has, to go back to if a change isn't saved. */
+  let savedTheme: Profile["defaultTheme"] = null;
+  let saving = false;
+
+  function show(theme: Profile["defaultTheme"]) {
+    profile!.defaultTheme = theme;
+    $currentUserInformation.defaultTheme = theme;
+  }
+
+  /** Changes at once and saves behind it, one request at a time so the last choice is what's kept. */
   async function choose(theme: string) {
     if (!profile || !theme || theme === profile.defaultTheme) return;
-    const before = profile.defaultTheme;
-    const request = ++latest;
-    profile.defaultTheme = theme;
-    $currentUserInformation.defaultTheme = theme;
-    const saved = await update_user_preferences($state.snapshot(profile));
-    if (request !== latest) return;
-    if (saved.isErr()) {
-      profile.defaultTheme = before;
-      $currentUserInformation.defaultTheme = before;
-      notify.error(`Your theme wasn't saved: ${saved.error}`);
-    } else {
-      notify.success("Theme saved.");
+    show(theme);
+    if (saving) return;
+    saving = true;
+    while (profile.defaultTheme !== savedTheme) {
+      const wanted = profile.defaultTheme;
+      const saved = await update_user_preferences($state.snapshot(profile));
+      if (saved.isErr()) {
+        show(savedTheme);
+        notify.error(`Your theme wasn't saved: ${saved.error}`);
+        break;
+      }
+      savedTheme = wanted;
+      if (profile.defaultTheme === savedTheme) notify.success("Theme saved.");
     }
+    saving = false;
   }
 </script>
 

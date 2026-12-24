@@ -63,11 +63,13 @@ jobs:
           script: |
             printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' systemctl restart mod-tgt
 
+  # After the backend, as a new page may need something only the new API sends
   deploy-frontend:
     runs-on: ubuntu-latest
     needs:
       - backend-checks
       - frontend-checks
+      - deploy-backend
     steps:
       - uses: actions/checkout@v6
       - uses: pnpm/action-setup@v6

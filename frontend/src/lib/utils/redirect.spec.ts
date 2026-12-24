@@ -15,6 +15,7 @@ describe("safeReturnPath", () => {
     "https://evil.example",
     "javascript:alert(1)",
     "/login",
+    "/welcome?action=back",
   ])("rejects %j", (next) => {
     expect(safeReturnPath(next)).toBeUndefined();
   });

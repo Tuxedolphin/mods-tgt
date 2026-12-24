@@ -30,6 +30,7 @@ test("a large photo uploads as a small square avatar", async ({ page }) => {
   );
   await dialog.getByRole("button", { name: "Save photo" }).click();
   await expect(page.getByText("Profile picture updated.")).toBeVisible();
+  await expect(page.locator("main .avatar img").first()).toBeVisible();
   const { requestBodySize } = await (await upload).sizes();
   expect(requestBodySize).toBeGreaterThan(0);
   expect(requestBodySize).toBeLessThan(200_000);

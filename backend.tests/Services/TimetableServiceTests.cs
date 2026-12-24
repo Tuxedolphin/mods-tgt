@@ -393,6 +393,28 @@ public class TimetableServiceTests : IAsyncLifetime
         result[0].Id.ShouldBe(mainTimetable.Id);
     }
 
+    [Fact]
+    public async Task GetTimetablesAsync_RoomOpen_ReturnsItsUnsavedEdits()
+    {
+        var ownerId = await _context.SeedProfileAsync();
+        var friendId = await _context.SeedProfileAsync();
+        var main = await _context.SeedTimetableAsync(ownerId);
+        var unsavedCopy = CreateTimetable(roomId: main.RoomId, userId: friendId, name: "Copy");
+        _roomTracker.SetRoom(
+            main.RoomId,
+            new RoomInit(
+                [],
+                [],
+                [main.ToRoomTimetable() with { Name = "Edited" }, unsavedCopy.ToRoomTimetable()]
+            )
+        );
+
+        var overview = (await _service.GetTimetablesAsync(ownerId)).ShouldHaveSingleItem();
+
+        overview.Name.ShouldBe("Edited");
+        overview.Timetables.Select(t => t.Profile.UserId).ShouldBe([ownerId, friendId]);
+    }
+
     // === GetSharedTimetablesAsync ===
 
     [Fact]
