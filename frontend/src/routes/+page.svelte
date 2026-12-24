@@ -1,7 +1,6 @@
 <script lang="ts">
   import { resolve } from "$app/paths";
   import ModTogetherHero from "#lib/components/LoginPage/ModTogetherHero.svelte";
-  import SampleWeek from "#lib/components/LoginPage/SampleWeek.svelte";
 </script>
 
 <svelte:head
@@ -9,9 +8,7 @@
 >
 
 <ModTogetherHero>
-  <SampleWeek />
-
-  <p class="mt-5">
+  <p>
     It's a lot like NUSMods, but you plan with your friends, live. See which
     classes you share, and when everyone is free for lunch.
   </p>

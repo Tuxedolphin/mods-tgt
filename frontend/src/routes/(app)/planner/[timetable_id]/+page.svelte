@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { CalendarClock, Sparkles, TriangleAlert, X } from "@lucide/svelte";
+  import { CalendarClock, Sparkles, TriangleAlert } from "@lucide/svelte";
   import { onDestroy, untrack } from "svelte";
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
@@ -267,12 +267,6 @@
       >
         Share
       </button>
-      <a
-        class="btn btn-circle btn-ghost"
-        href={resolve("/(app)/home")}
-        aria-label="Close and go back to your timetables"
-        title="Close"><X /></a
-      >
     </div>
   </div>
   <div class="flex flex-col py-1">
@@ -291,7 +285,7 @@
 
       <!-- On a phone the panel goes above the timetable it changes or that has nothing in it yet -->
       <div
-        class="lg:w-[25%] lg:px-2 {betterFit === 'closed' && !startsEmpty
+        class="lg:w-[25%] lg:pl-4 {betterFit === 'closed' && !startsEmpty
           ? ''
           : 'max-lg:order-first max-lg:mb-4'}"
       >

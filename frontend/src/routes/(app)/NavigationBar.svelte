@@ -82,12 +82,13 @@
     </div>
   </div>
 
-  <div class="container mx-auto grow px-4">
-    <div class="flex w-full flex-col">
-      <div class="flex grow">
+  <!-- Padded outside the container like the header and footer, so all three share their edges -->
+  <div class="grow px-4">
+    <div class="container mx-auto">
+      <div class="flex md:gap-4 lg:gap-8">
         <nav
           aria-label="Main"
-          class="mt-4 hidden w-4 flex-col gap-1 md:flex md:min-w-16 lg:min-w-48"
+          class="mt-3 hidden shrink-0 flex-col gap-1 md:flex md:w-16 lg:w-48"
         >
           {#each navigation_items as item (item.title)}
             <NavItemLargeScreen information={item}></NavItemLargeScreen>

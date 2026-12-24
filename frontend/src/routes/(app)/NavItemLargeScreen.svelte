@@ -18,7 +18,7 @@
   aria-label={information.title}
   aria-current={selected ? "page" : undefined}
   title={information.title}
-  class="flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl py-1 text-[11px] md:mr-2 md:h-12 md:flex-none md:flex-row md:justify-normal md:gap-2 md:rounded-4xl md:py-0 md:pl-4 md:text-base {selected
+  class="flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl py-1 text-[11px] md:h-11 md:flex-none md:flex-row md:gap-3 md:rounded-4xl md:py-0 md:text-base lg:justify-normal lg:pl-4 {selected
     ? 'bg-chosen font-medium text-chosen-content'
     : 'hover:bg-base-300/50'}"
 >
