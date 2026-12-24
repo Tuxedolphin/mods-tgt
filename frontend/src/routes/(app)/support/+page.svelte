@@ -4,38 +4,36 @@
 </script>
 
 <PageHeading title="Support" heading="Support Mods Together" />
-<hr class="my-2 border-base-300" />
 
-<div class="text-wrap">
-  Mods Together is a free service that allows you to plan your timetables with
-  your friends. We aim to keep this service free forever, but running the
-  databases and various hosting services requires some money.
-</div>
-
-<div class="py-2 text-wrap">
-  If you think Mods Together has helped you in any way and you would like to
-  <a href="https://buymeacoffee.com/modstgt" target="_blank" class="link">
-    buy us a coffee</a
-  >, please feel free to! Any amount is appreciated, please donate within your
-  means. ❤️
-</div>
-
-<div class="flex w-full justify-center align-middle">
-  <a href="https://www.buymeacoffee.com/modstgt" target="_blank" rel="noopener"
+<div class="flex max-w-prose flex-col gap-4">
+  <p>
+    Mods Together lets you plan your timetable with your friends for free. We
+    want to keep it that way, but running the server costs some money.
+  </p>
+  <p>
+    If it has helped you and you would like to buy us a coffee, thank you! Any
+    amount is appreciated, within your means. ❤️
+  </p>
+  <a
+    class="w-fit rounded-field"
+    href="https://www.buymeacoffee.com/modstgt"
+    target="_blank"
+    rel="noopener"
     ><img
       alt="Buy us a coffee"
       height="60"
       src="https://img.buymeacoffee.com/button-api/?text=Buy us a coffee&emoji=&slug=modstgt&button_colour=FFDD00&font_colour=000000&font_family=Cookie&outline_colour=000000&coffee_colour=ffffff"
     /></a
   >
-</div>
-
-<div class="divider">OR</div>
-
-<div class="flex items-center justify-center">
-  <enhanced:img
-    class="w-64"
-    src={donate}
-    alt="QR code to donate to Mods Together"
-  />
+  <!-- Nobody can scan the phone they're holding -->
+  <figure class="mt-4 max-md:hidden">
+    <figcaption class="mb-2 text-sm text-base-content/80">
+      Or scan this with your phone:
+    </figcaption>
+    <enhanced:img
+      class="w-48"
+      src={donate}
+      alt="QR code to donate to Mods Together"
+    />
+  </figure>
 </div>

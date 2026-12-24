@@ -5,4 +5,4 @@
 </script>
 
 <svelte:head><title>{title} · Mods Together</title></svelte:head>
-<h1 class="mt-2 text-xl font-semibold">{heading}</h1>
+<h1 class="mb-4 text-2xl font-semibold">{heading}</h1>

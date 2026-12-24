@@ -224,7 +224,7 @@
 {/if}
 
 {#if is_timetable_loaded}
-  <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+  <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-3 pb-2">
     <div class="flex min-w-0 flex-1 flex-col">
       <h1 class="min-w-0 truncate text-2xl font-semibold">
         {timetable_metadata.name}

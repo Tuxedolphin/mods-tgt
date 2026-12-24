@@ -88,20 +88,20 @@
       <div class="flex md:gap-4 lg:gap-8">
         <nav
           aria-label="Main"
-          class="mt-3 hidden shrink-0 flex-col gap-1 md:flex md:w-16 lg:w-48"
+          class="mt-5 hidden shrink-0 flex-col gap-1 md:flex md:w-16 lg:w-48"
         >
           {#each navigation_items as item (item.title)}
             <NavItemLargeScreen information={item}></NavItemLargeScreen>
           {/each}
         </nav>
-        <main class="w-full min-w-0">
+        <main class="w-full min-w-0 pt-4 md:pt-6">
           {@render children()}
         </main>
       </div>
     </div>
   </div>
 
-  <footer class="mt-8 bg-base-200 px-4 py-4 text-sm">
+  <footer class="mt-12 bg-base-200 px-4 py-4 text-sm">
     <div
       class="container mx-auto flex flex-wrap items-center justify-center gap-x-5 gap-y-1 text-center md:justify-between"
     >

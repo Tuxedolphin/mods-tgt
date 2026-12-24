@@ -100,8 +100,8 @@
 {/snippet}
 
 {#each semesters as [semester, timetables] (semester)}
-  <section class="mb-8" aria-labelledby="semester-{semester}">
-    <h2 id="semester-{semester}" class="mt-4 mb-2 font-medium">
+  <section class="mb-10" aria-labelledby="semester-{semester}">
+    <h2 id="semester-{semester}" class="mb-3 font-medium text-base-content/80">
       {format_semester_name(timetables[0].semester)},
       {format_AY_name(timetables[0].academicYear)}
     </h2>

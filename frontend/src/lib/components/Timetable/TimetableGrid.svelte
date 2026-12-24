@@ -450,7 +450,7 @@
     </div>
   {:else if people.length > 1}
     <div
-      class="flex min-w-0 flex-1 [scrollbar-width:thin] items-center gap-1.5 overflow-x-auto p-0.5 *:shrink-0"
+      class="flex min-w-0 flex-1 [scrollbar-width:thin] items-center gap-1.5 overflow-x-auto py-0.5 *:shrink-0"
       role="group"
       aria-label="Show lessons for"
     >

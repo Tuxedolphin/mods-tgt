@@ -180,6 +180,13 @@
   }
 }
 
+/* A label belongs to the field under it, so it sits further from the one above */
+@layer components {
+  .fieldset > label.label:not(:first-of-type) {
+    margin-top: 0.5rem;
+  }
+}
+
 /* DaisyUI's field borders are fainter than the 3:1 WCAG asks of a control's edge */
 @layer utilities {
   :is(.radio, .checkbox):not(:checked) {

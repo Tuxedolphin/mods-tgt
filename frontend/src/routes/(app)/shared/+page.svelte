@@ -12,7 +12,6 @@
 </script>
 
 <PageHeading title="Shared with me" />
-<hr class="my-2 border-base-300" />
 {#if list.loaded}
   {#if list.error}
     <LoadError message={list.error} onretry={refreshTimetableLists} />

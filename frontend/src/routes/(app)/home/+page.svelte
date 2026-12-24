@@ -17,7 +17,7 @@
 <svelte:head><title>Home · Mods Together</title></svelte:head>
 
 {#if list.loaded}
-  <div class="mt-2 flex items-center justify-between gap-2">
+  <div class="mb-4 flex items-center justify-between gap-2">
     <div class="min-w-0"><GreetingComponent></GreetingComponent></div>
     <!-- Short visible labels on phones; the hidden words keep the full name for screen readers -->
     <div class="flex shrink-0 gap-2">
@@ -35,8 +35,6 @@
       </CreateNewTimetableButton>
     </div>
   </div>
-
-  <hr class="my-2 border-base-300" />
 
   {#if list.error}
     <LoadError message={list.error} onretry={refreshTimetableLists} />
