@@ -7,7 +7,6 @@
   import UserAvatarComponent from "#lib/components/Profile/UserAvatarComponent.svelte";
   import { currentUserInformation } from "#lib/shared/shared.svelte.js";
   import { roomHub } from "#lib/stores/roomHub.js";
-  import { notify } from "#lib/stores/toasts.js";
   import type {
     Profile,
     RoomProfile,
@@ -50,11 +49,15 @@
   );
   const nameOf = (p: Profile) => displayName(p);
 
+  // Shown here because toasts are behind an open dialog, out of reach
+  let problem = $state("");
+
   // === Adding people ===
   let query = $state("");
   let results: Profile[] = $state([]);
   let searching = $state(false);
   let inviting = $state("");
+  let invited = $state("");
   let latestSearch = 0;
   // People paste handles with the @ they see in the app
   const term = $derived(query.trim().replace(/^@/, ""));
@@ -71,7 +74,7 @@
       // A slower reply for an older query mustn't replace newer results
       if (ticket === latestSearch) results = found;
     } catch (error) {
-      if (ticket === latestSearch) notify.error((error as Error).message);
+      if (ticket === latestSearch) problem = (error as Error).message;
     } finally {
       if (ticket === latestSearch) searching = false;
     }
@@ -79,6 +82,7 @@
   onDestroy(() => search.cancel());
 
   function onQueryInput() {
+    invited = "";
     if (term.length < MIN_TERM) {
       search.cancel();
       latestSearch++;
@@ -91,6 +95,7 @@
   }
 
   async function invite(profile: Profile) {
+    problem = "";
     inviting = profile.userId;
     try {
       await roomHub.invoke(
@@ -99,11 +104,11 @@
         base_timetable_id,
         "editor",
       );
-      notify.success(`${nameOf(profile)} can now edit this timetable.`);
+      invited = `${nameOf(profile)} can now edit this timetable.`;
       query = "";
       results = [];
     } catch (error) {
-      notify.error((error as Error).message);
+      problem = (error as Error).message;
     } finally {
       inviting = "";
     }
@@ -112,6 +117,7 @@
   // === People with access and general access ===
   // A failed change puts the dropdown back, since the server didn't apply it
   async function setRole(profile: RoomProfile, select: HTMLSelectElement) {
+    problem = "";
     const role = select.value as RoomRole;
     try {
       await roomHub.invoke(
@@ -122,11 +128,12 @@
       );
     } catch (error) {
       select.value = profile.role;
-      notify.error((error as Error).message);
+      problem = (error as Error).message;
     }
   }
 
   async function remove(profile: RoomProfile) {
+    problem = "";
     try {
       await roomHub.invoke(
         "RevokeMemberAccess",
@@ -134,11 +141,12 @@
         base_timetable_id,
       );
     } catch (error) {
-      notify.error((error as Error).message);
+      problem = (error as Error).message;
     }
   }
 
   async function setVisibility(select: HTMLSelectElement) {
+    problem = "";
     const visibility = select.value as RoomVisibility;
     try {
       await roomHub.invoke(
@@ -148,18 +156,19 @@
       );
     } catch (error) {
       select.value = room_visibility;
-      notify.error((error as Error).message);
+      problem = (error as Error).message;
     }
   }
 
   // === Link ===
   let copied = $state(false);
   async function copyLink() {
+    problem = "";
     try {
       await navigator.clipboard.writeText(window.location.href);
       copied = true;
     } catch {
-      notify.error("Couldn't copy the link. Copy it from the address bar.");
+      problem = "Couldn't copy the link. Copy it from the address bar.";
     }
   }
 </script>
@@ -169,6 +178,8 @@
   label="Share {timetable_metadata.name}"
   closeHandler={() => {
     copied = false;
+    invited = "";
+    problem = "";
     query = "";
     results = [];
   }}
@@ -189,8 +200,8 @@
         oninput={onQueryInput}
       />
       <p id="{id}-add-help" class="text-xs text-base-content/80">
-        Ask them for their handle; it's under their name in the top right. Yours
-        is @{$currentUserInformation.handle}.
+        Ask them for their handle; they'll see it by opening their picture in
+        the top right. Yours is @{$currentUserInformation.handle}.
       </p>
       <div aria-live="polite">
         {#if searching}
@@ -224,6 +235,8 @@
           <p class="py-2 text-sm text-base-content/80">
             No one with that handle, or they already have access.
           </p>
+        {:else if invited}
+          <p class="py-2 text-sm text-success-text">{invited}</p>
         {/if}
       </div>
     </section>
@@ -302,6 +315,7 @@
     </p>
   </section>
 
+  <div role="alert" class="mt-4 text-sm text-error-text">{problem}</div>
   <div class="modal-action">
     <span role="status" class="sr-only">{copied ? "Link copied" : ""}</span>
     <button type="button" class="btn btn-primary" onclick={copyLink}>

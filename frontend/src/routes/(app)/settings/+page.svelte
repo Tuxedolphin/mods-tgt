@@ -1,103 +1,108 @@
 <script lang="ts">
+  import { onMount } from "svelte";
   import PageHeading from "#lib/components/PageHeading.svelte";
+  import { currentUserInformation } from "#lib/shared/shared.svelte.js";
   import { notify } from "#lib/stores/toasts.js";
-  import { onDestroy, onMount } from "svelte";
+  import {
+    DARK_THEME,
+    DEFAULT_THEME,
+    OWN_THEMES,
+    SYSTEM_THEME,
+  } from "#lib/theme/theme.svelte.js";
+  import type { Profile } from "#lib/types/db_raw_types.js";
   import {
     get_user_info,
     update_user_preferences,
   } from "#lib/utils/db_operations.js";
-  import { currentUserInformation } from "#lib/shared/shared.svelte.js";
-  import { type Profile } from "#lib/types/db_raw_types.js";
   import { daisy_ui_themes } from "#lib/utils/frontend_utils.js";
-  import { OWN_THEMES, SYSTEM_THEME } from "#lib/theme/theme.svelte.js";
+  import ThemeSample from "./ThemeSample.svelte";
 
-  let current_user_info: Profile | undefined = $state();
-  // The last saved settings, restored on leaving so an unsaved theme preview doesn't stick
-  let saved_theme: Profile["defaultTheme"] | undefined;
-  let loading = $state(false);
-  const themes = daisy_ui_themes.toSorted();
+  let profile: Profile | undefined = $state();
+  const CHOICES = [
+    {
+      value: SYSTEM_THEME,
+      label: "Match my device",
+      samples: [DEFAULT_THEME, DARK_THEME],
+    },
+    ...OWN_THEMES.map((own) => ({ ...own, samples: [own.value] })),
+  ];
+  const others = daisy_ui_themes.toSorted();
 
   onMount(async () => {
-    const user_info = await get_user_info();
-
-    if (user_info.isOk()) {
-      current_user_info = user_info.value;
-      saved_theme = user_info.value.defaultTheme;
-    } else {
-      notify.error(user_info.error);
-    }
+    const loaded = await get_user_info();
+    if (loaded.isOk()) profile = loaded.value;
+    else notify.error(loaded.error);
   });
 
-  // The root layout applies whatever theme the profile holds, so previewing is just setting it
-  function preview(theme: string) {
+  let latest = 0;
+  /** Changes at once and saves behind it; the root layout applies whatever theme the profile holds. */
+  async function choose(theme: string) {
+    if (!profile || !theme || theme === profile.defaultTheme) return;
+    const before = profile.defaultTheme;
+    const request = ++latest;
+    profile.defaultTheme = theme;
     $currentUserInformation.defaultTheme = theme;
-  }
-
-  async function update_account() {
-    if (!current_user_info || loading) return;
-    loading = true;
-    const change_preferences = await update_user_preferences(current_user_info);
-    loading = false;
-    if (change_preferences.isErr()) {
-      notify.error(change_preferences.error);
-      return;
+    const saved = await update_user_preferences($state.snapshot(profile));
+    if (request !== latest) return;
+    if (saved.isErr()) {
+      profile.defaultTheme = before;
+      $currentUserInformation.defaultTheme = before;
+      notify.error(`Your theme wasn't saved: ${saved.error}`);
+    } else {
+      notify.success("Theme saved.");
     }
-
-    saved_theme = current_user_info.defaultTheme;
-    notify.success("Settings saved.");
   }
-
-  onDestroy(() => {
-    if (saved_theme !== undefined) {
-      $currentUserInformation.defaultTheme = saved_theme;
-    }
-  });
 </script>
-
-<svelte:head><title>Settings · Mods Together</title></svelte:head>
 
 <PageHeading title="Settings" />
 <hr class="my-2 border-base-300" />
 
-{#if current_user_info}
-  <form
-    onsubmit={(e) => {
-      e.preventDefault();
-      void update_account();
-    }}
-  >
-    <fieldset class="fieldset">
-      <label class="fieldset-legend" for="settings-theme">Theme</label>
-      <select
-        id="settings-theme"
-        class="select"
-        bind:value={current_user_info.defaultTheme}
-        onchange={(e) => preview(e.currentTarget.value)}
-      >
-        <option value={SYSTEM_THEME} class="normal-case"
-          >Match my device (light or dark)</option
+{#if profile}
+  <fieldset class="mt-4 max-w-2xl">
+    <legend class="mb-2 font-display font-medium">Theme</legend>
+    <div class="grid gap-3 sm:grid-cols-3">
+      {#each CHOICES as { value, label, samples } (value)}
+        <label
+          class="cursor-pointer overflow-hidden rounded-box border-[1.5px] border-base-content/80 has-checked:outline-3 has-checked:outline-offset-2 has-checked:outline-primary has-focus-visible:ring-2 has-focus-visible:ring-base-content"
         >
-        {#each OWN_THEMES as { value, label } (value)}
-          <option {value} class="normal-case">{label}</option>
-        {/each}
-        {#each themes as theme (theme)}
-          <option value={theme} class="capitalize">{theme}</option>
-        {/each}
-      </select>
-    </fieldset>
+          <span class="flex">
+            {#each samples as theme (theme)}<ThemeSample {theme} />{/each}
+          </span>
+          <span
+            class="flex items-center gap-2 border-t-[1.5px] border-base-content/80 p-2 text-sm"
+          >
+            <input
+              type="radio"
+              name="theme"
+              class="radio radio-sm"
+              {value}
+              checked={profile.defaultTheme === value}
+              onchange={() => choose(value)}
+            />
+            {label}
+          </span>
+        </label>
+      {/each}
+    </div>
+  </fieldset>
 
-    <button
-      type="submit"
-      class="btn mt-2 max-w-xs btn-primary"
-      disabled={loading}
-    >
-      {#if loading}<span class="loading loading-xs loading-spinner"></span>{/if}
-      Save changes
-    </button>
-  </form>
+  <label class="fieldset-legend mt-4" for="settings-theme">More themes</label>
+  <select
+    id="settings-theme"
+    class="select"
+    value={others.includes(profile.defaultTheme ?? "")
+      ? profile.defaultTheme
+      : ""}
+    onchange={(e) => choose(e.currentTarget.value)}
+  >
+    <option value="" disabled>Pick another</option>
+    {#each others as theme (theme)}
+      <option value={theme} class="capitalize">{theme}</option>
+    {/each}
+  </select>
 {:else}
   <div role="status" aria-label="Loading settings" class="flex flex-col gap-2">
     <div class="h-4 w-16 skeleton"></div>
-    <div class="h-10 w-60 skeleton"></div>
+    <div class="h-28 max-w-2xl skeleton"></div>
   </div>
 {/if}

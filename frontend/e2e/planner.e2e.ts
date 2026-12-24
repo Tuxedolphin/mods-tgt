@@ -84,10 +84,11 @@ test.describe("crowded timetable", () => {
 test("says which modules NUSMods couldn't load, and retries", async ({
   page,
 }) => {
-  await logIn(page);
+  // Before Home, which loads the modules in every timetable to draw them
   await page.route("https://api.nusmods.com/**/CS2100.json", (route) =>
     route.abort(),
   );
+  await logIn(page);
   await page.goto(`/planner/${state().crowdedId}`);
   const warning = page
     .getByRole("alert")
@@ -339,4 +340,52 @@ test("imports a full NUSMods link with hidden and class-less modules", async ({
     { method: "DELETE" },
     await apiLogIn(),
   );
+});
+
+test("changing a friend's class says whose it is, and can be undone", async ({
+  page,
+}) => {
+  await logIn(page);
+  await page.goto(`/planner/${state().fitId}`);
+  const theirs = page.locator(
+    "button[title*='Tutorial 19'][title*='E2E friend']",
+  );
+  await theirs.focus();
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByText("Choose E2E friend's new CS2100 tutorial"),
+  ).toBeVisible();
+
+  // Giving up puts the keyboard back where it was
+  await page.keyboard.press("Escape");
+  await expect(theirs).toBeFocused();
+
+  await page.keyboard.press("Enter");
+  const other = page.locator("button[title*='click to switch to this class']");
+  await other.first().click();
+  await expect(theirs).toHaveCount(0);
+  const notices = page.getByRole("region", { name: "Notifications" });
+  await expect(notices).toContainText("Moved E2E friend's CS2100 tutorial to");
+  await notices.getByRole("button", { name: "Undo" }).click();
+  await expect(theirs).toHaveCount(1);
+});
+
+test("lists clashes, and tells friends with one favourite colour apart", async ({
+  page,
+}) => {
+  await logIn(page);
+  await page.goto(`/planner/${state().crowdedId}`);
+  await expect(page.getByRole("list", { name: "Clashes" })).toContainText(
+    /[A-Z]+\d+[A-Z]* and [A-Z]+\d+[A-Z]*\s+clash,\s+Mon \d\d:\d\d/,
+  );
+
+  await page.goto(`/planner/${state().fitId}`);
+  const blobs = page
+    .getByRole("group", { name: "Show lessons for" })
+    .locator("svg > path:first-child");
+  await expect(blobs).toHaveCount(2);
+  const [mine, theirs] = await blobs.evaluateAll((all) =>
+    all.map((b) => getComputedStyle(b).fill),
+  );
+  expect(mine).not.toBe(theirs);
 });

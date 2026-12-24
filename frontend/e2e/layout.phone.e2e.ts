@@ -5,12 +5,11 @@ const fitsScreen = (page: import("@playwright/test").Page) =>
     () => document.documentElement.scrollWidth <= window.innerWidth,
   );
 
-test("home lists timetables as cards without sideways scrolling", async ({
+test("home draws each timetable without sideways scrolling", async ({
   page,
 }) => {
   await logIn(page);
-  await expect(page.locator("li.card").first()).toBeVisible();
-  await expect(page.getByRole("table")).toBeHidden();
+  await expect(page.getByRole("link", { name: "Study group" })).toBeVisible();
   expect(await fitsScreen(page)).toBe(true);
 });
 

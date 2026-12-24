@@ -12,6 +12,7 @@
     default_colour_fallback,
     displayName,
   } from "#lib/utils/formatting_utils.js";
+  import Clashes from "./Clashes.svelte";
   import ModuleTotals from "./ModuleTotals.svelte";
   import SelectedModuleList from "./SelectedModuleList.svelte";
 
@@ -72,6 +73,11 @@
             <ModuleTotals
               metaData={timetable.metaData}
               acadYear={timetable.academicYear}
+            />
+            <Clashes
+              metaData={timetable.metaData}
+              acadYear={timetable.academicYear}
+              semester={timetable.semester}
             />
             <SelectedModuleList
               compact

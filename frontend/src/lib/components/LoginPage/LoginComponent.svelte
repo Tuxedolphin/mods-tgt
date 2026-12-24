@@ -3,6 +3,7 @@
 
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
+  import { rememberReturnPath, safeReturnPath } from "#lib/utils/redirect.js";
   import LoginButton from "./LoginButton.svelte";
 
   let emailInput = $state("");
@@ -24,10 +25,19 @@
     message && KNOWN_MESSAGES.has(message) ? message : "";
 
   onMount(() => {
+    const next = new URLSearchParams(window.location.search).get("next");
+    rememberReturnPath(next);
     const hash = new URLSearchParams(window.location.hash.slice(1));
     errorMessage = known(hash.get("error_description"));
     successMessage = known(hash.get("success_message"));
     infoMessage = known(hash.get("info_message"));
+    // Often a friend's link, opened by someone who has no account yet
+    if (
+      infoMessage === "Please log in to continue." &&
+      safeReturnPath(next)?.startsWith("/planner/")
+    ) {
+      infoMessage = "Log in or create an account to open that timetable.";
+    }
     // Drop the message from the address bar so a reload doesn't show it again
     if (window.location.hash) {
       void goto(window.location.pathname + window.location.search, {

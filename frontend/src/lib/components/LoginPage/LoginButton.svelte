@@ -1,7 +1,7 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
-  import { safeReturnPath } from "#lib/utils/redirect.js";
+  import { takeReturnPath } from "#lib/utils/redirect.js";
   import { get_user_info, login_to_db } from "#lib/utils/db_operations.js";
 
   interface LoginButtonProps {
@@ -19,7 +19,6 @@
 
   export async function login() {
     if (loading) return;
-    const urlParams = new URLSearchParams(window.location.search);
     loading = true;
     const result = await login_to_db(email, password);
     if (result.isOk()) {
@@ -42,9 +41,7 @@
         }
       }
 
-      await goto(
-        safeReturnPath(urlParams.get("next")) ?? resolve("/(app)/home"),
-      );
+      await goto(takeReturnPath() ?? resolve("/(app)/home"));
     } else {
       errorMessage = result.error;
     }

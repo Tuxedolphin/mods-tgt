@@ -77,7 +77,7 @@ test("a better fit for just me leaves the friend's classes alone", async ({
   page,
 }) => {
   await page.getByRole("button", { name: "Better fit" }).click();
-  await panel(page).getByText("Classes to leave alone").click();
+  await panel(page).getByText("Keep or skip other classes").click();
   await panel(page).getByLabel("CS2100 Laboratory").selectOption("Keep as is");
   await panel(page).getByRole("button", { name: "Find a better fit" }).click();
 
@@ -93,7 +93,37 @@ test("a better fit for just me leaves the friend's classes alone", async ({
 
   // Preferences are kept for next time
   await page.getByRole("button", { name: "Better fit" }).click();
-  await expect(panel(page)).toContainText("Classes to leave alone (1)");
+  await expect(panel(page)).toContainText(
+    "Keep or skip other classes (1 kept)",
+  );
+});
+
+test("ignores lectures someone skips, in the search and in clash warnings", async ({
+  page,
+}) => {
+  await page.goto(`/planner/${state().crowdedId}`);
+  const clashes = page.getByRole("list", { name: "Clashes" });
+  await expect(clashes).toContainText("CS2030S and MA2001");
+
+  await page.getByRole("button", { name: "Better fit" }).click();
+  const skip = panel(page).getByRole("button", {
+    name: "Skip MA2001 Lecture",
+  });
+  await skip.click();
+  await expect(skip).toHaveAttribute("aria-pressed", "true");
+  await expectAccessible(page);
+  await panel(page).getByRole("button", { name: "Find a better fit" }).click();
+  await expect(panel(page)).toContainText(
+    "Ignored, as you skip it: MA2001 lecture.",
+    { timeout: 30_000 },
+  );
+  await panel(page).getByRole("button", { name: "Close better fit" }).click();
+  await expect(clashes).not.toContainText("CS2030S and MA2001");
+
+  // Still known after coming back
+  await page.reload();
+  await expect(clashes).toBeVisible();
+  await expect(clashes).not.toContainText("CS2030S and MA2001");
 });
 
 test("time kept free shows for everyone, marks classes and can be undone", async ({

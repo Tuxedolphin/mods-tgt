@@ -8,7 +8,9 @@
     CODE_MAX_PX,
     CODE_MIN_PX,
     clock,
+    lessonId,
     type GridLesson,
+    WEEKDAYS,
   } from "#lib/timetable/week.js";
   import { LESSON_TYPE_ABBREV } from "#lib/utils/nusmods_parser.js";
   import { displayName } from "#lib/utils/formatting_utils.js";
@@ -49,6 +51,10 @@
   const width = $derived((placement.span / placement.columns) * 100);
 
   const MAX_BADGES = 3;
+  /** A class together is what people come to find, so its blobs are larger where they fit. */
+  const sharedForLong = $derived(
+    lesson.owners.length > 1 && lesson.end - lesson.start >= 120,
+  );
   const ownerNames = $derived(
     lesson.owners
       .map((o) => {
@@ -89,7 +95,7 @@
       several
         ? `${lesson.lesson.lessonType}, ${others} classes`
         : `${lesson.lesson.lessonType} ${lesson.classNos.join(", ")}`,
-      `${clock(lesson.start)}–${clock(lesson.end)}`,
+      `${WEEKDAYS[lesson.day]} ${clock(lesson.start)}–${clock(lesson.end)}`,
       lesson.alsoAt ? `also ${lesson.alsoAt}` : "",
       several ? "" : lesson.lesson.venue,
       ownerNames.join(", "),
@@ -112,12 +118,13 @@
   style:left="{left}%"
   style:width="{width}%"
   disabled={!canEdit}
+  data-lesson={lessonId(lesson)}
   title={description}
   aria-label={description}
   onclick={(e) => onpress(lesson, e.currentTarget)}
   onpointerenter={(e) => e.pointerType === "mouse" && onpoint(lesson)}
   onpointerleave={() => onpoint(null)}
-  onfocus={() => onpoint(lesson)}
+  onfocus={(e) => e.currentTarget.matches(":focus-visible") && onpoint(lesson)}
   onblur={() => onpoint(null)}
 >
   <!-- A class to switch to fades only its colour, so its text keeps full contrast -->
@@ -173,7 +180,7 @@
       <span class="mt-auto hidden shrink-0 items-end @[2.25rem]:flex">
         <BlobHuddle
           profiles={lesson.owners.slice(0, MAX_BADGES).map((o) => o.profile)}
-          size={1.375}
+          size={sharedForLong ? 2 : 1.375}
         />
         {#if lesson.owners.length > MAX_BADGES}
           <span class="shrink-0 font-display text-[10px] font-medium"

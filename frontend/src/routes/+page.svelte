@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
   import ModTogetherHero from "#lib/components/LoginPage/ModTogetherHero.svelte";
+  import SampleWeek from "#lib/components/LoginPage/SampleWeek.svelte";
 </script>
 
 <svelte:head
@@ -9,16 +9,15 @@
 >
 
 <ModTogetherHero>
-  <div>
-    It's a lot like <a
-      class="cursor-pointer underline"
-      href="https://nusmods.com/">NUSMods</a
-    >, but you can plan with your friends live!
+  <SampleWeek />
+
+  <p class="mt-5">
+    It's a lot like NUSMods, but you plan with your friends, live. See which
+    classes you share, and when everyone is free for lunch.
+  </p>
+
+  <div class="mt-5 flex flex-col gap-2">
+    <a class="btn btn-primary" href={resolve("/register")}>Create an account</a>
+    <a class="btn" href={resolve("/login")}>Log in</a>
   </div>
-
-  <div>And your timetable carries over to every device 😊</div>
-
-  <button class="btn my-5 btn-primary" onclick={() => goto(resolve("/login"))}
-    >Try it out!</button
-  >
 </ModTogetherHero>

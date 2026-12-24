@@ -420,7 +420,7 @@ public class TimetableServiceTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task GetSharedTimetablesAsync_SharedRoomHasAdditionalTimetable_ReturnsOnlyMainTimetable()
+    public async Task GetSharedTimetablesAsync_SharedRoomHasAdditionalTimetable_ListsItUnderTheMainOne()
     {
         var ownerId = await _context.SeedProfileAsync();
         var memberId = await _context.SeedProfileAsync();
@@ -447,6 +447,10 @@ public class TimetableServiceTests : IAsyncLifetime
         var sharedTimetable = result.ShouldHaveSingleItem();
         sharedTimetable.Id.ShouldBe(mainTimetable.Id);
         sharedTimetable.Id.ShouldNotBe(additionalTimetable.Id);
+        sharedTimetable.Profile.UserId.ShouldBe(ownerId);
+        sharedTimetable
+            .Timetables.Select(t => (t.Id, t.Profile.UserId))
+            .ShouldBe([(mainTimetable.Id, ownerId), (additionalTimetable.Id, memberId)]);
     }
 
     [Fact]

@@ -41,7 +41,7 @@ public class TimetableController(
     }
 
     [HttpGet]
-    public async Task<ActionResult<List<TimetableSummaryResponse>>> GetTimetables()
+    public async Task<ActionResult<List<TimetableOverviewResponse>>> GetTimetables()
     {
         var timetables = await _service.GetTimetablesAsync(GetUserId());
         return Ok(timetables);
@@ -71,7 +71,7 @@ public class TimetableController(
     }
 
     [HttpGet("shared")]
-    public async Task<ActionResult<List<SharedTimetableSummaryResponse>>> GetSharedTimetablesAsync()
+    public async Task<ActionResult<List<TimetableOverviewResponse>>> GetSharedTimetablesAsync()
     {
         var timetables = await _service.GetSharedTimetablesAsync(GetUserId());
 

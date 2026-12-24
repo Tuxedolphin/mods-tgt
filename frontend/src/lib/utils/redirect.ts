@@ -9,3 +9,30 @@ export function safeReturnPath(next: string | null): string | undefined {
   if (url.pathname === "/login") return undefined;
   return url.pathname + url.search;
 }
+
+const STORAGE_KEY = "returnPath";
+const KEPT_FOR_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Keeps where someone was headed while they sign up, which takes them out to their email and back
+ * through the login and welcome pages.
+ */
+export function rememberReturnPath(next: string | null) {
+  const path = safeReturnPath(next);
+  if (!path) return;
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ path, at: Date.now() }));
+}
+
+export const forgetReturnPath = () => localStorage.removeItem(STORAGE_KEY);
+
+/** Where they were headed, once. */
+export function takeReturnPath(): string | undefined {
+  const stored = localStorage.getItem(STORAGE_KEY);
+  forgetReturnPath();
+  try {
+    const { path, at } = JSON.parse(stored ?? "{}");
+    return Date.now() - at < KEPT_FOR_MS ? safeReturnPath(path) : undefined;
+  } catch {
+    return undefined;
+  }
+}

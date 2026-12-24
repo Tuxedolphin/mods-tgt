@@ -4,6 +4,8 @@
     label: string;
     /** `marked` puts a dot beside an option, e.g. a day with lessons. */
     options: readonly { value: T; label: string; marked?: boolean }[];
+    /** What the dot says, for screen readers. */
+    markedMeans?: string;
     value: T;
     onchange: (value: T) => void;
     class?: string;
@@ -11,6 +13,7 @@
   const {
     label,
     options,
+    markedMeans,
     value,
     onchange,
     class: className = "",
@@ -34,6 +37,9 @@
       onclick={() => onchange(option.value)}
     >
       {option.label}
+      {#if option.marked && markedMeans}
+        <span class="sr-only">{markedMeans}</span>
+      {/if}
       {#if option.marked && option.value !== value}
         <span
           class="size-1.5 rounded-full bg-current opacity-60"

@@ -6,18 +6,14 @@
 <svelte:head><title>Log in · Mods Together</title></svelte:head>
 
 <ModTogetherHero>
-  <div class="alert alert-soft text-sm alert-warning">
+  <LoginComponent></LoginComponent>
+  <p class="pt-4 text-sm">
     Mods Together is in beta, so keep your own copy of anything important, such
-    as a NUSMods link.
-  </div>
-
-  <p class="py-2 text-sm">
-    Found a problem? <a
+    as a NUSMods link. Found a problem? <a
       class="link"
       href="https://forms.gle/Aggf9kMYjaLchtrPA"
       target="_blank"
       rel="noopener">Tell us about it</a
     >.
   </p>
-  <LoginComponent></LoginComponent>
 </ModTogetherHero>

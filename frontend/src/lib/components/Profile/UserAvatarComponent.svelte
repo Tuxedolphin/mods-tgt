@@ -21,7 +21,11 @@
 </script>
 
 {#if !raw_text && !user_info.avatarUrl}
-  <PersonBlob profile={user_info} style="width: {size}px; height: {size}px" />
+  <PersonBlob
+    profile={user_info}
+    detailed={size >= 40}
+    style="width: {size}px; height: {size}px"
+  />
 {:else}
   <div class="avatar avatar-placeholder">
     <div

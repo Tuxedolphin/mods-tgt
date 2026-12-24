@@ -1,5 +1,17 @@
 <script lang="ts">
-  let { attempt_redirect = true, children } = $props();
+  import type { Snippet } from "svelte";
+
+  interface ModTogetherHeroProps {
+    attempt_redirect?: boolean;
+    /** Shown instead of the logo. */
+    art?: Snippet;
+    children: Snippet;
+  }
+  let {
+    attempt_redirect = true,
+    art,
+    children,
+  }: ModTogetherHeroProps = $props();
 
   import mods_tgt_logo from "#lib/assets/mods_tgt_logo.png?enhanced";
   import RedirectToHomeComponent from "../UtilityComponents/RedirectToHomeComponent.svelte";
@@ -13,7 +25,11 @@
   <div class="hero-content text-center">
     <div class="max-w-xs">
       <div class="flex w-full items-center justify-center">
-        <enhanced:img class="w-56" src={mods_tgt_logo} alt="Mods Together" />
+        {#if art}
+          {@render art()}
+        {:else}
+          <enhanced:img class="w-56" src={mods_tgt_logo} alt="Mods Together" />
+        {/if}
       </div>
 
       <h1 class="text-3xl font-bold">Mods Together!</h1>

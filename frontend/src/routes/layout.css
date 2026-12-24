@@ -86,6 +86,10 @@
    Hues follow the logo; each keeps at least 5:1 contrast with ink */
 @theme {
   --color-ink: #24354f;
+  --color-together: #fff2c4;
+  --color-paper: #fffdf5;
+  --color-shine: #fff9d9;
+  --color-blush: #cf4f66;
   --font-display: "Fredoka Variable", ui-rounded, system-ui, sans-serif;
   --color-red-400: #f08a80;
   --color-orange-400: #f2994a;
@@ -173,6 +177,29 @@
     &:hover {
       background-color: var(--color-base-200);
     }
+  }
+}
+
+/* DaisyUI's field borders are fainter than the 3:1 WCAG asks of a control's edge */
+@layer utilities {
+  :is(.radio, .checkbox):not(:checked) {
+    --input-color: color-mix(
+      in oklab,
+      var(--color-base-content) 65%,
+      transparent
+    );
+  }
+  :is(.input, .select, .textarea):not(
+    :focus,
+    :focus-within,
+    :user-invalid,
+    [aria-invalid="true"]
+  ) {
+    --input-color: color-mix(
+      in oklab,
+      var(--color-base-content) 65%,
+      transparent
+    );
   }
 }
 

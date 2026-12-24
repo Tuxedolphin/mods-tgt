@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
   import {
     currentWorkingTimetable,
@@ -11,13 +10,15 @@
     rename_tt_by_id,
   } from "#lib/utils/db_operations.js";
   import {
+    displayName,
     format_AY_name,
     format_semester_name,
   } from "#lib/utils/formatting_utils.js";
   import { Pencil, Trash2 } from "@lucide/svelte";
+  import PaperWeek from "#lib/components/Timetable/PaperWeek.svelte";
   import GenericDialog from "#lib/components/GenericDialog.svelte";
   import { notify } from "#lib/stores/toasts.js";
-  import type { SharedTimetableSummaryResponse } from "#lib/types/db_raw_types.js";
+  import type { TimetableOverviewResponse } from "#lib/types/db_raw_types.js";
 
   let selected_timetable_name = $state("");
   let selected_timetable_id = $state("");
@@ -29,7 +30,7 @@
   interface TimetableListProps {
     editing_allowed: boolean;
     deletion_allowed: boolean;
-    availableTimetables: SharedTimetableSummaryResponse[];
+    availableTimetables: TimetableOverviewResponse[];
   }
 
   let {
@@ -40,16 +41,38 @@
 
   const plannerLink = (timetable_id: string) =>
     resolve("/(app)/planner/[timetable_id]", { timetable_id });
+
+  // The semester being planned comes first
+  const semesters = $derived(
+    [
+      ...Map.groupBy(
+        availableTimetables,
+        (t) => `${t.academicYear} ${t.semester}`,
+      ),
+    ].sort(([a], [b]) => b.localeCompare(a)),
+  );
+
+  const MAX_NAMES = 2;
+  /** Everyone else in it: "with Ana, Ben and 2 more". */
+  function company({ timetables }: TimetableOverviewResponse): string {
+    const names = timetables
+      .filter((t) => t.profile.userId !== $currentUserInformation.userId)
+      .map((t) => displayName(t.profile));
+    if (names.length === 0) return "Just you so far";
+    const more = names.length - MAX_NAMES;
+    return `with ${new Intl.ListFormat("en").format(
+      more > 0 ? [...names.slice(0, MAX_NAMES), `${more} more`] : names,
+    )}`;
+  }
 </script>
 
-{#snippet actions(timetable: SharedTimetableSummaryResponse)}
+{#snippet actions(timetable: TimetableOverviewResponse)}
   {#if editing_allowed}
     <button
-      class="btn btn-square btn-ghost"
+      class="btn btn-square btn-ghost btn-sm"
       aria-label="Rename {timetable.name}"
       title="Rename"
-      onclick={(e) => {
-        e.stopPropagation();
+      onclick={() => {
         selected_timetable_name = timetable.name;
         selected_timetable_id = timetable.id;
         new_tt_name = timetable.name;
@@ -57,101 +80,60 @@
         editing_dialog?.showModal();
       }}
     >
-      <Pencil size={20} />
+      <Pencil size={18} />
     </button>
   {/if}
   {#if deletion_allowed}
     <button
-      class="btn btn-square btn-ghost hover:text-error-text"
+      class="btn btn-square btn-ghost btn-sm hover:text-error-text"
       aria-label="Delete {timetable.name}"
       title="Delete"
-      onclick={(e) => {
-        e.stopPropagation();
+      onclick={() => {
         selected_timetable_name = timetable.name;
         selected_timetable_id = timetable.id;
         deletion_dialog?.showModal();
       }}
     >
-      <Trash2 size={20} />
+      <Trash2 size={18} />
     </button>
   {/if}
 {/snippet}
 
-{#snippet owner(timetable: SharedTimetableSummaryResponse)}
-  {timetable.profile.userId === $currentUserInformation.userId
-    ? "You"
-    : `@${timetable.profile.handle}`}
-{/snippet}
-
-<!-- Phones: one card per timetable -->
-<ul class="flex flex-col gap-2 md:hidden">
-  {#each availableTimetables as timetable (timetable.id)}
-    <li class="card bg-base-100 card-border">
-      <div class="card-body flex-row items-center gap-2 p-3">
-        <a class="min-w-0 flex-1" href={plannerLink(timetable.id)}>
-          <p class="truncate font-semibold">{timetable.name}</p>
-          <p class="text-sm text-base-content/80">
-            {format_AY_name(timetable.academicYear)} · {format_semester_name(
-              timetable.semester,
-            )} · {@render owner(timetable)}
-          </p>
-        </a>
-        {@render actions(timetable)}
-      </div>
-    </li>
-  {/each}
-</ul>
-
-<!-- Larger screens: a table -->
-<div class="hidden md:block">
-  <table class="table">
-    <thead>
-      <tr class="text-base-content/80">
-        <th>Name</th>
-        <th>Academic year</th>
-        <th>Semester</th>
-        <th class="hidden lg:table-cell">Created</th>
-        <th>Owner</th>
-        {#if editing_allowed || deletion_allowed}<th
-            ><span class="sr-only">Actions</span></th
-          >{/if}
-      </tr>
-    </thead>
-    <tbody>
-      {#each availableTimetables as timetable (timetable.id)}
-        <!-- The name is the keyboard-accessible link; the row click is a mouse shortcut -->
-        <tr
-          class="cursor-pointer hover:bg-base-300"
-          onclick={(e) => {
-            if (!(e.target as Element).closest("a, button"))
-              goto(plannerLink(timetable.id));
-          }}
-        >
-          <td
-            ><a class="font-medium link-hover" href={plannerLink(timetable.id)}
-              >{timetable.name}</a
-            ></td
+{#each semesters as [semester, timetables] (semester)}
+  <section class="mb-8" aria-labelledby="semester-{semester}">
+    <h2 id="semester-{semester}" class="mt-4 mb-2 font-medium">
+      {format_semester_name(timetables[0].semester)},
+      {format_AY_name(timetables[0].academicYear)}
+    </h2>
+    <ul
+      class="grid grid-cols-2 gap-x-4 gap-y-6 md:grid-cols-3 md:gap-x-6 xl:grid-cols-4"
+    >
+      {#each timetables as timetable (timetable.id)}
+        <li class="flex min-w-0 flex-col">
+          <a
+            class="group rounded-box focus-visible:outline-2 focus-visible:outline-offset-4"
+            href={plannerLink(timetable.id)}
           >
-          <td>{format_AY_name(timetable.academicYear)}</td>
-          <td>{format_semester_name(timetable.semester)}</td>
-          <td class="hidden lg:table-cell">
-            {new Date(timetable.createdAt).toLocaleDateString(undefined, {
-              dateStyle: "medium",
-            })}
-          </td>
-          <td>{@render owner(timetable)}</td>
-          {#if editing_allowed || deletion_allowed}
-            <td
-              ><div class="flex justify-end gap-1">
-                {@render actions(timetable)}
-              </div></td
+            <PaperWeek timetables={timetable.timetables} />
+            <span class="mt-1 block truncate font-display text-lg font-medium"
+              >{timetable.name}</span
             >
-          {/if}
-        </tr>
+          </a>
+          <div class="flex items-start justify-between gap-1">
+            <p class="line-clamp-2 min-w-0 text-sm text-base-content/80">
+              {company(timetable)}
+            </p>
+            {#if editing_allowed || deletion_allowed}
+              <div class="-mt-1 flex shrink-0">
+                {@render actions(timetable)}
+              </div>
+            {/if}
+          </div>
+        </li>
       {/each}
-    </tbody>
-  </table>
-</div>
+    </ul>
+  </section>
+{/each}
 
 <!-- Deletion -->
 <GenericDialog

@@ -1,25 +1,13 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import * as signalR from "@microsoft/signalr";
 import { API_URL } from "../playwright.config";
-import { setTimeout as sleep } from "node:timers/promises";
-import { api, PASSWORD, STATE_FILE, type E2EState } from "./support";
-
-const LOG_FILE = "e2e/.data/backend.log";
-
-/** The development backend logs emails instead of sending them; read the link from there. */
-async function confirmationLink(email: string): Promise<string> {
-  for (let attempt = 0; attempt < 50; attempt++) {
-    const log = readFileSync(LOG_FILE, "utf8");
-    const at = log.lastIndexOf(email);
-    const match =
-      at === -1
-        ? null
-        : log.slice(at).match(/https?:\/\/\S+\/auth\/confirm-email\S+/);
-    if (match) return match[0];
-    await sleep(200);
-  }
-  throw new Error(`No confirmation email for ${email} in ${LOG_FILE}`);
-}
+import {
+  api,
+  confirmationLink,
+  PASSWORD,
+  STATE_FILE,
+  type E2EState,
+} from "./support";
 
 async function createUser(name: string) {
   const email = `${name}-${Date.now()}@example.com`;

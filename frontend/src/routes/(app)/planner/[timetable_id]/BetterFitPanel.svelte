@@ -1,6 +1,6 @@
 <script lang="ts">
   import { hasClass } from "#lib/timetable/slots.js";
-  import { ArrowRight, TriangleAlert, X } from "@lucide/svelte";
+  import { ArrowRight, Check, TriangleAlert, X } from "@lucide/svelte";
   import { onMount } from "svelte";
   import DayPicker from "#lib/components/DayPicker.svelte";
   import BlobHuddle from "#lib/components/Profile/BlobHuddle.svelte";
@@ -40,6 +40,8 @@
     showLatest: boolean;
     /** The changes to try out on the grid, or none. */
     onpreview: (changes: LessonChange[] | null) => void;
+    /** The viewer changed which of their classes they skip. */
+    onskip: (skipped: LessonKey[]) => void;
     onclose: () => void;
   }
   const {
@@ -47,6 +49,7 @@
     timetables,
     showLatest,
     onpreview,
+    onskip,
     onclose,
   }: BetterFitPanelProps = $props();
 
@@ -180,6 +183,7 @@
     const found = saved.isErr()
       ? saved
       : await solve_better_fit(roomId, { scope, focus }, mySearch.signal);
+    if (saved.isOk()) onskip($state.snapshot(preferences.recorded));
     if (mySearch.signal.aborted) return;
     if (found.isErr()) {
       problem = found.error;
@@ -214,14 +218,14 @@
   const STARTS = [540, 600, 660, 720];
   const ENDS = [960, 1020, 1080, 1140, 1200];
 
-  type Treatment = "move" | "keep" | "recorded";
+  type Treatment = "move" | "keep" | "skip";
   const same = (a: LessonKey, b: LessonKey) =>
     a.moduleCode === b.moduleCode && a.lessonType === b.lessonType;
   const treatmentOf = (lesson: LessonKey): Treatment =>
     preferences.pinned.some((l) => same(l, lesson))
       ? "keep"
       : preferences.recorded.some((l) => same(l, lesson))
-        ? "recorded"
+        ? "skip"
         : "move";
   function treat({ moduleCode, lessonType }: LessonKey, treatment: Treatment) {
     const key = { moduleCode, lessonType };
@@ -229,8 +233,16 @@
     preferences.pinned = others(preferences.pinned);
     preferences.recorded = others(preferences.recorded);
     if (treatment === "keep") preferences.pinned.push(key);
-    if (treatment === "recorded") preferences.recorded.push(key);
+    if (treatment === "skip") preferences.recorded.push(key);
   }
+  // Lectures are what people skip, so those are asked about up front; the full list has the rest
+  const skippable = $derived(
+    movable.filter(
+      (l) => l.lessonType.includes("Lecture") || treatmentOf(l) === "skip",
+    ),
+  );
+  const skipped = $derived(movable.filter((l) => treatmentOf(l) === "skip"));
+  const kept = $derived(movable.filter((l) => treatmentOf(l) === "keep"));
   const abbreviate = (lessonType: string) =>
     LESSON_TYPE_ABBREV[lessonType] ?? lessonType;
   const classes = (n: number) => `${n} ${n === 1 ? "class" : "classes"}`;
@@ -373,6 +385,13 @@
         </div>
       {/if}
 
+      {#if result.requestedBy === me && skipped.length > 0}
+        <p class="text-base-content/80">
+          Ignored, as you skip {skipped.length === 1 ? "it" : "them"}: {listed(
+            skipped.map((s) => `${s.moduleCode} ${s.lessonType.toLowerCase()}`),
+          )}.
+        </p>
+      {/if}
       {#if result.skipped.length > 0}
         <p class="text-base-content/80">
           Left alone, as NUSMods doesn't list them any more: {listed([
@@ -530,20 +549,40 @@
           </div>
         </div>
 
+        {#if skippable.length > 0}
+          <fieldset>
+            <legend class="mb-1 font-medium">Any lectures you skip?</legend>
+            <div class="flex flex-wrap gap-1.5">
+              {#each skippable as lesson (lesson.moduleCode + lesson.lessonType)}
+                {@const skips = treatmentOf(lesson) === "skip"}
+                <button
+                  type="button"
+                  class="btn btn-sm {skips ? 'btn-primary' : ''}"
+                  aria-pressed={skips}
+                  aria-label="Skip {lesson.moduleCode} {lesson.lessonType}"
+                  onclick={() => treat(lesson, skips ? "move" : "skip")}
+                >
+                  {#if skips}<Check size={14} aria-hidden="true" />{/if}
+                  {lesson.moduleCode}
+                  {abbreviate(lesson.lessonType)}
+                </button>
+              {/each}
+            </div>
+            <p class="mt-1 text-xs text-base-content/80">
+              These are ignored: other classes and lunch can go over them.
+            </p>
+          </fieldset>
+        {/if}
+
         {#if movable.length > 0}
           <details class="group">
             <summary
               class="cursor-pointer rounded-field font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
             >
-              Classes to leave alone{preferences.pinned.length +
-                preferences.recorded.length >
-              0
-                ? ` (${preferences.pinned.length + preferences.recorded.length})`
+              Keep or skip other classes{kept.length > 0
+                ? ` (${kept.length} kept)`
                 : ""}
             </summary>
-            <p class="mt-1 text-xs text-base-content/80">
-              Recorded classes can overlap anything, as you watch them later.
-            </p>
             <ul class="mt-2 flex flex-col gap-1.5">
               {#each movable as lesson (lesson.moduleCode + lesson.lessonType)}
                 <li class="flex items-center justify-between gap-2">
@@ -560,7 +599,7 @@
                   >
                     <option value="move">Can move</option>
                     <option value="keep">Keep as is</option>
-                    <option value="recorded">Recorded</option>
+                    <option value="skip">Skip it</option>
                   </select>
                 </li>
               {/each}

@@ -48,6 +48,23 @@ export const colours = new Set([
   "bg-teal-200",
   "bg-red-100",
 ]);
+/** What to call the colours whose class name repeats another's. */
+const COLOUR_NAMES: Record<string, string> = {
+  "bg-teal-200": "mint",
+  "bg-red-100": "blush",
+};
+export const colourName = (backgroundClass: string): string =>
+  COLOUR_NAMES[backgroundClass] ??
+  backgroundClass.slice(3, backgroundClass.lastIndexOf("-"));
+
+/** A small number from an account's id that stays the same everywhere. */
+export const seedOf = (userId: string): number =>
+  [...userId].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+
+/** The colour offered to a new account. It varies, so friends who keep it seldom match. */
+export const startingColour = (userId: string): string =>
+  [...colours][seedOf(userId) % colours.size];
+
 // Returns semester numbers as "Special term 1" and "Special term 2" if 3 and 4
 export function format_semester_name(number: number): string {
   let semester_name = "";

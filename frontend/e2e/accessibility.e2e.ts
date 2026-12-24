@@ -89,9 +89,17 @@ test("dark mode and the app's own themes keep text readable", async ({
   await logIn(page);
   const useTheme = async (theme: string) => {
     await page.goto("/settings");
-    await page.getByLabel("Theme").selectOption(theme);
-    await page.getByRole("button", { name: /save/i }).click();
+    const saved = page.waitForResponse(
+      (r) =>
+        r.url().endsWith("/profile/me/customisation") &&
+        r.request().method() === "PUT",
+    );
+    const own = page.locator(`input[name="theme"][value="${theme}"]`);
+    await expect(page.getByLabel("More themes")).toBeVisible();
+    if ((await own.count()) > 0) await own.check();
+    else await page.getByLabel("More themes").selectOption(theme);
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    expect((await saved).ok()).toBe(true);
   };
 
   try {

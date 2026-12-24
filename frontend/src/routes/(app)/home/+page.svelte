@@ -1,10 +1,7 @@
 <script lang="ts">
   import GreetingComponent from "#lib/components/GreetingComponent.svelte";
   import ImportFromNUSMods from "#lib/components/ImportFromNUSMods.svelte";
-  import {
-    currentUserInformation,
-    refreshTimetableLists,
-  } from "#lib/shared/shared.svelte.js";
+  import { refreshTimetableLists } from "#lib/shared/shared.svelte.js";
   import { timetableList } from "#lib/shared/timetable_list.svelte.js";
   import CreateNewTimetableButton from "#lib/components/CreateNewTimetableButton.svelte";
   import LoadError from "#lib/components/UtilityComponents/LoadError.svelte";
@@ -14,11 +11,7 @@
   import mods_tgt_thinking from "#lib/assets/mods_tgt_thinking.png?enhanced";
   import { CirclePlus, Import } from "@lucide/svelte";
 
-  const list = timetableList(async () => {
-    const result = await get_timetables();
-    const profile = $state.snapshot($currentUserInformation);
-    return result.map((all) => all.map((t) => ({ ...t, profile })));
-  });
+  const list = timetableList(get_timetables);
 </script>
 
 <svelte:head><title>Home · Mods Together</title></svelte:head>

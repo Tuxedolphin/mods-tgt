@@ -18,7 +18,7 @@ import type {
   HandleAvailabilityResponse,
   Profile,
   RegisterResponse,
-  SharedTimetableSummaryResponse,
+  TimetableOverviewResponse,
   SolveFocus,
   SolveResponse,
   SolveScope,
@@ -218,19 +218,19 @@ export async function delete_user() {
 }
 
 export function get_timetables(): Promise<
-  Result<TimetableSummaryResponse[], string>
+  Result<TimetableOverviewResponse[], string>
 > {
   return attempt(
-    () => api.get("timetable").json<TimetableSummaryResponse[]>(),
+    () => api.get("timetable").json<TimetableOverviewResponse[]>(),
     "Couldn't load your timetables.",
   );
 }
 
 export function get_shared_timetables(): Promise<
-  Result<SharedTimetableSummaryResponse[], string>
+  Result<TimetableOverviewResponse[], string>
 > {
   return attempt(
-    () => api.get("timetable/shared").json<SharedTimetableSummaryResponse[]>(),
+    () => api.get("timetable/shared").json<TimetableOverviewResponse[]>(),
     "Couldn't load shared timetables.",
   );
 }

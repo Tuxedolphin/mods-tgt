@@ -22,8 +22,8 @@ export const WEEKDAYS = [
 
 export type ColourMode = "module" | "person";
 
-/** Paper, drawn behind a class several people share when colouring by person; their blobs say who. */
-export const SHARED_LESSON_COLOUR = "bg-white";
+/** Butter, belonging to nobody, behind a class several people share when colouring by person. */
+export const SHARED_LESSON_COLOUR = "bg-together";
 
 /** Height of one hour in the grid and its loading skeleton. */
 export const HOUR_HEIGHT_REM = 4.5;
@@ -109,6 +109,28 @@ export function moduleColours(
       module_palette[i % module_palette.length],
     ]),
   );
+}
+
+/**
+ * Lends another colour to anyone whose favourite is already someone else's here, so colouring by
+ * person can tell them apart. Goes by timetable order, which is the same for everyone in the room.
+ */
+export function withDistinctColours(
+  timetables: readonly TimetableDetailedResponse[],
+): TimetableDetailedResponse[] {
+  const colourOf = (t: TimetableDetailedResponse) =>
+    t.profile.colour ?? default_colour_fallback;
+  const favourites = new Set(timetables.map(colourOf));
+  const spare = module_palette.filter((c) => !favourites.has(c));
+  const taken = new Set<string>();
+  return timetables.map((t) => {
+    const favourite = colourOf(t);
+    const colour = taken.has(favourite)
+      ? (spare.shift() ?? favourite)
+      : favourite;
+    taken.add(colour);
+    return { ...t, profile: { ...t.profile, colour } };
+  });
 }
 
 interface BuildOptions {
@@ -362,6 +384,11 @@ export const classId = (
   lessonType: string,
   classNo: string,
 ) => `${moduleCode}|${lessonType}|${classNo}`;
+
+/** Names a block by the timetable it changes and the lesson, whichever class that is. */
+export const lessonId = (
+  lesson: Pick<GridLesson, "timetableId" | "moduleCode" | "lesson">,
+) => `${lesson.timetableId}|${lesson.moduleCode}|${lesson.lesson.lessonType}`;
 
 /** Every class a block belongs to, including those it could be picked for. */
 export const classIdsOf = (lesson: GridLesson): string[] =>

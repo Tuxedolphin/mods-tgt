@@ -120,7 +120,10 @@
 <hr class="my-2 border-base-300" />
 
 <div class="relative w-fit">
-  <UserAvatarComponent size={128}></UserAvatarComponent>
+  <UserAvatarComponent
+    size={128}
+    user_info={current_user_info ?? $currentUserInformation}
+  />
   <button
     type="button"
     class="btn absolute right-1 bottom-0 btn-circle btn-primary"
@@ -221,20 +224,14 @@
         {password_success}
       </p>{/if}
   </div>
-  <button
-    type="submit"
-    class="btn mt-2 max-w-xs btn-primary"
-    disabled={changing_password}
-  >
+  <button type="submit" class="btn mt-2 max-w-xs" disabled={changing_password}>
     {#if changing_password}<span class="loading loading-xs loading-spinner"
       ></span>{/if}
     Change password
   </button>
 </form>
 
-<h2 class="mt-10 border-l-4 border-error pl-2 text-xl font-semibold">
-  Delete account
-</h2>
+<h2 class="mt-10 text-xl font-semibold">Delete account</h2>
 <hr class="my-2 border-base-300" />
 
 <form class="flex flex-col" onsubmit={submit(delete_account)}>

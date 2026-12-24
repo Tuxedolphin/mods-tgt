@@ -1,7 +1,6 @@
 <script lang="ts">
   import {
     Calendar1,
-    Heart,
     House,
     Settings2,
     Share2,
@@ -49,7 +48,6 @@
     },
     { icon: UserRound, title: "Profile", path: resolve("/(app)/me") },
     { icon: Settings2, title: "Settings", path: resolve("/(app)/settings") },
-    { icon: Heart, title: "Support", path: resolve("/(app)/support") },
   ]);
 </script>
 
@@ -102,73 +100,51 @@
     </div>
   </div>
 
-  <div class="bg-base-200">
-    <footer class="container mx-auto grow-0 p-8 text-center">
-      <div class="p-2">
-        <a href={resolve("/(app)/report-issue")} class="link-hover"
-          >Report an issue</a
-        >
-        •
-        <a
-          href="https://github.com/Tuxedolphin/mods-tgt"
-          class="link-hover"
-          target="_blank"
-          rel="noopener">GitHub</a
-        >
-        •
-        <a href={resolve("/(app)/credits")} class="link-hover">Credits</a>
-      </div>
-      <div>
-        Module data provided by the amazing team behind <a
-          class="link"
+  <footer class="mt-8 bg-base-200 px-4 py-4 text-sm">
+    <div
+      class="container mx-auto flex flex-wrap items-center justify-center gap-x-5 gap-y-1 text-center md:justify-between"
+    >
+      <p>
+        Class data from <a
+          class="font-medium link-hover"
           href="https://nusmods.com/"
           target="_blank"
           rel="noopener">NUSMods</a
-        >
-        through the
-        <a
-          href="https://api.nusmods.com/v2/"
-          class="link"
-          target="_blank"
-          rel="noopener">NUSMods API</a
-        >
-      </div>
-      <div>
-        Built with much ❤️ by <a
-          href="https://github.com/Tuxedolphin"
-          class="link"
-          target="_blank"
-          rel="noopener">Zhuzhen</a
-        >
-        and
-        <a
-          href="https://github.com/Jyodann"
-          class="link"
-          target="_blank"
-          rel="noopener">Jordan</a
-        >
-        for
-        <a
-          href="https://nusskylab-v2-dev.comp.nus.edu.sg/projects"
-          class="link"
-          target="_blank"
-          rel="noopener">Orbital 2026</a
-        >
-      </div>
-
-      <div>
-        Copyright © 2026, Zhun • Mods Together v{PUBLIC_VERSION_NUMBER}
-        (<a
-          class="link"
-          target="_blank"
-          rel="noopener"
-          href="https://github.com/Tuxedolphin/mods-tgt/commit/{PUBLIC_GITHUB_SHA_VALUE}"
-        >
-          {PUBLIC_GITHUB_SHA_VALUE.slice(0, 7)}
-        </a>)
-      </div>
-    </footer>
-  </div>
+        >. Made with ❤️ by Zhuzhen and Jordan for Orbital 2026.
+      </p>
+      <ul class="flex flex-wrap justify-center gap-x-4 *:py-1">
+        <li>
+          <a href={resolve("/(app)/support")} class="link-hover">Support us</a>
+        </li>
+        <li>
+          <a href={resolve("/(app)/report-issue")} class="link-hover"
+            >Report an issue</a
+          >
+        </li>
+        <li>
+          <a href={resolve("/(app)/credits")} class="link-hover">Credits</a>
+        </li>
+        <li>
+          <a
+            href="https://github.com/Tuxedolphin/mods-tgt"
+            class="link-hover"
+            target="_blank"
+            rel="noopener">GitHub</a
+          >
+        </li>
+        <li>
+          <a
+            class="link-hover"
+            target="_blank"
+            rel="noopener"
+            href="https://github.com/Tuxedolphin/mods-tgt/commit/{PUBLIC_GITHUB_SHA_VALUE}"
+            title="Version {PUBLIC_VERSION_NUMBER}, {PUBLIC_GITHUB_SHA_VALUE.slice(
+              0,
+              7,
+            )}">v{PUBLIC_VERSION_NUMBER}</a
+          >
+        </li>
+      </ul>
+    </div>
+  </footer>
 </div>
-
-<!-- Header -->
