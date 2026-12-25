@@ -34,7 +34,7 @@
   const room = getRoomView();
 </script>
 
-<section aria-labelledby="your-modules" class="flex flex-col gap-2">
+<section aria-labelledby="your-modules" class="flex flex-col gap-2 max-lg:mt-4">
   <h2
     id="your-modules"
     class="flex flex-wrap items-baseline justify-between gap-x-2 pt-2"

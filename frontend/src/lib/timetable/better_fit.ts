@@ -11,12 +11,6 @@ import type {
 } from "#lib/types/db_raw_types.js";
 import { saveModules, withClass } from "./modules";
 
-export const movedKey = (
-  timetableId: string,
-  moduleCode: string,
-  lessonType: string,
-) => `${timetableId}|${moduleCode}|${lessonType}`;
-
 /** The timetables as they would be with the changes made. */
 export function withChanges(
   timetables: readonly TimetableDetailedResponse[],

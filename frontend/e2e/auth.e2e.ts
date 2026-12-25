@@ -81,6 +81,24 @@ test("keeps you signed in across reloads without storing tokens in the page", as
   expect(stored).not.toMatch(/eyJ[\w-]+\.[\w-]+/);
 });
 
+test("the account menu leads to Profile and Settings", async ({ page }) => {
+  await logIn(page);
+  const open = page.getByRole("button", { name: "Account menu" });
+  const menu = page.getByRole("navigation", { name: "Account" });
+  for (const name of ["Profile", "Settings"]) {
+    await open.click();
+    await menu.getByRole("link", { name }).click();
+    await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
+    await expect(menu).toBeHidden();
+  }
+
+  await open.press("Enter");
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(open).toBeFocused();
+});
+
 test("logging out ends the session", async ({ page }) => {
   await logIn(page);
   await page.getByRole("button", { name: "Account menu" }).click();

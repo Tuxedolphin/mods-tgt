@@ -41,26 +41,46 @@ const cs2103t = {
   colour: "bg-emerald-400",
 };
 
+const cs2100 = {
+  moduleCode: "CS2100",
+  lessonType: "Tutorial",
+  lessonNo: "29",
+  colour: "bg-sky-400",
+};
+
 test("a class that meets several times is shown, and changed, as one", async ({
   page,
 }) => {
-  await withTimetable(page, [cs2103t], async () => {
+  await withTimetable(page, [cs2103t, cs2100], async () => {
     await expect(block(page, "Lecture G01")).toHaveCount(4);
     const tutorial = block(page, "Lecture G01 · Wednesday 09:00–10:00");
     await expect(tutorial).toHaveAttribute("title", /also Mon 10:00–12:00/);
 
-    // Pointing at one meeting lights up the other three
-    const lit = page.locator("button[title*='·'] > .ring-3");
+    // Pointing at one meeting fades everything but the other three
+    const unrelated = block(page, "Tutorial 29");
     await tutorial.hover();
-    await expect(lit).toHaveCount(3);
+    await expect(unrelated).toHaveCSS("opacity", "0.35");
+    for (const meeting of await block(page, "Lecture G01").all())
+      await expect(meeting).toHaveCSS("opacity", "1");
+
+    // A class that meets once has nothing to point out
+    await unrelated.hover();
+    await expect(tutorial).toHaveCSS("opacity", "1");
+    await expect(unrelated).toHaveCSS("opacity", "1");
 
     // One block for the lecture all 26 classes share, not 26
     await tutorial.click();
+    // The pointer still rests on the class clicked, which mustn't fade the ones to choose from
+    const choice = block(page, "Lecture G05 · Tuesday 08:00–10:00");
+    await expect(choice).toBeVisible();
+    await page.waitForTimeout(400);
+    await expect(choice).toHaveCSS("opacity", "1");
     await page.mouse.move(0, 0);
     await expect(block(page, "LT17")).toHaveCount(1);
     const lab = block(page, "Lecture G05 · Tuesday 08:00–10:00");
     await lab.hover();
-    await expect(lit).toHaveCount(3);
+    await expect(unrelated).toHaveCSS("opacity", "0.35");
+    await expect(block(page, "LT17")).toHaveCSS("opacity", "1");
 
     await block(page, "LT17").click();
     const chooser = page.getByRole("dialog", { name: /CS2103T lecture/ });

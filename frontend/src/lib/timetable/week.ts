@@ -77,7 +77,7 @@ export interface GridLesson {
   /** The timetable a click changes: the viewer's own if they take this class. */
   timetableId: string;
   colour: string;
-  /** Other classes the user could pick, shown faded while choosing. */
+  /** Other classes the user could pick, shown dashed while choosing. */
   isChoice: boolean;
   /** While choosing, every class to pick from at this time. Empty when there is nothing to pick. */
   options: ClassOption[];
@@ -192,11 +192,8 @@ export function buildLessons({
     lesson: RawLesson,
   ) => {
     const { moduleCode } = stored;
-    const time = `${moduleCode}|${lesson.lessonType}|${slotOf(lesson)}`;
-    const classKey = `${time}|${lesson.classNo}`;
-    const roomKey = isRoom(lesson.venue)
-      ? `${time}|@${lesson.venue}|${JSON.stringify(lesson.weeks)}`
-      : classKey;
+    const classKey = `${moduleCode}|${lesson.lessonType}|${slotOf(lesson)}|${lesson.classNo}`;
+    const roomKey = `${moduleCode}|${sessionKey(lesson)}`;
     const owner: LessonOwner = {
       timetableId: timetable.id,
       profile: timetable.profile,
@@ -322,8 +319,15 @@ const dayOf = (lesson: RawLesson) =>
   WEEKDAYS.indexOf(lesson.day as (typeof WEEKDAYS)[number]);
 
 // NUSMods gives online classes a placeholder such as E-Learn_C, which says nothing about who meets
-export const isRoom = (venue: string) =>
-  venue !== "" && !venue.startsWith("E-");
+const isRoom = (venue: string) => venue !== "" && !venue.startsWith("E-");
+
+/** The same for classes of one module held as one: one room, one time, the same weeks. */
+export const sessionKey = (lesson: RawLesson) =>
+  `${lesson.lessonType}|${slotOf(lesson)}|${
+    isRoom(lesson.venue)
+      ? `@${lesson.venue}|${JSON.stringify(lesson.weeks)}`
+      : lesson.classNo
+  }`;
 
 /** The same class at other times. */
 const otherMeetings = (lessons: readonly RawLesson[], lesson: RawLesson) =>
@@ -379,17 +383,19 @@ function classOptions(
     );
 }
 
-/** Names a class across its meetings, to light them up together. */
+/** Names a class across its meetings, to point them out together. */
 export const classId = (
   moduleCode: string,
   lessonType: string,
   classNo: string,
 ) => `${moduleCode}|${lessonType}|${classNo}`;
 
-/** Names a block by the timetable it changes and the lesson, whichever class that is. */
+/** Names a lesson in one timetable, whichever class of it is picked. */
 export const lessonId = (
-  lesson: Pick<GridLesson, "timetableId" | "moduleCode" | "lesson">,
-) => `${lesson.timetableId}|${lesson.moduleCode}|${lesson.lesson.lessonType}`;
+  timetableId: string,
+  moduleCode: string,
+  lessonType: string,
+) => `${timetableId}|${moduleCode}|${lessonType}`;
 
 /** Every class a block belongs to, including those it could be picked for. */
 export const classIdsOf = (lesson: GridLesson): string[] =>

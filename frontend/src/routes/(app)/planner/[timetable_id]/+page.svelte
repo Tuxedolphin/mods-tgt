@@ -32,11 +32,15 @@
   import type { PageProps } from "./$types";
   import ShareTimetableDialog from "./ShareTimetableDialog.svelte";
   import { canEditRoom } from "#lib/timetable/permissions.js";
-  import { movedKey, withChanges } from "#lib/timetable/better_fit.js";
+  import { withChanges } from "#lib/timetable/better_fit.js";
   import { get_fit_preferences } from "#lib/utils/db_operations.js";
   import { setRoomView } from "#lib/timetable/room_context.js";
   import { hasClass } from "#lib/timetable/slots.js";
-  import { moduleColours, withDistinctColours } from "#lib/timetable/week.js";
+  import {
+    lessonId,
+    moduleColours,
+    withDistinctColours,
+  } from "#lib/timetable/week.js";
   import ModsSelectionComponent from "./ModsSelectionComponent.svelte";
   import BetterFitPanel from "./BetterFitPanel.svelte";
   import KeptTimesDialog from "./KeptTimesDialog.svelte";
@@ -113,7 +117,7 @@
     preview
       ? new Set(
           preview.map((c) =>
-            movedKey(c.timetableId, c.moduleCode, c.lessonType),
+            lessonId(c.timetableId, c.moduleCode, c.lessonType),
           ),
         )
       : undefined,
@@ -224,7 +228,7 @@
 {/if}
 
 {#if is_timetable_loaded}
-  <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+  <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-3 pb-2">
     <div class="flex min-w-0 flex-1 flex-col">
       <h1 class="min-w-0 truncate text-2xl font-semibold">
         {timetable_metadata.name}

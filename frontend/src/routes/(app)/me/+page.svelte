@@ -112,162 +112,176 @@
     e.preventDefault();
     void action();
   };
+
+  /** What a section is about, beside its form where there's room. */
+  const SECTION =
+    "grid gap-x-12 gap-y-4 border-base-300 py-8 not-first-of-type:border-t first-of-type:pt-0 lg:grid-cols-[16rem_minmax(0,1fr)]";
 </script>
 
-<svelte:head><title>Profile · Mods Together</title></svelte:head>
-
 <PageHeading title="Profile" />
-<hr class="my-2 border-base-300" />
 
-<div class="relative w-fit">
-  <UserAvatarComponent
-    size={128}
-    user_info={{
-      ...(current_user_info ?? $currentUserInformation),
-      avatarUrl: $currentUserInformation.avatarUrl,
-    }}
-  />
-  <button
-    type="button"
-    class="btn absolute right-1 bottom-0 btn-circle btn-primary"
-    aria-label="Change profile picture"
-    title="Change profile picture"
-    onclick={() => change_image_dialog?.showModal()}
-  >
-    <Pencil class="size-4" aria-hidden="true" />
-  </button>
-</div>
+<section class={SECTION}>
+  <div class="relative h-fit w-fit">
+    <UserAvatarComponent
+      size={128}
+      user_info={{
+        ...(current_user_info ?? $currentUserInformation),
+        avatarUrl: $currentUserInformation.avatarUrl,
+      }}
+    />
+    <button
+      type="button"
+      class="btn absolute right-1 bottom-0 btn-circle btn-primary"
+      aria-label="Change profile picture"
+      title="Change profile picture"
+      onclick={() => change_image_dialog?.showModal()}
+    >
+      <Pencil class="size-4" aria-hidden="true" />
+    </button>
+  </div>
 
-{#if current_user_info}
-  <form class="flex flex-col" onsubmit={submit(update_account)}>
-    <fieldset class="fieldset">
-      <label class="fieldset-legend" for="me-name">Your name</label>
-      <input
-        id="me-name"
-        type="text"
-        class="input"
-        autocomplete="name"
-        required
-        maxlength="50"
-        bind:value={current_user_info.username}
+  {#if current_user_info}
+    <form class="flex flex-col" onsubmit={submit(update_account)}>
+      <fieldset class="fieldset">
+        <label class="fieldset-legend" for="me-name">Your name</label>
+        <input
+          id="me-name"
+          type="text"
+          class="input"
+          autocomplete="name"
+          required
+          maxlength="50"
+          bind:value={current_user_info.username}
+        />
+      </fieldset>
+
+      <HandleField
+        bind:value={current_user_info.handle!}
+        bind:invalid={handle_invalid}
       />
+
+      <ColourPicker bind:value={current_user_info.colour} />
+
+      <div role="alert">
+        {#if save_error}<p class="text-sm text-error-text">{save_error}</p>{/if}
+      </div>
+      <button
+        type="submit"
+        class="btn mt-2 max-w-xs btn-primary"
+        disabled={saving || handle_invalid}
+      >
+        {#if saving}<span class="loading loading-xs loading-spinner"
+          ></span>{/if}
+        Save changes
+      </button>
+    </form>
+  {:else}
+    <div
+      role="status"
+      aria-label="Loading your profile"
+      class="mt-4 flex flex-col gap-3"
+    >
+      {#each { length: 3 }, i (i)}
+        <div class="h-4 w-24 skeleton"></div>
+        <div class="h-10 w-xs max-w-full skeleton"></div>
+      {/each}
+    </div>
+  {/if}
+</section>
+
+<section class={SECTION}>
+  <h2 class="text-lg font-semibold">Change password</h2>
+
+  <form class="flex flex-col" onsubmit={submit(update_password)}>
+    <fieldset class="fieldset">
+      <label class="label" for="current-password">Current password</label>
+      <input
+        id="current-password"
+        type="password"
+        class="input"
+        autocomplete="current-password"
+        required
+        bind:value={old_password}
+      />
+
+      <label class="label" for="new-password">New password</label>
+      <input
+        id="new-password"
+        type="password"
+        class="input"
+        autocomplete="new-password"
+        required
+        minlength="6"
+        aria-describedby="new-password-help"
+        bind:value={new_password}
+      />
+      <p id="new-password-help" class="text-xs text-base-content/80">
+        At least 6 characters.
+      </p>
     </fieldset>
 
-    <HandleField
-      bind:value={current_user_info.handle!}
-      bind:invalid={handle_invalid}
-    />
-
-    <ColourPicker bind:value={current_user_info.colour} />
-
     <div role="alert">
-      {#if save_error}<p class="text-sm text-error-text">{save_error}</p>{/if}
+      {#if password_error}<p class="text-sm text-error-text">
+          {password_error}
+        </p>{/if}
+    </div>
+    <div role="status">
+      {#if password_success}<p class="text-sm text-success-text">
+          {password_success}
+        </p>{/if}
     </div>
     <button
       type="submit"
-      class="btn mt-2 max-w-xs btn-primary"
-      disabled={saving || handle_invalid}
+      class="btn mt-2 max-w-xs"
+      disabled={changing_password}
     >
-      {#if saving}<span class="loading loading-xs loading-spinner"></span>{/if}
-      Save changes
+      {#if changing_password}<span class="loading loading-xs loading-spinner"
+        ></span>{/if}
+      Change password
     </button>
   </form>
-{:else}
-  <div
-    role="status"
-    aria-label="Loading your profile"
-    class="mt-4 flex flex-col gap-3"
-  >
-    {#each { length: 3 }, i (i)}
-      <div class="h-4 w-24 skeleton"></div>
-      <div class="h-10 w-xs max-w-full skeleton"></div>
-    {/each}
-  </div>
-{/if}
+</section>
 
-<h2 class="mt-10 text-xl font-semibold">Account security</h2>
-<hr class="my-2 border-base-300" />
-
-<form class="flex flex-col" onsubmit={submit(update_password)}>
-  <fieldset class="fieldset">
-    <legend class="fieldset-legend">Change password</legend>
-    <label class="label" for="current-password">Current password</label>
-    <input
-      id="current-password"
-      type="password"
-      class="input"
-      autocomplete="current-password"
-      required
-      bind:value={old_password}
-    />
-
-    <label class="label" for="new-password">New password</label>
-    <input
-      id="new-password"
-      type="password"
-      class="input"
-      autocomplete="new-password"
-      required
-      minlength="6"
-      aria-describedby="new-password-help"
-      bind:value={new_password}
-    />
-    <p id="new-password-help" class="text-xs text-base-content/80">
-      At least 6 characters.
+<section class={SECTION}>
+  <div>
+    <h2 class="text-lg font-semibold">Delete account</h2>
+    <p class="mt-1 max-w-prose text-sm text-base-content/80">
+      This deletes your profile and every timetable you own, including shared
+      ones. It can't be undone.
     </p>
-  </fieldset>
-
-  <div role="alert">
-    {#if password_error}<p class="text-sm text-error-text">
-        {password_error}
-      </p>{/if}
   </div>
-  <div role="status">
-    {#if password_success}<p class="text-sm text-success-text">
-        {password_success}
-      </p>{/if}
-  </div>
-  <button type="submit" class="btn mt-2 max-w-xs" disabled={changing_password}>
-    {#if changing_password}<span class="loading loading-xs loading-spinner"
-      ></span>{/if}
-    Change password
-  </button>
-</form>
 
-<h2 class="mt-10 text-xl font-semibold">Delete account</h2>
-<hr class="my-2 border-base-300" />
-
-<form class="flex flex-col" onsubmit={submit(delete_account)}>
-  <p class="max-w-prose text-sm">
-    This deletes your profile and every timetable you own, including shared
-    ones. It can't be undone.
-  </p>
-  <fieldset class="fieldset">
-    <label class="fieldset-legend" for="confirm-delete"
-      >Type your handle, {$currentUserInformation.handle}, to confirm</label
+  <form class="flex flex-col" onsubmit={submit(delete_account)}>
+    <fieldset class="fieldset">
+      <label class="fieldset-legend" for="confirm-delete"
+        >Type your handle, {$currentUserInformation.handle}, to confirm</label
+      >
+      <input
+        id="confirm-delete"
+        type="text"
+        class="input"
+        autocomplete="off"
+        autocapitalize="none"
+        spellcheck="false"
+        bind:value={confirm_delete}
+      />
+    </fieldset>
+    <div role="alert">
+      {#if delete_error}<p class="text-sm text-error-text">
+          {delete_error}
+        </p>{/if}
+    </div>
+    <button
+      type="submit"
+      class="btn mt-2 max-w-xs btn-error"
+      disabled={deleting || !handleConfirmed}
     >
-    <input
-      id="confirm-delete"
-      type="text"
-      class="input"
-      autocomplete="off"
-      autocapitalize="none"
-      spellcheck="false"
-      bind:value={confirm_delete}
-    />
-  </fieldset>
-  <div role="alert">
-    {#if delete_error}<p class="text-sm text-error-text">{delete_error}</p>{/if}
-  </div>
-  <button
-    type="submit"
-    class="btn mt-2 max-w-xs btn-error"
-    disabled={deleting || !handleConfirmed}
-  >
-    {#if deleting}<span class="loading loading-xs loading-spinner"></span>{/if}
-    Delete my account
-  </button>
-</form>
+      {#if deleting}<span class="loading loading-xs loading-spinner"
+        ></span>{/if}
+      Delete my account
+    </button>
+  </form>
+</section>
 
 <GenericDialog bind:dialog={change_image_dialog} label="Change profile picture">
   <ProfilePictureChangeComponent ondone={() => change_image_dialog?.close()} />

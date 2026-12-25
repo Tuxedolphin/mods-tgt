@@ -33,11 +33,6 @@
   }
 </script>
 
-<div class="alert text-center alert-warning">
-  Please use a personal email (not a school or company one), and check your spam
-  folder for the confirmation email.
-</div>
-
 {#if success}
   <p class="text-wrap text-success-text" role="status">{success}</p>
 {:else}
@@ -57,7 +52,15 @@
         bind:value={emailInput}
         class="validator input"
         placeholder="Email"
+        aria-describedby="register-email-help"
       />
+      <p
+        id="register-email-help"
+        class="text-left text-xs text-base-content/80"
+      >
+        Use a personal address. School and company ones often block our
+        confirmation email.
+      </p>
 
       <label class="label" for="register-password">Password</label>
       <input
@@ -85,7 +88,7 @@
       <button class="btn mt-4 btn-primary" disabled={loading}>
         {loading ? "Registering…" : "Register"}
       </button>
-      <a class="btn" href={resolve("/login")}>Back to login</a>
     </fieldset>
   </form>
+  <a class="btn mt-3 w-full" href={resolve("/login")}>Back to login</a>
 {/if}

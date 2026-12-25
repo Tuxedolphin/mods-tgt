@@ -3,40 +3,35 @@
 </script>
 
 <PageHeading title="Report an issue" />
-<hr class="my-2 border-base-300" />
 
-<p class="">
-  We're sorry to hear that you've faced an issue. You may report it using the
-  following methods:
-</p>
-
-<ul class="list m-2 list-disc">
-  <li>
-    Open an issue on <a
-      class="link"
-      target="_blank"
-      href="https://github.com/Tuxedolphin/mods-tgt/issues">GitHub</a
-    >
-  </li>
-  <li>
-    Report it using <a href="https://forms.gle/xe9v1qxjZo28kgT66" class="link"
-      >Google Forms</a
-    >
-  </li>
-  <li>
-    Send us an email: <a href="mailto:help@mods-tgt.com" class="link"
-      >help@mods-tgt.com</a
-    >
-  </li>
-</ul>
-
-<p class="">
-  In the reports, please include as much information as possible, like the steps
-  you took to get to the error, what you expected should happen, and also any
-  error messages that appear, it will help a lot!
-</p>
-
-<p class="">
-  Mods Together is under active development, thank you for helping us make this
-  product better!
-</p>
+<div class="flex max-w-prose flex-col gap-4">
+  <p>
+    Sorry something went wrong. You can tell us about it in any of these ways:
+  </p>
+  <ul class="flex list-disc flex-col gap-2 pl-5">
+    <li>
+      Open an issue on <a
+        class="link"
+        target="_blank"
+        rel="noopener"
+        href="https://github.com/Tuxedolphin/mods-tgt/issues">GitHub</a
+      >
+    </li>
+    <li>
+      Fill in our <a
+        href="https://forms.gle/xe9v1qxjZo28kgT66"
+        class="link"
+        target="_blank"
+        rel="noopener">Google Form</a
+      >
+    </li>
+    <li>
+      Email <a href="mailto:help@mods-tgt.com" class="link">help@mods-tgt.com</a
+      >
+    </li>
+  </ul>
+  <p>
+    It helps a lot to know what you did, what you expected to happen, and any
+    error message you saw.
+  </p>
+</div>

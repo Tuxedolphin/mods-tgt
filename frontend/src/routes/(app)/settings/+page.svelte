@@ -67,10 +67,9 @@
 </script>
 
 <PageHeading title="Settings" />
-<hr class="my-2 border-base-300" />
 
 {#if profile}
-  <fieldset class="mt-4 max-w-2xl">
+  <fieldset class="max-w-2xl">
     <legend class="mb-2 font-display font-medium">Theme</legend>
     <div class="grid gap-3 sm:grid-cols-3">
       {#each CHOICES as { value, label, samples } (value)}
@@ -98,7 +97,7 @@
     </div>
   </fieldset>
 
-  <label class="fieldset-legend mt-4" for="settings-theme">More themes</label>
+  <label class="fieldset-legend mt-8" for="settings-theme">More themes</label>
   <select
     id="settings-theme"
     class="select"
