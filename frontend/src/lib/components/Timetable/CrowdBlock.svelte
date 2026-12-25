@@ -5,6 +5,7 @@
   import type { Placement } from "#lib/timetable/layout.js";
   import {
     clock,
+    type GridLesson,
     HOUR_HEIGHT_REM,
     lessonId,
     WEEKDAYS,
@@ -14,16 +15,17 @@
     placement: Placement<Crowd>;
     /** Its top and height in the day, as CSS. */
     position: string;
-    /** Steps back while another class's meetings are being shown. */
-    faded: boolean;
+    /** Whether a class steps back while another's meetings are being shown. */
+    isFaded: (lesson: GridLesson) => boolean;
     /** One of its classes runs into a kept time. */
     runsInto: boolean;
     onpress: (crowd: Crowd, block: HTMLElement) => void;
   }
-  const { placement, position, faded, runsInto, onpress }: CrowdBlockProps =
+  const { placement, position, isFaded, runsInto, onpress }: CrowdBlockProps =
     $props();
 
   const crowd = $derived(placement.item);
+  const faded = $derived(crowd.lessons.every(isFaded));
   const ROWS_PER_HOUR = 3;
   const ROW_REM = HOUR_HEIGHT_REM / ROWS_PER_HOUR;
   const list = $derived(crowdRows(crowd, ROWS_PER_HOUR));
@@ -59,7 +61,10 @@
     ></span>
     {#each list.rows as { lesson, top } (lesson.key)}
       <span
-        class="absolute inset-x-1 mt-0.5 flex h-5 items-center gap-1"
+        class="absolute inset-x-1 mt-0.5 flex h-5 items-center gap-1 {!faded &&
+        isFaded(lesson)
+          ? 'opacity-35 transition-opacity delay-100'
+          : 'transition-opacity'}"
         style:top="{top * ROW_REM}rem"
       >
         <span class="hidden shrink-0 @[4.75rem]:block">

@@ -165,7 +165,15 @@
     { value: "me", label: "Me" },
     { value: "everyone", label: "Everyone" },
   ] as const;
-  let focus: (typeof FOCUSES)[number]["value"] = $state("me");
+  type Focus = (typeof FOCUSES)[number]["value"];
+  const FOCUS_KEY = "planner-focus";
+  let focus: Focus = $state(
+    localStorage.getItem(FOCUS_KEY) === "everyone" ? "everyone" : "me",
+  );
+  function focusOn(value: Focus) {
+    focus = value;
+    localStorage.setItem(FOCUS_KEY, value);
+  }
   const isMine = (lesson: GridLesson) =>
     lesson.owners.some(
       (o) => o.profile.userId === $currentUserInformation.userId,
@@ -332,7 +340,17 @@
       : "",
   );
   let chooser: { lesson: GridLesson; anchor: DOMRect } | null = $state(null);
-  let openCrowd: { crowd: Crowd; anchor: DOMRect } | null = $state(null);
+  let openCrowd: { key: string; anchor: DOMRect } | null = $state(null);
+  // Looked up afresh, as someone else's edit can change or break up the crowd while its list is open
+  const listedCrowd = $derived(
+    days
+      .flatMap((d) => d.placements.map((p) => p.item))
+      .filter(isCrowd)
+      .find((c) => c.key === openCrowd?.key),
+  );
+  $effect(() => {
+    if (openCrowd && !listedCrowd) openCrowd = null;
+  });
   // Without a pointer to hover with, the chooser is what says where else a class meets
   const noHover = new MediaQuery("hover: none", false);
 
@@ -372,9 +390,8 @@
         d.placements.some((p) => lessonsOf(p.item).some(isLinked)),
       ),
   );
-  const isFaded = (item: GridItem) =>
-    showingLinked &&
-    !lessonsOf(item).some((l) => pointed?.key === l.key || isLinked(l));
+  const isFaded = (lesson: GridLesson) =>
+    showingLinked && pointed?.key !== lesson.key && !isLinked(lesson);
 
   let grid: HTMLElement | undefined = $state();
   function stopChoosing() {
@@ -421,8 +438,19 @@
 
   function pressCrowd(crowd: Crowd, block: HTMLElement) {
     if ($chooseModState.lessonType) stopChoosing();
-    else openCrowd = { crowd, anchor: block.getBoundingClientRect() };
+    else openCrowd = { key: crowd.key, anchor: block.getBoundingClientRect() };
   }
+
+  function pickFromCrowd(lesson: GridLesson) {
+    startChoosing(lesson);
+    // The class comes out of the list while it is being changed, which removes the block pressed
+    void returnFocus(
+      lessonId(lesson.timetableId, lesson.moduleCode, lesson.lesson.lessonType),
+    );
+  }
+
+  const runsInto = (lesson: GridLesson) =>
+    overlapping(lesson, room.keptTimes).map((k) => k.label);
 
   async function pick(
     { moduleCode, lesson }: GridLesson,
@@ -500,7 +528,7 @@
 
 <!-- One row whose height doesn't change, so choosing a class doesn't push the grid down -->
 <div
-  class="mb-2 flex min-h-8 items-center gap-2 text-xs max-md:flex-col max-md:items-stretch"
+  class="mb-2 flex min-h-9 items-center gap-2 text-xs max-md:flex-col max-md:items-stretch"
 >
   {#if $chooseModState.lessonType}
     <div role="status" class="flex flex-1 items-center gap-2">
@@ -560,7 +588,7 @@
             label="Focus on"
             options={FOCUSES}
             value={focus}
-            onchange={(value) => (focus = value)}
+            onchange={focusOn}
           />
         {/if}
         <div class="flex items-center gap-2 md:ml-2">
@@ -718,10 +746,8 @@
               <CrowdBlock
                 placement={{ ...placement, item }}
                 position={position(item.start, item.end)}
-                faded={isFaded(item)}
-                runsInto={item.lessons.some(
-                  (l) => overlapping(l, room.keptTimes).length > 0,
-                )}
+                {isFaded}
+                runsInto={item.lessons.some((l) => runsInto(l).length > 0)}
                 onpress={pressCrowd}
               />
             {:else}
@@ -729,7 +755,7 @@
                 placement={{ ...placement, item }}
                 {hours}
                 {canEdit}
-                runsInto={overlapping(item, room.keptTimes).map((k) => k.label)}
+                runsInto={runsInto(item)}
                 moved={isMoved(item)}
                 showOwner={sharedView}
                 linked={isLinked(item)}
@@ -764,11 +790,13 @@
   {/key}
 {/if}
 
-{#if openCrowd}
+{#if openCrowd && listedCrowd}
   {#key openCrowd}
     <CrowdList
-      {...openCrowd}
-      onpick={canEdit ? startChoosing : undefined}
+      crowd={listedCrowd}
+      anchor={openCrowd.anchor}
+      onpick={canEdit ? pickFromCrowd : undefined}
+      {runsInto}
       onclose={() => (openCrowd = null)}
     />
   {/key}

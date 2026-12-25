@@ -38,6 +38,11 @@
       );
       position = `left: ${left}px; top: ${top}px`;
     }
+    // Opening a popover leaves focus on the block behind it
+    const first =
+      popover!.querySelector<HTMLElement>("li button") ??
+      popover!.querySelector("button");
+    first?.focus({ preventScroll: true });
   });
 </script>
 

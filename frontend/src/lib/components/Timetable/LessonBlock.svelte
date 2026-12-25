@@ -124,11 +124,9 @@
   style:left="{left}%"
   style:width="{width}%"
   disabled={!canEdit}
-  data-lesson={lessonId(
-    lesson.timetableId,
-    lesson.moduleCode,
-    lesson.lesson.lessonType,
-  )}
+  data-lesson={lesson.isChoice
+    ? undefined
+    : lessonId(lesson.timetableId, lesson.moduleCode, lesson.lesson.lessonType)}
   title={description}
   aria-label={description}
   onclick={(e) => onpress(lesson, e.currentTarget)}
@@ -163,11 +161,7 @@
     >
     <!-- Wraps in a narrow column: the class number is what tells two choices apart, and what it takes
          to join a friend's class -->
-    <span
-      class="line-clamp-2 shrink-0 text-[11px] wrap-anywhere {quiet
-        ? 'hidden @[4rem]:[display:-webkit-box]'
-        : ''}"
-    >
+    <span class="line-clamp-2 shrink-0 text-[11px] wrap-anywhere">
       {LESSON_TYPE_ABBREV[lesson.lesson.lessonType] ?? lesson.lesson.lessonType}
       {classLabel}
     </span>

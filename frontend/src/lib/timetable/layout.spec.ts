@@ -151,6 +151,11 @@ describe("layoutDay", () => {
     expect(result.Alone).toMatchObject({ column: 0, columns: 1, span: 1 });
   });
 
+  it("asks for no extra width when every lesson is as heavy", () => {
+    const pair = [lesson("A", "1000", "1200"), lesson("B", "1000", "1200")];
+    expect(layout(pair, () => 2)).toEqual(layout(pair));
+  });
+
   it("never overlaps lessons in random days", () => {
     let seed = 7;
     const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;

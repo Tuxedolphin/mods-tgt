@@ -60,7 +60,9 @@ export function layoutDay<T>(
         return { lesson, column };
       });
 
-    const widths = columns.map((c) => Math.max(...c.map((l) => l.weight)));
+    const heaviest = columns.map((c) => Math.max(...c.map((l) => l.weight)));
+    const narrowest = Math.min(...heaviest);
+    const widths = heaviest.map((width) => width / narrowest);
     const across = (from: number, to: number) =>
       widths.slice(from, to).reduce((sum, width) => sum + width, 0);
     return placed.map(({ lesson, column }) => {

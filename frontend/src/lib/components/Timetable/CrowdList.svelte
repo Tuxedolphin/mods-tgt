@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { TriangleAlert } from "@lucide/svelte";
   import BlobHuddle from "#lib/components/Profile/BlobHuddle.svelte";
   import { currentUserInformation } from "#lib/shared/shared.svelte.js";
   import type { Crowd } from "#lib/timetable/focus.js";
@@ -12,9 +13,11 @@
     anchor: DOMRect;
     /** Starts changing a class; left out for someone who may only look. */
     onpick?: (lesson: GridLesson) => void;
+    /** Labels of the kept times a class runs into. */
+    runsInto: (lesson: GridLesson) => string[];
     onclose: () => void;
   }
-  const { crowd, anchor, onpick, onclose }: CrowdListProps = $props();
+  const { crowd, anchor, onpick, runsInto, onclose }: CrowdListProps = $props();
 
   const names = (lesson: GridLesson) =>
     lesson.owners
@@ -27,6 +30,7 @@
 </script>
 
 {#snippet details(lesson: GridLesson)}
+  {@const kept = runsInto(lesson)}
   <span class="min-w-0 flex-1 leading-tight">
     <span class="font-medium">{lesson.moduleCode}</span>
     <span class="text-base-content/80">
@@ -39,6 +43,12 @@
         : ""}
     </span>
     <span class="block text-xs text-base-content/80">{names(lesson)}</span>
+    {#if kept.length > 0}
+      <span class="flex items-center gap-1 text-xs font-medium">
+        <TriangleAlert size={12} class="shrink-0" aria-hidden="true" />
+        Runs into {kept.join(", ")}
+      </span>
+    {/if}
   </span>
   <BlobHuddle
     profiles={lesson.owners.slice(0, 3).map((o) => o.profile)}
