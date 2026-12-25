@@ -11,11 +11,10 @@ import { timetableListVersion } from "./shared.svelte";
 export function timetableList(
   fetch: () => Promise<Result<TimetableOverviewResponse[], string>>,
 ) {
-  const list = $state({
-    items: [] as TimetableOverviewResponse[],
-    loaded: false,
-    error: "",
-  });
+  // Only ever replaced whole, so there's no need to track every class inside
+  let items = $state.raw<TimetableOverviewResponse[]>([]);
+  let loaded = $state(false);
+  let error = $state("");
   let latest = 0;
 
   async function load() {
@@ -23,16 +22,26 @@ export function timetableList(
     const result = await fetch();
     if (ticket !== latest) return;
     if (result.isErr()) {
-      list.error = result.error;
+      error = result.error;
     } else {
-      list.error = "";
-      list.items = result.value;
+      error = "";
+      items = result.value;
     }
-    list.loaded = true;
+    loaded = true;
   }
 
   $effect(() =>
     timetableListVersion.subscribe(() => untrack(() => void load())),
   );
-  return list;
+  return {
+    get items() {
+      return items;
+    },
+    get loaded() {
+      return loaded;
+    },
+    get error() {
+      return error;
+    },
+  };
 }

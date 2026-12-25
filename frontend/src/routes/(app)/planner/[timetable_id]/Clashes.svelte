@@ -1,6 +1,7 @@
 <script lang="ts">
   import { TriangleAlert } from "@lucide/svelte";
   import { clashesIn } from "#lib/timetable/clashes.js";
+  import { moduleCodesOf } from "#lib/timetable/modules.js";
   import type { LessonKey, TimetableModule } from "#lib/types/db_raw_types.js";
   import { loadModules } from "#lib/utils/fetch_from_cache.js";
 
@@ -13,9 +14,7 @@
   const { metaData, acadYear, semester, skipped }: ClashesProps = $props();
 
   const MAX_SHOWN = 4;
-  const codes = $derived(
-    [...new Set(metaData.map((m) => m.moduleCode))].join(","),
-  );
+  const codes = $derived(moduleCodesOf(metaData));
   const loading = $derived(
     loadModules(codes.split(",").filter(Boolean), acadYear),
   );

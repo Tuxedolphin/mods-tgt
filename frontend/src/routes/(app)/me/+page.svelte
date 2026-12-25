@@ -112,15 +112,15 @@
     e.preventDefault();
     void action();
   };
-</script>
 
-<svelte:head><title>Profile · Mods Together</title></svelte:head>
+  /** What a section is about, beside its form where there's room. */
+  const SECTION =
+    "grid gap-x-12 gap-y-4 border-base-300 py-8 not-first-of-type:border-t first-of-type:pt-0 lg:grid-cols-[16rem_minmax(0,1fr)]";
+</script>
 
 <PageHeading title="Profile" />
 
-<section
-  class="grid gap-x-12 gap-y-4 border-base-300 py-8 not-first-of-type:border-t first-of-type:pt-0 lg:grid-cols-[16rem_minmax(0,1fr)]"
->
+<section class={SECTION}>
   <div class="relative h-fit w-fit">
     <UserAvatarComponent
       size={128}
@@ -189,9 +189,7 @@
   {/if}
 </section>
 
-<section
-  class="grid gap-x-12 gap-y-4 border-base-300 py-8 not-first-of-type:border-t first-of-type:pt-0 lg:grid-cols-[16rem_minmax(0,1fr)]"
->
+<section class={SECTION}>
   <h2 class="text-lg font-semibold">Change password</h2>
 
   <form class="flex flex-col" onsubmit={submit(update_password)}>
@@ -244,9 +242,7 @@
   </form>
 </section>
 
-<section
-  class="grid gap-x-12 gap-y-4 border-base-300 py-8 not-first-of-type:border-t first-of-type:pt-0 lg:grid-cols-[16rem_minmax(0,1fr)]"
->
+<section class={SECTION}>
   <div>
     <h2 class="text-lg font-semibold">Delete account</h2>
     <p class="mt-1 max-w-prose text-sm text-base-content/80">

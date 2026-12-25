@@ -94,11 +94,11 @@
 <ModTogetherHero attempt_redirect={false} art={you}>
   <RequireSession>
     {#if welcome_back}
-      <h1 class="font-semibold">
+      <h1 class="font-semibold text-balance">
         Mods Together has been updated, and we need a little more about you.
       </h1>
     {:else}
-      <h1 class="font-semibold">
+      <h1 class="font-semibold text-balance">
         Welcome to Mods Together! Tell us a little about you.
       </h1>
     {/if}

@@ -1,6 +1,7 @@
 <script lang="ts">
   import PersonBlob from "#lib/components/Profile/PersonBlob.svelte";
   import { layoutDay } from "#lib/timetable/layout.js";
+  import { moduleCodesOf } from "#lib/timetable/modules.js";
   import { buildLessons, withDistinctColours } from "#lib/timetable/week.js";
   import type { TimetableDetailedResponse } from "#lib/types/db_raw_types.js";
   import { loadModules } from "#lib/utils/fetch_from_cache.js";
@@ -31,15 +32,10 @@
   const dip = (x: number) =>
     FOLD * (1 - Math.abs(x - WIDTH / 2) / (WIDTH / 2 - EDGE));
 
-  const codes = $derived(
-    [
-      ...new Set(
-        timetables.flatMap((t) => t.metaData.map((m) => m.moduleCode)),
-      ),
-    ].join(","),
-  );
+  const codes = $derived(moduleCodesOf(timetables.flatMap((t) => t.metaData)));
+  const acadYear = $derived(timetables[0].academicYear);
   const loading = $derived(
-    loadModules(codes.split(",").filter(Boolean), timetables[0].academicYear),
+    loadModules(codes.split(",").filter(Boolean), acadYear),
   );
 
   const DAY_WIDTH = (WIDTH - 2 * EDGE - 12) / 5;

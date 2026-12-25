@@ -16,7 +16,7 @@
   {#if list.error}
     <LoadError message={list.error} onretry={refreshTimetableLists} />
   {:else if list.items.length === 0}
-    <div class="flex flex-col items-center">
+    <div class="flex flex-col items-center text-center text-balance">
       <enhanced:img class="w-64" src={mods_tgt_peek} alt="" />
       <p>Nothing shared with you yet.</p>
       <p class="text-sm text-base-content/80">

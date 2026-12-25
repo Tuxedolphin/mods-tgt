@@ -15,22 +15,21 @@
     PUBLIC_GITHUB_SHA_VALUE,
   } from "$app/env/public";
 
-  // There is no planner index page, so go back to the last timetable opened
-  const planner_path = $derived(
-    $currentWorkingTimetable.timetable_id
-      ? resolve("/(app)/planner/[timetable_id]", {
-          timetable_id: $currentWorkingTimetable.timetable_id,
-        })
-      : resolve("/(app)/home"),
-  );
   const navigation_items: NavigationItemProp[] = $derived([
     { icon: House, title: "Home", path: resolve("/(app)/home") },
-    {
-      icon: Calendar1,
-      title: "Planner",
-      path: planner_path,
-      match: resolve("/(app)/planner"),
-    },
+    // The last timetable opened, so there's no tab until there has been one
+    ...($currentWorkingTimetable.timetable_id
+      ? [
+          {
+            icon: Calendar1,
+            title: "Planner",
+            path: resolve("/(app)/planner/[timetable_id]", {
+              timetable_id: $currentWorkingTimetable.timetable_id,
+            }),
+            match: resolve("/(app)/planner"),
+          },
+        ]
+      : []),
     {
       icon: Share2,
       title: "Shared with me",

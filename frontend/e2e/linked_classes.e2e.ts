@@ -70,6 +70,11 @@ test("a class that meets several times is shown, and changed, as one", async ({
 
     // One block for the lecture all 26 classes share, not 26
     await tutorial.click();
+    // The pointer still rests on the class clicked, which mustn't fade the ones to choose from
+    const choice = block(page, "Lecture G05 · Tuesday 08:00–10:00");
+    await expect(choice).toBeVisible();
+    await page.waitForTimeout(400);
+    await expect(choice).toHaveCSS("opacity", "1");
     await page.mouse.move(0, 0);
     await expect(block(page, "LT17")).toHaveCount(1);
     const lab = block(page, "Lecture G05 · Tuesday 08:00–10:00");

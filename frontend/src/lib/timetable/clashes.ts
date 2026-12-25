@@ -3,7 +3,7 @@ import type { Module, RawLesson } from "#lib/types/modules.js";
 import { distinctBy } from "#lib/utils/collections.js";
 import { isTaught } from "./modules";
 import { includesMeeting, slotOf } from "./slots";
-import { clock, isRoom, semesterLessons, toMinutes } from "./week";
+import { clock, semesterLessons, sessionKey, toMinutes } from "./week";
 
 export interface Clash {
   /** The two modules, or one twice when its own classes overlap. */
@@ -16,13 +16,6 @@ export interface Clash {
 // A few modules give dates instead of week numbers; assume those can meet in any week
 const shareAWeek = ({ weeks: a }: RawLesson, { weeks: b }: RawLesson) =>
   !Array.isArray(a) || !Array.isArray(b) || a.some((week) => b.includes(week));
-
-/** Classes of one module held as one, in the same room at the same time, which a TA can teach at once. */
-const heldTogether = (a: RawLesson, b: RawLesson) =>
-  isRoom(a.venue) &&
-  a.venue === b.venue &&
-  slotOf(a) === slotOf(b) &&
-  JSON.stringify(a.weeks) === JSON.stringify(b.weeks);
 
 const examTime = new Intl.DateTimeFormat("en-SG", {
   timeZone: "Asia/Singapore",
@@ -72,7 +65,7 @@ export function clashesIn(
         a.code === b.code &&
         a.lesson.lessonType === b.lesson.lessonType &&
         (a.lesson.classNo === b.lesson.classNo ||
-          heldTogether(a.lesson, b.lesson));
+          sessionKey(a.lesson) === sessionKey(b.lesson));
       if (
         sameClass ||
         a.lesson.day !== b.lesson.day ||

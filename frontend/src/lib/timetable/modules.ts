@@ -6,6 +6,10 @@ import type { Module, RawLesson } from "#lib/types/modules.js";
 import { distinctBy } from "#lib/utils/collections.js";
 import { hasClass, includesMeeting, NO_CLASS, slotOf } from "./slots";
 
+/** A timetable's module codes as text, so what is loaded for them isn't loaded again when only a class changes. */
+export const moduleCodesOf = (metaData: readonly TimetableModule[]): string =>
+  [...new Set(metaData.map((m) => m.moduleCode))].join(",");
+
 /**
  * A module's first class of each lesson type, so a new module starts with a full set. One without
  * classes is still added, to be listed and counted.

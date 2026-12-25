@@ -14,7 +14,7 @@
   import { notify } from "#lib/stores/toasts.js";
   import { layoutDay } from "#lib/timetable/layout.js";
   import { hasClass, slotOf } from "#lib/timetable/slots.js";
-  import { applyChanges, movedKey } from "#lib/timetable/better_fit.js";
+  import { applyChanges } from "#lib/timetable/better_fit.js";
   import {
     keepFree,
     KEPT_KINDS,
@@ -33,6 +33,7 @@
     buildLessons,
     classId,
     classIdsOf,
+    lessonId,
     clock,
     HOUR_HEIGHT_REM,
     lunchesTogether,
@@ -62,7 +63,7 @@
     acadYear: string;
     semester: number;
     timetable_name: string;
-    /** Set while trying out a suggestion: the classes it moves, by {@link movedKey}. */
+    /** Set while trying out a suggestion: the classes it moves, by {@link lessonId}. */
     moved?: ReadonlySet<string>;
     /** Opens the list of kept times. */
     onkepttimes: () => void;
@@ -172,7 +173,7 @@
   const isMoved = (lesson: (typeof lessons)[number]) =>
     lesson.owners.some((o) =>
       moved?.has(
-        movedKey(o.timetableId, lesson.moduleCode, lesson.lesson.lessonType),
+        lessonId(o.timetableId, lesson.moduleCode, lesson.lesson.lessonType),
       ),
     );
 
@@ -269,15 +270,11 @@
     weekdayFormat.format(new Date(2026, 0, 26 + day));
   const hourLabel = (hour: number) => `${String(hour).padStart(2, "0")}:00`;
 
-  const teaching = $derived(
-    isTaught(
-      timetables.find((t) => t.id === $chooseModState.selectedTimetableId)
-        ?.metaData ?? [],
-      $chooseModState.moduleCode,
-    ),
-  );
   const changing = $derived(
     timetables.find((t) => t.id === $chooseModState.selectedTimetableId),
+  );
+  const teaching = $derived(
+    isTaught(changing?.metaData ?? [], $chooseModState.moduleCode),
   );
   /** "Alex's " when it isn't the viewer's own timetable being changed. */
   const whose = $derived(
@@ -292,11 +289,14 @@
   // A class can meet several times a week, so pointing at one meeting fades all but the rest of them.
   // A block standing for many classes would leave nearly everything lit, which says nothing
   const MAX_LINKED_CLASSES = 3;
-  let pointed: { key: string; classes: string[] } | null = $state(null);
-  function pointAt(
-    lesson: GridLesson | null,
-    classNos: readonly string[] = lesson?.classNos ?? [],
-  ) {
+  let pointed = $state<{
+    key: string;
+    classes: string[];
+    /** One to pick from, rather than one already drawn. */
+    option: boolean;
+  } | null>(null);
+  function pointAt(lesson: GridLesson | null, option?: ClassOption) {
+    const classNos = option ? [option.classNo] : (lesson?.classNos ?? []);
     pointed =
       lesson && classNos.length <= MAX_LINKED_CLASSES
         ? {
@@ -304,6 +304,7 @@
             classes: classNos.map((no) =>
               classId(lesson.moduleCode, lesson.lesson.lessonType, no),
             ),
+            option: !!option || lesson.isChoice,
           }
         : null;
   }
@@ -313,8 +314,11 @@
     pointed.key !== lesson.key &&
     !(teaching && lesson.isChoice) &&
     classIdsOf(lesson).some((c) => pointed!.classes.includes(c));
+  // While choosing, the pointer rests on the class just clicked; fading for that one would hide the
+  // classes there are to choose from
   const showingLinked = $derived(
-    days.some((d) => d.placements.some((p) => isLinked(p.item))),
+    (!$chooseModState.lessonType || !!pointed?.option) &&
+      days.some((d) => d.placements.some((p) => isLinked(p.item))),
   );
   const isFaded = (lesson: GridLesson) =>
     showingLinked && pointed?.key !== lesson.key && !isLinked(lesson);
@@ -325,7 +329,7 @@
     const { selectedTimetableId, moduleCode, lessonType } = $chooseModState;
     $chooseModState = NO_CHOICE;
     pointed = null;
-    void returnFocus(`${selectedTimetableId}|${moduleCode}|${lessonType}`);
+    void returnFocus(lessonId(selectedTimetableId, moduleCode, lessonType));
   }
 
   // The button just pressed is often gone, which would send the next Tab back to the top of the page
@@ -390,7 +394,7 @@
 
     // Stays in this mode, as a TA usually has more than one class to pick
     const changed = withTaughtMeeting(
-      timetables.find((t) => t.id === id)?.metaData ?? [],
+      changing?.metaData ?? [],
       moduleCode,
       semesterLessons(modules.get(moduleCode), semester),
       { lessonType, lessonNo: classNo, slot: slotOf(lesson) },
@@ -440,11 +444,11 @@
       <span>
         {#if teaching}
           Pick {whose || "the "}{$chooseModState.moduleCode} classes to teach from
-          the faded ones. Click one again to drop it.
+          the dashed ones. Click one again to drop it.
         {:else}
           Choose {whose ? `${whose}new` : "a new"}
           {$chooseModState.moduleCode}
-          {$chooseModState.lessonType.toLowerCase()} from the faded classes{phone.current
+          {$chooseModState.lessonType.toLowerCase()} from the dashed classes{phone.current
             ? ""
             : ", or press Esc"}.
         {/if}
@@ -644,7 +648,7 @@
               linked={isLinked(placement.item)}
               faded={isFaded(placement.item)}
               onpress={press}
-              onpoint={pointAt}
+              onpoint={(lesson) => pointAt(lesson)}
             />
           {/each}
         </div>
@@ -662,7 +666,7 @@
       {anchor}
       onpick={(option) => pick(lesson, option)}
       onpoint={(option) =>
-        option && !teaching ? pointAt(lesson, [option.classNo]) : pointAt(null)}
+        option && !teaching ? pointAt(lesson, option) : pointAt(null)}
       onclose={() => {
         chooser = null;
         pointed = null;

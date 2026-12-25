@@ -121,7 +121,11 @@
   style:left="{left}%"
   style:width="{width}%"
   disabled={!canEdit}
-  data-lesson={lessonId(lesson)}
+  data-lesson={lessonId(
+    lesson.timetableId,
+    lesson.moduleCode,
+    lesson.lesson.lessonType,
+  )}
   title={description}
   aria-label={description}
   onclick={(e) => onpress(lesson, e.currentTarget)}

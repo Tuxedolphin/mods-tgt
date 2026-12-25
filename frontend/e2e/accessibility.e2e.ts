@@ -26,6 +26,10 @@ test("dialogs are modal, closable and start on the safe choice", async ({
 
 test("the Planner tab returns to the last timetable", async ({ page }) => {
   await logIn(page);
+  await expect(
+    page.getByRole("link", { name: "Shared with me" }),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "Planner" })).toHaveCount(0);
   await page.goto(`/planner/${state().crowdedId}`);
   await page.getByRole("link", { name: "Home" }).first().click();
   await page.getByRole("link", { name: "Planner" }).first().click();
