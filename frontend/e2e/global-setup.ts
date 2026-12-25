@@ -139,6 +139,52 @@ export default async function globalSetup() {
     }),
   );
 
+  // Four people whose Tuesday afternoons run into each other
+  const busy = await timetable("Busy room", [
+    lesson("CS2103T", "Lecture", "G05"),
+    lesson("CS2100", "Tutorial", "33"),
+    lesson("CS2030S", "Lecture", "1"),
+  ]);
+  await inRoom(owner.accessToken, busy.id, (hub) =>
+    hub.invoke("UpdateRoomVisibility", busy.id, "publicEdit"),
+  );
+  const [ava, ben] = await Promise.all([createUser("ava"), createUser("ben")]);
+  for (const [person, metaData] of [
+    [
+      friend,
+      [
+        lesson("CS2103T", "Lecture", "G05"),
+        lesson("IS1108", "Tutorial", "14"),
+        lesson("ST2334", "Tutorial", "22"),
+      ],
+    ],
+    [
+      ava,
+      [
+        lesson("CS2103T", "Lecture", "G08"),
+        lesson("CS1231S", "Tutorial", "09A"),
+        lesson("MA2001", "Lecture", "1"),
+      ],
+    ],
+    [
+      ben,
+      [
+        lesson("GEA1000", "Tutorial", "D05"),
+        lesson("CS2106", "Lecture", "1"),
+        lesson("MA1521", "Lecture", "1"),
+      ],
+    ],
+  ] as const) {
+    await inRoom(person.accessToken, busy.id, (hub) =>
+      hub.invoke("CreateTimetable", {
+        name: "Busy room",
+        semester: 1,
+        academicYear: "2026-2027",
+        metaData,
+      }),
+    );
+  }
+
   const state: E2EState = {
     owner: { email: owner.email, handle: owner.handle },
     crowdedId: (await timetable("Crowded Monday", crowded)).id,
@@ -146,6 +192,7 @@ export default async function globalSetup() {
     sharedId: shared.id,
     friend: { email: friend.email },
     fitId: fit.id,
+    busyId: busy.id,
   };
   writeFileSync(STATE_FILE, JSON.stringify(state));
 }

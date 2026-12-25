@@ -17,6 +17,8 @@ export interface E2EState {
   friend: { email: string };
   /** A public-edit room where both take CS2100 and CS2040S in different classes. */
   fitId: string;
+  /** A public-edit room of four, where three friends' classes meet at once on Tuesday afternoon. */
+  busyId: string;
 }
 
 export const state = (): E2EState =>

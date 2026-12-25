@@ -10,8 +10,8 @@ function lesson(name: string, from: string, to: string): Lesson {
   return { name, start: hhmm(from), end: hhmm(to) };
 }
 
-function layout(lessons: Lesson[]) {
-  const placed = layoutDay(lessons, (l) => l);
+function layout(lessons: Lesson[], weightOf?: (lesson: Lesson) => number) {
+  const placed = layoutDay(lessons, (l) => l, weightOf);
   return Object.fromEntries(placed.map((p) => [p.item.name, p]));
 }
 
@@ -137,6 +137,20 @@ describe("layoutDay", () => {
     expect(late.columns).toBeLessThan(morning[0].columns);
   });
 
+  it("puts a heavier lesson first and gives it more of the width", () => {
+    const result = layout(
+      [
+        lesson("Theirs", "1000", "1300"),
+        lesson("Mine", "1100", "1200"),
+        lesson("Alone", "1400", "1500"),
+      ],
+      (l) => (l.name === "Mine" ? 2 : 1),
+    );
+    expect(result.Mine).toMatchObject({ column: 0, columns: 3, span: 2 });
+    expect(result.Theirs).toMatchObject({ column: 2, columns: 3, span: 1 });
+    expect(result.Alone).toMatchObject({ column: 0, columns: 1, span: 1 });
+  });
+
   it("never overlaps lessons in random days", () => {
     let seed = 7;
     const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -153,6 +167,14 @@ describe("layoutDay", () => {
         },
       );
       expectNoVisualOverlap(layoutDay(lessons, (l) => l));
+      const weights = [1, 1.5, 2];
+      expectNoVisualOverlap(
+        layoutDay(
+          lessons,
+          (l) => l,
+          (l) => weights[Number(l.name.slice(1)) % 3],
+        ),
+      );
     }
   });
 });
