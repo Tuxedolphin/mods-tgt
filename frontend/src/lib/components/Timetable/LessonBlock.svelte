@@ -25,6 +25,8 @@
     linked?: boolean;
     /** Steps back while another class's meetings are being shown. */
     faded?: boolean;
+    /** A class the viewer isn't in, drawn lightly behind the ones they are. */
+    quiet?: boolean;
     onpress: (lesson: GridLesson, block: HTMLElement) => void;
     /** The pointer or focus came to this block, or left it. */
     onpoint: (lesson: GridLesson | null) => void;
@@ -40,6 +42,7 @@
     showOwner,
     linked = false,
     faded = false,
+    quiet = false,
     onpress,
     onpoint,
     runsInto = [],
@@ -56,7 +59,7 @@
   const MAX_BADGES = 3;
   /** A class together is what people come to find, so its blobs are larger where they fit. */
   const sharedForLong = $derived(
-    lesson.owners.length > 1 && lesson.end - lesson.start >= 120,
+    !quiet && lesson.owners.length > 1 && lesson.end - lesson.start >= 120,
   );
   const ownerNames = $derived(
     lesson.owners
@@ -121,11 +124,9 @@
   style:left="{left}%"
   style:width="{width}%"
   disabled={!canEdit}
-  data-lesson={lessonId(
-    lesson.timetableId,
-    lesson.moduleCode,
-    lesson.lesson.lessonType,
-  )}
+  data-lesson={lesson.isChoice
+    ? undefined
+    : lessonId(lesson.timetableId, lesson.moduleCode, lesson.lesson.lessonType)}
   title={description}
   aria-label={description}
   onclick={(e) => onpress(lesson, e.currentTarget)}
@@ -134,17 +135,19 @@
   onfocus={(e) => e.currentTarget.matches(":focus-visible") && onpoint(lesson)}
   onblur={() => onpoint(null)}
 >
-  <!-- A class to switch to fades only its colour, so its text keeps full contrast -->
+  <!-- A class to switch to, or a quiet one, fades only its colour, so its text keeps full contrast -->
   <div
-    class="relative isolate flex h-full w-full flex-col overflow-hidden rounded-lg border-[1.5px] border-ink px-1 py-0.5 leading-tight text-ink {moved
+    class="relative isolate flex h-full w-full flex-col overflow-hidden rounded-lg px-1 py-0.5 leading-tight {moved
       ? 'inset-ring-2 inset-ring-ink'
-      : ''} {lesson.isChoice ? 'border-dashed bg-white' : lesson.colour}"
+      : ''} {quiet
+      ? 'border border-base-content/30 bg-base-100 text-base-content'
+      : `border-[1.5px] border-ink text-ink ${lesson.isChoice ? 'border-dashed bg-white' : lesson.colour}`}"
   >
-    {#if lesson.isChoice}
+    {#if lesson.isChoice || quiet}
       <span
-        class="absolute inset-0 -z-10 transition-opacity group-hover:opacity-80 {linked
-          ? 'opacity-80'
-          : 'opacity-40'} {lesson.colour}"
+        class="absolute inset-0 -z-10 transition-opacity {quiet
+          ? 'opacity-25 group-hover:opacity-40'
+          : `group-hover:opacity-80 ${linked ? 'opacity-80' : 'opacity-40'}`} {lesson.colour}"
         aria-hidden="true"
       ></span>
     {/if}
@@ -156,12 +159,13 @@
       / {lesson.moduleCode.length * CODE_GLYPH_EM}), {CODE_MAX_PX}px)"
       >{codeParts[0]}{#if codeParts[1]}<wbr />{codeParts[1]}{/if}</span
     >
-    <!-- Wraps in a narrow column: the class number is what tells two choices apart -->
+    <!-- Wraps in a narrow column: the class number is what tells two choices apart, and what it takes
+         to join a friend's class -->
     <span class="line-clamp-2 shrink-0 text-[11px] wrap-anywhere">
       {LESSON_TYPE_ABBREV[lesson.lesson.lessonType] ?? lesson.lesson.lessonType}
       {classLabel}
     </span>
-    {#if !several}
+    {#if !several && !quiet}
       <span class="hidden truncate text-[11px] @[5rem]:block">
         {lesson.lesson.venue}
       </span>
@@ -171,7 +175,7 @@
     {/if}
     {#if moved || runsInto.length > 0}
       <span
-        class="absolute right-0.5 bottom-0.5 flex gap-0.5 rounded-full bg-white p-0.5"
+        class="absolute right-0.5 bottom-0.5 flex gap-0.5 rounded-full bg-white p-0.5 text-ink"
         aria-hidden="true"
       >
         {#if moved}<ArrowRightLeft size={12} strokeWidth={2.5} />{/if}

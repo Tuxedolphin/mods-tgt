@@ -12,6 +12,13 @@
   import BlobHuddle from "#lib/components/Profile/BlobHuddle.svelte";
   import PersonBlob from "#lib/components/Profile/PersonBlob.svelte";
   import { notify } from "#lib/stores/toasts.js";
+  import {
+    type Crowd,
+    gatherCrowds,
+    type GridItem,
+    isCrowd,
+    lessonsOf,
+  } from "#lib/timetable/focus.js";
   import { layoutDay } from "#lib/timetable/layout.js";
   import { hasClass, slotOf } from "#lib/timetable/slots.js";
   import { applyChanges } from "#lib/timetable/better_fit.js";
@@ -55,6 +62,8 @@
   import type { Module } from "#lib/types/modules.js";
   import { loadModules } from "#lib/utils/fetch_from_cache.js";
   import ClassChooser from "./ClassChooser.svelte";
+  import CrowdBlock from "./CrowdBlock.svelte";
+  import CrowdList from "./CrowdList.svelte";
   import LessonBlock from "./LessonBlock.svelte";
   import TimetableSkeleton from "./TimetableSkeleton.svelte";
 
@@ -151,6 +160,40 @@
       colours: room.colours,
     }),
   );
+
+  const FOCUSES = [
+    { value: "me", label: "Me" },
+    { value: "everyone", label: "Everyone" },
+  ] as const;
+  type Focus = (typeof FOCUSES)[number]["value"];
+  const FOCUS_KEY = "planner-focus";
+  let focus: Focus = $state(
+    localStorage.getItem(FOCUS_KEY) === "everyone" ? "everyone" : "me",
+  );
+  function focusOn(value: Focus) {
+    focus = value;
+    localStorage.setItem(FOCUS_KEY, value);
+  }
+  const isMine = (lesson: GridLesson) =>
+    lesson.owners.some(
+      (o) => o.profile.userId === $currentUserInformation.userId,
+    );
+  // Someone only looking, or who hasn't added a class yet, has nothing to focus on
+  const canFocus = $derived(sharedView && lessons.some(isMine));
+  /** Whether a class steps back for the viewer's own. Those being changed or moved are what to look at. */
+  const isQuiet = (lesson: GridLesson) =>
+    canFocus &&
+    focus === "me" &&
+    !isMine(lesson) &&
+    !lesson.isChoice &&
+    !isMoved(lesson) &&
+    !(
+      lesson.moduleCode === $chooseModState.moduleCode &&
+      lesson.owners.some(
+        (o) => o.timetableId === $chooseModState.selectedTimetableId,
+      )
+    );
+
   const unlisted = $derived(
     visibleTimetables
       .filter((t) => t.profile.userId === $currentUserInformation.userId)
@@ -225,14 +268,28 @@
       ? [phoneDay]
       : Array.from({ length: dayCount }, (_, day) => day),
   );
+  // The viewer's classes get the widest column, and a list needs more than a single class
+  const OWN_WEIGHT = 2;
+  const CROWD_WEIGHT = 1.5;
+  const weightOf = (item: GridItem) => {
+    if (isCrowd(item)) return CROWD_WEIGHT;
+    return canFocus && focus === "me" && isMine(item) ? OWN_WEIGHT : 1;
+  };
   const days = $derived(
-    shownDays.map((day) => ({
-      day,
-      placements: layoutDay(
+    shownDays.map((day) => {
+      const { quiet = [], loud = [] } = Object.groupBy(
         lessons.filter((l) => l.day === day),
-        (l) => l,
-      ),
-    })),
+        (l) => (isQuiet(l) ? "quiet" : "loud"),
+      );
+      return {
+        day,
+        placements: layoutDay<GridItem>(
+          [...loud, ...gatherCrowds(quiet)],
+          (item) => item,
+          weightOf,
+        ),
+      };
+    }),
   );
   const lessonsOn = (day: number) => lessons.some((l) => l.day === day);
   const choicesOn = (day: number) =>
@@ -283,6 +340,17 @@
       : "",
   );
   let chooser: { lesson: GridLesson; anchor: DOMRect } | null = $state(null);
+  let openCrowd: { key: string; anchor: DOMRect } | null = $state(null);
+  // Looked up afresh, as someone else's edit can change or break up the crowd while its list is open
+  const listedCrowd = $derived(
+    days
+      .flatMap((d) => d.placements.map((p) => p.item))
+      .filter(isCrowd)
+      .find((c) => c.key === openCrowd?.key),
+  );
+  $effect(() => {
+    if (openCrowd && !listedCrowd) openCrowd = null;
+  });
   // Without a pointer to hover with, the chooser is what says where else a class meets
   const noHover = new MediaQuery("hover: none", false);
 
@@ -318,7 +386,9 @@
   // classes there are to choose from
   const showingLinked = $derived(
     (!$chooseModState.lessonType || !!pointed?.option) &&
-      days.some((d) => d.placements.some((p) => isLinked(p.item))),
+      days.some((d) =>
+        d.placements.some((p) => lessonsOf(p.item).some(isLinked)),
+      ),
   );
   const isFaded = (lesson: GridLesson) =>
     showingLinked && pointed?.key !== lesson.key && !isLinked(lesson);
@@ -339,19 +409,23 @@
       return;
     const block = [
       ...(grid?.querySelectorAll<HTMLElement>("[data-lesson]") ?? []),
-    ].find((b) => b.dataset.lesson === id);
+    ].find((b) => b.dataset.lesson!.split("\n").includes(id));
     block?.focus({ preventScroll: true });
     if (block?.matches(":focus-visible"))
       block.scrollIntoView({ block: "nearest" });
   }
 
+  function startChoosing({ lesson, moduleCode, timetableId }: GridLesson) {
+    $chooseModState = {
+      lessonType: lesson.lessonType,
+      moduleCode,
+      selectedTimetableId: timetableId,
+    };
+  }
+
   function press(lesson: GridLesson, block: HTMLElement) {
     if (!$chooseModState.lessonType) {
-      $chooseModState = {
-        lessonType: lesson.lesson.lessonType,
-        moduleCode: lesson.moduleCode,
-        selectedTimetableId: lesson.timetableId,
-      };
+      startChoosing(lesson);
       return;
     }
 
@@ -361,6 +435,22 @@
       chooser = { lesson, anchor: block.getBoundingClientRect() };
     } else void pick(lesson, first);
   }
+
+  function pressCrowd(crowd: Crowd, block: HTMLElement) {
+    if ($chooseModState.lessonType) stopChoosing();
+    else openCrowd = { key: crowd.key, anchor: block.getBoundingClientRect() };
+  }
+
+  function pickFromCrowd(lesson: GridLesson) {
+    startChoosing(lesson);
+    // The class comes out of the list while it is being changed, which removes the block pressed
+    void returnFocus(
+      lessonId(lesson.timetableId, lesson.moduleCode, lesson.lesson.lessonType),
+    );
+  }
+
+  const runsInto = (lesson: GridLesson) =>
+    overlapping(lesson, room.keptTimes).map((k) => k.label);
 
   async function pick(
     { moduleCode, lesson }: GridLesson,
@@ -408,9 +498,10 @@
   }
 </script>
 
-<!-- With the chooser open, Esc only closes that -->
+<!-- With a list open, Esc only closes that -->
 <svelte:window
-  onkeydown={(e) => e.key === "Escape" && !chooser && stopChoosing()}
+  onkeydown={(e) =>
+    e.key === "Escape" && !chooser && !openCrowd && stopChoosing()}
 />
 
 {#if failedModules.length > 0}
@@ -437,7 +528,7 @@
 
 <!-- One row whose height doesn't change, so choosing a class doesn't push the grid down -->
 <div
-  class="mb-2 flex min-h-8 items-center gap-2 text-xs max-md:flex-col max-md:items-stretch"
+  class="mb-2 flex min-h-9 items-center gap-2 text-xs max-md:flex-col max-md:items-stretch"
 >
   {#if $chooseModState.lessonType}
     <div role="status" class="flex flex-1 items-center gap-2">
@@ -487,14 +578,28 @@
       {/if}
     </div>
     {#if sharedView}
-      <div class="ml-auto flex shrink-0 items-center gap-2">
-        <span class="text-base-content/80">Colour by</span>
-        <SegmentedControl
-          label="Colour lessons by"
-          options={COLOUR_MODES}
-          value={colourMode}
-          onchange={(mode) => (colourChoice = mode)}
-        />
+      <div
+        class="ml-auto flex shrink-0 flex-wrap items-center gap-2 max-md:ml-0"
+      >
+        {#if canFocus}
+          <!-- Speaks for itself beside the names, where space is short -->
+          <span class="text-base-content/80 max-xl:hidden">Focus on</span>
+          <SegmentedControl
+            label="Focus on"
+            options={FOCUSES}
+            value={focus}
+            onchange={focusOn}
+          />
+        {/if}
+        <div class="flex items-center gap-2 md:ml-2">
+          <span class="text-base-content/80">Colour by</span>
+          <SegmentedControl
+            label="Colour lessons by"
+            options={COLOUR_MODES}
+            value={colourMode}
+            onchange={(mode) => (colourChoice = mode)}
+          />
+        </div>
       </div>
     {/if}
   {/if}
@@ -636,20 +741,30 @@
             </svelte:element>
           {/if}
           {#each placements as placement (placement.item.key)}
-            <LessonBlock
-              {placement}
-              {hours}
-              {canEdit}
-              runsInto={overlapping(placement.item, room.keptTimes).map(
-                (k) => k.label,
-              )}
-              moved={isMoved(placement.item)}
-              showOwner={sharedView}
-              linked={isLinked(placement.item)}
-              faded={isFaded(placement.item)}
-              onpress={press}
-              onpoint={(lesson) => pointAt(lesson)}
-            />
+            {@const { item } = placement}
+            {#if isCrowd(item)}
+              <CrowdBlock
+                placement={{ ...placement, item }}
+                position={position(item.start, item.end)}
+                {isFaded}
+                runsInto={item.lessons.some((l) => runsInto(l).length > 0)}
+                onpress={pressCrowd}
+              />
+            {:else}
+              <LessonBlock
+                placement={{ ...placement, item }}
+                {hours}
+                {canEdit}
+                runsInto={runsInto(item)}
+                moved={isMoved(item)}
+                showOwner={sharedView}
+                linked={isLinked(item)}
+                faded={isFaded(item)}
+                quiet={isQuiet(item)}
+                onpress={press}
+                onpoint={(lesson) => pointAt(lesson)}
+              />
+            {/if}
           {/each}
         </div>
       {/each}
@@ -671,6 +786,18 @@
         chooser = null;
         pointed = null;
       }}
+    />
+  {/key}
+{/if}
+
+{#if openCrowd && listedCrowd}
+  {#key openCrowd}
+    <CrowdList
+      crowd={listedCrowd}
+      anchor={openCrowd.anchor}
+      onpick={canEdit ? pickFromCrowd : undefined}
+      {runsInto}
+      onclose={() => (openCrowd = null)}
     />
   {/key}
 {/if}
