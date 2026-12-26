@@ -32,7 +32,7 @@
 {#snippet details(lesson: GridLesson)}
   {@const kept = runsInto(lesson)}
   <span class="min-w-0 flex-1 leading-tight">
-    <span class="font-medium">{lesson.moduleCode}</span>
+    <span class="font-display font-medium">{lesson.moduleCode}</span>
     <span class="text-base-content/80">
       {lesson.lesson.lessonType}
       {lesson.classNos.join(", ")}

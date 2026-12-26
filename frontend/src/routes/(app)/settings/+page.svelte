@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import LoadError from "#lib/components/UtilityComponents/LoadError.svelte";
   import PageHeading from "#lib/components/PageHeading.svelte";
   import { currentUserInformation } from "#lib/shared/shared.svelte.js";
   import { notify } from "#lib/stores/toasts.js";
@@ -28,13 +29,16 @@
   ];
   const others = daisy_ui_themes.toSorted();
 
-  onMount(async () => {
+  let load_error = $state("");
+  async function load() {
+    load_error = "";
     const loaded = await get_user_info();
     if (loaded.isOk()) {
       profile = loaded.value;
       savedTheme = profile.defaultTheme;
-    } else notify.error(loaded.error);
-  });
+    } else load_error = loaded.error;
+  }
+  onMount(load);
 
   /** What the server has, to go back to if a change isn't saved. */
   let savedTheme: Profile["defaultTheme"] = null;
@@ -70,7 +74,7 @@
 
 {#if profile}
   <fieldset class="max-w-2xl">
-    <legend class="mb-2 font-display font-medium">Theme</legend>
+    <legend class="mb-2 font-display text-lg font-semibold">Theme</legend>
     <div class="grid gap-3 sm:grid-cols-3">
       {#each CHOICES as { value, label, samples } (value)}
         <label
@@ -111,9 +115,17 @@
       <option value={theme} class="capitalize">{theme}</option>
     {/each}
   </select>
+{:else if load_error}
+  <LoadError message={load_error} onretry={load} />
 {:else}
-  <div role="status" aria-label="Loading settings" class="flex flex-col gap-2">
-    <div class="h-4 w-16 skeleton"></div>
-    <div class="h-28 max-w-2xl skeleton"></div>
+  <div role="status" aria-label="Loading settings" class="max-w-2xl">
+    <div class="mt-1 mb-3 h-5 w-20 skeleton"></div>
+    <div class="grid gap-3 sm:grid-cols-3">
+      {#each CHOICES as { value } (value)}
+        <div class="h-28 skeleton"></div>
+      {/each}
+    </div>
+    <div class="mt-10 h-4 w-24 skeleton"></div>
+    <div class="mt-3 h-10 w-xs max-w-full skeleton"></div>
   </div>
 {/if}

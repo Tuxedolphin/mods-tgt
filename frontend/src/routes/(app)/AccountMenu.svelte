@@ -40,7 +40,11 @@
   aria-label="Account menu"
   class="flex cursor-pointer items-center gap-2 rounded-full py-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-base-content"
 >
-  <span class="hidden sm:block">@{$currentUserInformation.handle}</span>
+  {#if $currentUserInformation.handle}
+    <span class="hidden font-display sm:block"
+      >@{$currentUserInformation.handle}</span
+    >
+  {/if}
   <UserAvatarComponent size={40} />
 </button>
 

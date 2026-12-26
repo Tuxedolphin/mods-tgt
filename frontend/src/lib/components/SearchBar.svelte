@@ -212,7 +212,9 @@
             onmousemove={() => (active = i)}
             onclick={() => add(mod)}
           >
-            <span class="shrink-0 font-semibold">{mod.moduleCode}</span>
+            <span class="shrink-0 font-display font-medium"
+              >{mod.moduleCode}</span
+            >
             <span
               class="line-clamp-2 min-w-0 {available(mod)
                 ? ''

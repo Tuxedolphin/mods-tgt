@@ -6,6 +6,7 @@
   let { children }: LayoutProps = $props();
 </script>
 
-<RequireSession>
-  <NavigationBar {children}></NavigationBar>
-</RequireSession>
+<!-- The header stays put while the session is checked, so only the page under it has to load -->
+<NavigationBar>
+  <RequireSession {children} />
+</NavigationBar>

@@ -36,7 +36,7 @@
       </div>
     {/if}
     <div class="flex min-w-0 flex-col gap-1">
-      <h3 class="text-xl font-semibold">{name}</h3>
+      <h3 class="font-semibold">{name}</h3>
       <p class="text-sm text-base-content/80">{role}</p>
       <p class="italic">{tagline}</p>
       <div>{@render about()}</div>

@@ -76,7 +76,7 @@
 <button class="btn w-full" onclick={open}>Copy from another timetable</button>
 
 <GenericDialog bind:dialog label="Copy from another timetable">
-  <h3 class="text-lg font-bold">Copy from another timetable</h3>
+  <h2 class="text-lg font-semibold">Copy from another timetable</h2>
   <p class="mt-1 text-sm text-base-content/80">
     Brings in the modules and classes from one of your timetables for the same
     semester.

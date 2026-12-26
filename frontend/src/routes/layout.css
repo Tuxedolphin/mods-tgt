@@ -151,6 +151,9 @@
   );
 }
 
+/* Type. The display font is for titles, module codes, buttons and tabs; the system font is for reading.
+   Page titles are text-2xl, section and dialog titles text-lg, both semibold; field labels are text-sm
+   medium; body text is text-base or text-sm, and hints are text-xs */
 @layer base {
   h1,
   h2,
@@ -177,6 +180,22 @@
     &:hover {
       background-color: var(--color-base-200);
     }
+  }
+}
+
+@layer utilities {
+  .fieldset {
+    font-size: 0.875rem;
+  }
+  .fieldset-legend,
+  .fieldset > label.label {
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--color-base-content);
+  }
+  /* iOS zooms into a field whose text is any smaller */
+  :is(.input, .select) {
+    font-size: 1rem;
   }
 }
 

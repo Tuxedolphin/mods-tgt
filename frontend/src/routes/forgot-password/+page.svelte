@@ -31,7 +31,7 @@
     <fieldset
       class="fieldset w-xs rounded-box border border-base-300 bg-base-200 p-4"
     >
-      <legend class="fieldset-legend">Reset password</legend>
+      <legend class="font-display text-lg font-semibold">Reset password</legend>
       <p class="text-wrap text-error-text" role="alert">{error}</p>
       <p class="text-wrap text-success-text" role="status">{success}</p>
 

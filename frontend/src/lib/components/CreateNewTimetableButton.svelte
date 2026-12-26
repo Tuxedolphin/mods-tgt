@@ -60,7 +60,7 @@
 </div>
 
 <GenericDialog bind:dialog label="Create a timetable">
-  <h3 class="text-lg font-bold">Create a timetable</h3>
+  <h2 class="text-lg font-semibold">Create a timetable</h2>
   <form class="mt-4 flex flex-col gap-4" onsubmit={create}>
     <div class="flex flex-col gap-1">
       <label for="{id}-name" class="text-sm font-medium">Name</label>

@@ -61,13 +61,13 @@
   ontoggle={(e) => e.newState === "closed" && popover && onclose()}
 >
   <div class="flex items-start justify-between gap-2 py-2 pr-2 pl-3">
-    <h3 id="{id}-heading" class="pt-1 leading-tight">
+    <h2 id="{id}-heading" class="pt-1 leading-tight">
       <span class="font-display font-medium">{heading}</span>
       <span class="block text-xs text-base-content/80">
         {WEEKDAYS[time.day]}
         {clock(time.start)}–{clock(time.end)}
       </span>
-    </h3>
+    </h2>
     <button
       type="button"
       class="btn btn-circle btn-ghost btn-sm"

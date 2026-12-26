@@ -32,7 +32,7 @@
         {/if}
       </div>
 
-      <h1 class="text-3xl font-bold">Mods Together!</h1>
+      <h1 class="text-3xl font-semibold">Mods Together!</h1>
       <p class="italic">We ride together. We mods together.</p>
       <div class="divider"></div>
       {@render children()}

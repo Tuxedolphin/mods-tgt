@@ -40,7 +40,7 @@
     <fieldset
       class="fieldset w-xs rounded-box border border-base-300 bg-base-200 p-4"
     >
-      <legend class="fieldset-legend">Register</legend>
+      <legend class="font-display text-lg font-semibold">Register</legend>
       <p class="text-wrap text-error-text" role="alert">{error}</p>
 
       <label class="label" for="register-email">Email</label>

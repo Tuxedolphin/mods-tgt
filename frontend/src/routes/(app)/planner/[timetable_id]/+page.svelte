@@ -233,11 +233,11 @@
       <h1 class="min-w-0 truncate text-2xl font-semibold">
         {timetable_metadata.name}
       </h1>
-      <h2 class="min-w-0 truncate text-sm text-base-content/80">
+      <p class="min-w-0 truncate text-sm text-base-content/80">
         {format_AY_name(timetable_metadata.academicYear)} · {format_semester_name(
           timetable_metadata.semester,
         )}
-      </h2>
+      </p>
     </div>
     <div class="flex gap-2 max-md:order-last max-md:w-full max-md:*:flex-1">
       {#if canEdit && currentTimetableDisplay.some( (t) => t.metaData.some(hasClass) )}
@@ -338,18 +338,23 @@
   </div>
 {:else if !is_timetable_loaded}
   <!-- Mirrors the loaded layout so nothing jumps when the room arrives -->
-  <div role="status" aria-label="Loading timetable" class="pt-2">
-    <div class="flex items-center justify-between gap-2">
-      <div class="flex flex-col gap-1.5">
-        <div class="h-5 w-40 skeleton"></div>
-        <div class="h-3 w-28 skeleton"></div>
+  <div role="status" aria-label="Loading timetable">
+    <div
+      class="flex flex-wrap items-center justify-between gap-x-2 gap-y-3 pb-2"
+    >
+      <div class="flex h-13 flex-col justify-around py-0.5">
+        <div class="h-6 w-40 skeleton"></div>
+        <div class="h-3.5 w-28 skeleton"></div>
       </div>
-      <div class="h-10 w-20 skeleton"></div>
+      <div
+        class="h-10 w-62 skeleton max-md:order-last max-md:w-full md:ml-auto"
+      ></div>
+      <div class="h-10 w-18 skeleton"></div>
     </div>
-    <div class="flex flex-col gap-4 py-3 lg:flex-row">
+    <div class="flex flex-col py-1 lg:flex-row">
       <div class="lg:w-[75%]"><TimetableSkeleton /></div>
-      <div class="flex flex-col gap-2 lg:w-[25%] lg:px-2">
-        <div class="h-5 w-28 skeleton"></div>
+      <div class="flex flex-col gap-2 pt-2 max-lg:mt-4 lg:w-[25%] lg:pl-4">
+        <div class="my-1 h-5 w-28 skeleton"></div>
         <div class="h-10 w-full skeleton"></div>
         <div class="h-40 w-full skeleton"></div>
       </div>
