@@ -31,6 +31,10 @@ test("the Planner tab returns to the last timetable", async ({ page }) => {
   ).toBeVisible();
   await expect(page.getByRole("link", { name: "Planner" })).toHaveCount(0);
   await page.goto(`/planner/${state().crowdedId}`);
+  // The header is there first, but only a timetable that has opened gets a tab
+  await expect(
+    page.getByRole("heading", { name: "Crowded Monday" }),
+  ).toBeVisible();
   await page.getByRole("link", { name: "Home" }).first().click();
   await page.getByRole("link", { name: "Planner" }).first().click();
   await expect(page).toHaveURL(new RegExp(`/planner/${state().crowdedId}$`));
