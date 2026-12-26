@@ -137,7 +137,7 @@
   <ul class="flex flex-wrap gap-1.5">
     {#each moduleCodes as code (code)}
       <li
-        class="badge gap-1.5 badge-outline font-medium {room.canEdit
+        class="badge gap-1.5 badge-outline font-display font-medium {room.canEdit
           ? 'pr-0.5'
           : ''}"
       >
@@ -168,7 +168,7 @@
       <li class="flex items-center gap-2 py-2 pr-1 pl-3">
         {@render swatch(code)}
         <div class="min-w-0 flex-1">
-          <div class="text-sm font-semibold">{code}</div>
+          <div class="font-display text-sm font-medium">{code}</div>
           {#await getFullModInfo(code, acadYear)}
             <div class="mt-1 h-3 w-3/4 skeleton"></div>
           {:then info}

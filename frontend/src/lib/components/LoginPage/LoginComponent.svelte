@@ -61,7 +61,7 @@
   <fieldset
     class="fieldset w-xs rounded-box border border-base-300 bg-base-200 p-4"
   >
-    <legend class="fieldset-legend">Log in</legend>
+    <legend class="font-display text-lg font-semibold">Log in</legend>
 
     <div role="alert">
       {#if errorMessage}

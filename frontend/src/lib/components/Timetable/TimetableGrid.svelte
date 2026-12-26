@@ -179,7 +179,14 @@
       (o) => o.profile.userId === $currentUserInformation.userId,
     );
   // Someone only looking, or who hasn't added a class yet, has nothing to focus on
-  const canFocus = $derived(sharedView && lessons.some(isMine));
+  const canFocus = $derived(
+    sharedView &&
+      visibleTimetables.some(
+        (t) =>
+          t.profile.userId === $currentUserInformation.userId &&
+          t.metaData.some(hasClass),
+      ),
+  );
   /** Whether a class steps back for the viewer's own. Those being changed or moved are what to look at. */
   const isQuiet = (lesson: GridLesson) =>
     canFocus &&

@@ -83,7 +83,7 @@
   </label>
   <p
     id="{id}-status"
-    class="label min-h-5 whitespace-normal"
+    class="label min-h-5 text-xs whitespace-normal"
     aria-live="polite"
   >
     {#if status.kind === "checking"}

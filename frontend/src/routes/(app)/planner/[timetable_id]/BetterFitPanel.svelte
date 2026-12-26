@@ -356,7 +356,9 @@
               <ul class="flex flex-col gap-0.5">
                 {#each changes as change (change.moduleCode + change.lessonType)}
                   <li class="flex items-center gap-1.5">
-                    <span class="font-medium">{change.moduleCode}</span>
+                    <span class="font-display font-medium"
+                      >{change.moduleCode}</span
+                    >
                     {abbreviate(change.lessonType)}
                     {change.from}
                     <ArrowRight size={14} aria-label="to" />
@@ -587,7 +589,9 @@
               {#each movable as lesson (lesson.moduleCode + lesson.lessonType)}
                 <li class="flex items-center justify-between gap-2">
                   <span>
-                    <span class="font-medium">{lesson.moduleCode}</span>
+                    <span class="font-display font-medium"
+                      >{lesson.moduleCode}</span
+                    >
                     {abbreviate(lesson.lessonType)}
                   </span>
                   <select

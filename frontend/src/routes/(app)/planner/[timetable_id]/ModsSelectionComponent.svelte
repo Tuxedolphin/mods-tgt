@@ -35,15 +35,12 @@
 </script>
 
 <section aria-labelledby="your-modules" class="flex flex-col gap-2 max-lg:mt-4">
-  <h2
-    id="your-modules"
-    class="flex flex-wrap items-baseline justify-between gap-x-2 pt-2"
-  >
-    <span class="font-semibold">Your modules</span>
+  <div class="flex flex-wrap items-baseline justify-between gap-x-2 pt-2">
+    <h2 id="your-modules" class="text-lg font-semibold">Your modules</h2>
     {#if metaData.length > 0}
       <ModuleTotals {metaData} {acadYear} />
     {/if}
-  </h2>
+  </div>
 
   {#if room.canEdit}
     <SearchBar

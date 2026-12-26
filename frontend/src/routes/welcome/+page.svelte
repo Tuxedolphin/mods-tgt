@@ -9,6 +9,7 @@
   import { takeReturnPath } from "#lib/utils/redirect.js";
   import LoadError from "#lib/components/UtilityComponents/LoadError.svelte";
   import PersonBlob from "#lib/components/Profile/PersonBlob.svelte";
+  import ProfileFormSkeleton from "#lib/components/Profile/ProfileFormSkeleton.svelte";
   import HandleField from "#lib/components/Profile/HandleField.svelte";
   import ColourPicker from "#lib/components/Profile/ColourPicker.svelte";
   import { daisy_ui_themes } from "#lib/utils/frontend_utils.js";
@@ -92,19 +93,21 @@
 {#snippet you()}
   {#if current_user_info.userId}
     <PersonBlob profile={current_user_info} detailed class="size-36" />
+  {:else}
+    <div class="size-36"></div>
   {/if}
 {/snippet}
 
 <ModTogetherHero attempt_redirect={false} art={you}>
   <RequireSession>
     {#if welcome_back}
-      <h1 class="font-semibold text-balance">
+      <h2 class="text-lg font-semibold text-balance">
         Mods Together has been updated, and we need a little more about you.
-      </h1>
+      </h2>
     {:else}
-      <h1 class="font-semibold text-balance">
+      <h2 class="text-lg font-semibold text-balance">
         Welcome to Mods Together! Tell us a little about you.
-      </h1>
+      </h2>
     {/if}
 
     <!-- Only once the profile is in, as it would replace anything typed before -->
@@ -153,16 +156,7 @@
     {:else if load_error}
       <LoadError message={load_error} onretry={loadProfile} />
     {:else}
-      <div
-        role="status"
-        aria-label="Loading your profile"
-        class="flex flex-col gap-3"
-      >
-        {#each { length: 3 }, i (i)}
-          <div class="h-4 w-24 skeleton"></div>
-          <div class="h-10 w-full skeleton"></div>
-        {/each}
-      </div>
+      <ProfileFormSkeleton />
     {/if}
   </RequireSession>
 </ModTogetherHero>

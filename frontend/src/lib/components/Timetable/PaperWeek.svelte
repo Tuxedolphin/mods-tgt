@@ -38,6 +38,18 @@
     loadModules(codes.split(",").filter(Boolean), acadYear),
   );
 
+  /** Marks to show until the classes are in, as [day, row], so the sheet doesn't pass for an empty one. */
+  const PENDING = [
+    [0, 0],
+    [0, 2],
+    [1, 1],
+    [2, 0],
+    [2, 2],
+    [3, 1],
+    [4, 0],
+    [4, 2],
+  ] as const;
+
   const DAY_WIDTH = (WIDTH - 2 * EDGE - 12) / 5;
   const HOUR_HEIGHT =
     (PAPER.bottom - PAPER.top - 14) / (LAST_HOUR - FIRST_HOUR);
@@ -121,7 +133,22 @@
       {/each}
     {/each}
   </g>
-  {#await loading then loaded}
+  {#await loading}
+    {#if codes}
+      <g class="animate-pulse fill-ink/15">
+        {#each PENDING as [day, row], i (i)}
+          {@const x = EDGE + 7 + day * DAY_WIDTH}
+          <rect
+            {x}
+            y={PAPER.top + 9 + dip(x + DAY_WIDTH / 2) + row * 24}
+            width={DAY_WIDTH - 2}
+            height="16"
+            rx="2.5"
+          />
+        {/each}
+      </g>
+    {/if}
+  {:then loaded}
     {#each marks(loaded) as { key, colour, ...box } (key)}
       <rect {...box} rx="2.5" fill={colour} />
     {/each}

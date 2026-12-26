@@ -1,24 +1,32 @@
 <script lang="ts">
   import { Calendar1, House, Share2 } from "@lucide/svelte";
   import mods_tgt_header from "#lib/assets/mods_tgt_header.png?enhanced";
-  import type { Snippet } from "svelte";
+  import { onMount, type Snippet } from "svelte";
   import AccountMenu from "./AccountMenu.svelte";
   import NavTab from "./NavTab.svelte";
 
   let { children }: { children: Snippet } = $props();
 
   import { resolve } from "$app/paths";
-  import { currentWorkingTimetable } from "#lib/shared/shared.svelte.js";
+  import { session } from "#lib/auth/session.js";
+  import {
+    currentUserInformation,
+    currentWorkingTimetable,
+  } from "#lib/shared/shared.svelte.js";
   import type { NavigationItemProp } from "#lib/types/internal.js";
   import {
     PUBLIC_VERSION_NUMBER,
     PUBLIC_GITHUB_SHA_VALUE,
   } from "$app/env/public";
 
+  // The server can't see what this browser has saved, and drawing it before the two agree mixes up the tabs
+  let hydrated = $state(false);
+  onMount(() => (hydrated = true));
+
   const navigation_items: NavigationItemProp[] = $derived([
     { icon: House, title: "Home", path: resolve("/(app)/home") },
     // The last timetable opened, so there's no tab until there has been one
-    ...($currentWorkingTimetable.timetable_id
+    ...(hydrated && $currentWorkingTimetable.timetable_id
       ? [
           {
             icon: Calendar1,
@@ -58,7 +66,13 @@
           <NavTab {item} />
         {/each}
       </nav>
-      <div class="ml-auto self-center"><AccountMenu /></div>
+      <div class="ml-auto self-center">
+        {#if hydrated && ($currentUserInformation.userId || $session === "signed-in")}
+          <AccountMenu />
+        {:else}
+          <div class="my-1 size-10 skeleton rounded-full"></div>
+        {/if}
+      </div>
     </div>
   </header>
 

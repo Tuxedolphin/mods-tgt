@@ -19,7 +19,9 @@
     save_profile,
   } from "#lib/utils/db_operations.js";
   import GenericDialog from "#lib/components/GenericDialog.svelte";
+  import ProfileFormSkeleton from "#lib/components/Profile/ProfileFormSkeleton.svelte";
   import ProfilePictureChangeComponent from "../ProfilePictureChangeComponent.svelte";
+  import LoadError from "#lib/components/UtilityComponents/LoadError.svelte";
   import HandleField from "#lib/components/Profile/HandleField.svelte";
   import ColourPicker from "#lib/components/Profile/ColourPicker.svelte";
 
@@ -34,15 +36,18 @@
 
   let delete_error = $state("");
 
-  onMount(async () => {
+  let load_error = $state("");
+  async function loadProfile() {
+    load_error = "";
     const user_info = await get_user_info();
 
     if (user_info.isOk()) {
       current_user_info = user_info.value;
     } else {
-      notify.error(user_info.error);
+      load_error = user_info.error;
     }
-  });
+  }
+  onMount(loadProfile);
 
   // Handle:
   let save_error = $state("");
@@ -175,17 +180,10 @@
         Save changes
       </button>
     </form>
+  {:else if load_error}
+    <div><LoadError message={load_error} onretry={loadProfile} /></div>
   {:else}
-    <div
-      role="status"
-      aria-label="Loading your profile"
-      class="mt-4 flex flex-col gap-3"
-    >
-      {#each { length: 3 }, i (i)}
-        <div class="h-4 w-24 skeleton"></div>
-        <div class="h-10 w-xs max-w-full skeleton"></div>
-      {/each}
-    </div>
+    <ProfileFormSkeleton />
   {/if}
 </section>
 

@@ -75,7 +75,7 @@
 </div>
 
 <GenericDialog bind:dialog label="Import from NUSMods">
-  <h3 class="text-lg font-bold">Import from NUSMods</h3>
+  <h2 class="text-lg font-semibold">Import from NUSMods</h2>
   <form class="mt-4 flex flex-col gap-4" onsubmit={importTimetable}>
     <NusModsLinkField bind:link {result} />
     <div class="grid gap-3 sm:grid-cols-2">

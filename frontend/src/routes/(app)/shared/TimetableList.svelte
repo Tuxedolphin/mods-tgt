@@ -101,7 +101,7 @@
 
 {#each semesters as [semester, timetables] (semester)}
   <section class="mb-10" aria-labelledby="semester-{semester}">
-    <h2 id="semester-{semester}" class="mb-3 font-medium text-base-content/80">
+    <h2 id="semester-{semester}" class="mb-3 text-lg font-semibold">
       {format_semester_name(timetables[0].semester)},
       {format_AY_name(timetables[0].academicYear)}
     </h2>
@@ -115,7 +115,7 @@
             href={plannerLink(timetable.id)}
           >
             <PaperWeek timetables={timetable.timetables} />
-            <span class="mt-1 block truncate font-display text-lg font-medium"
+            <span class="mt-1 block truncate font-display font-medium"
               >{timetable.name}</span
             >
           </a>
@@ -141,7 +141,7 @@
   role="alertdialog"
   label="Delete timetable"
 >
-  <h3 class="text-lg font-bold">Delete “{selected_timetable_name}”?</h3>
+  <h2 class="text-lg font-semibold">Delete “{selected_timetable_name}”?</h2>
   <p class="py-4">
     Anyone you shared it with loses access too, along with the classes they
     added to it. This can't be undone.
@@ -200,10 +200,10 @@
       refreshTimetableLists();
     }}
   >
-    <h3 class="text-lg font-bold">Rename “{selected_timetable_name}”</h3>
+    <h2 class="text-lg font-semibold">Rename “{selected_timetable_name}”</h2>
     <!-- svelte-ignore a11y_autofocus -->
-    <label class="floating-label mt-4">
-      <span>New name</span>
+    <label class="mt-4 flex flex-col gap-1">
+      <span class="text-sm font-medium">New name</span>
       <input
         class="input w-full"
         bind:value={new_tt_name}

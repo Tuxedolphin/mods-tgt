@@ -184,7 +184,7 @@
     results = [];
   }}
 >
-  <h2 class="pr-8 text-xl font-bold">Share “{timetable_metadata.name}”</h2>
+  <h2 class="pr-8 text-lg font-semibold">Share “{timetable_metadata.name}”</h2>
 
   {#if isOwner}
     <section class="mt-4 flex flex-col gap-1">

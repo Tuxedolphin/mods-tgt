@@ -120,9 +120,9 @@
 </script>
 
 <div class="flex flex-col">
-  <h2 class="mb-2 text-lg font-bold">Change your photo</h2>
+  <h2 class="mb-2 text-lg font-semibold">Change your photo</h2>
 
-  <label for="{id}-file" class="mb-1 text-sm">Choose a photo</label>
+  <label for="{id}-file" class="mb-1 text-sm font-medium">Choose a photo</label>
   <input
     id="{id}-file"
     type="file"

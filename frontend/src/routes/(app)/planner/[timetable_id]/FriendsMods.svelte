@@ -28,7 +28,9 @@
 
 {#if friends.length > 0}
   <section aria-labelledby="others-modules" class="mt-6">
-    <h2 id="others-modules" class="mb-2 font-semibold">Everyone else</h2>
+    <h2 id="others-modules" class="mb-2 text-lg font-semibold">
+      Everyone else
+    </h2>
     <ul class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       {#each friends as timetable (timetable.id)}
         {@const profile = timetable.profile}

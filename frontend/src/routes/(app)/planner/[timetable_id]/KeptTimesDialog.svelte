@@ -75,7 +75,7 @@
 </script>
 
 <GenericDialog bind:dialog label="Keep time free">
-  <h3 class="text-lg font-semibold">Keep time free</h3>
+  <h2 class="text-lg font-semibold">Keep time free</h2>
   <p class="mt-1 text-sm text-base-content/80">
     Everyone in this timetable sees these. Classes that run into one are marked,
     and finding a better fit works around them.
